@@ -11,3 +11,11 @@ export const CURIOUS_DEFAULT_MS = 3500;
 /** 拍板 10: idle time before the pet falls asleep — embedded (托管/宿主嵌入) 20 s, desktop 28 s. */
 export const SLEEP_AFTER_MS = { embedded: 20_000, desktop: 28_000 } as const;
 export const sleepAfterMs = (embedded: boolean): number => (embedded ? SLEEP_AFTER_MS.embedded : SLEEP_AFTER_MS.desktop);
+
+/**
+ * 拍板 14 / 16: the peek amount the Brain hands out is capped at 1.0 (the 2D cap). The Brain keeps its
+ * internal spring value as it is (it may overshoot to 1.06 on the bounce); only the published parameter
+ * — `BrainFrame.params.peek.amount`, and the 3D engine's reads of it — are clamped.
+ */
+export const PEEK_PARAM_MAX = 1.0;
+export const peekParamAmount = (stored: number): number => Math.max(0, Math.min(PEEK_PARAM_MAX, stored));

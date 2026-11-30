@@ -26,7 +26,7 @@
  * keeps the IK / drawing.
  */
 import { sampleTailYowlMouth } from '../audio';
-import { CURIOUS_DEFAULT_MS, sleepAfterMs as sleepAfterMsFor } from './tuning';
+import { CURIOUS_DEFAULT_MS, peekParamAmount, sleepAfterMs as sleepAfterMsFor } from './tuning';
 import type { PetTapZone } from '../petInteraction';
 import type { TreatFlavor, TreatPhase, TreatStatusSnapshot } from '../treatTypes';
 import { DEFAULT_TAIL_KEY_IDS, type TailKeyMode } from '../tailKeyTypes';
@@ -2127,7 +2127,8 @@ export class Brain2D extends PetRuntimeHost {
         edge: this.peekEdge,
         previewEdge: this.peekPreviewEdge,
         visualEdge: this.peekVisualEdge,
-        amount: this.peekAmount,
+        // 拍板 14/16: published amount capped at 1.0; this.peekAmount (internal spring value, ≤1.06) unchanged.
+        amount: peekParamAmount(this.peekAmount),
         hover: this.peekHover,
       },
       privacy: { active: this.privacyMode, close: this.privacyClose, typingAt: this.privacyTypingAt },

@@ -12,7 +12,7 @@ import type { CatHitZone, PeekEdge } from './catEngine';
 import { DEFAULT_TAIL_KEY_IDS, type KeyboardOrientation, type TailKeyMode } from './tailKeyTypes';
 import type { PetInteractionEvent, PetTapZone } from './petInteraction';
 import { catAudio, sampleTailYowlMouth } from './audio';
-import { CURIOUS_DEFAULT_MS, sleepAfterMs } from './brain/tuning';
+import { CURIOUS_DEFAULT_MS, peekParamAmount, sleepAfterMs } from './brain/tuning';
 import { CastHandover } from './siameseHandover';
 import { castContact, isCastSkin } from './handoverLite/cast';
 import siameseYowl from './handoverLite/yowl.json';
@@ -1317,6 +1317,10 @@ export class KuroCatEngine3D extends PetRuntimeHost {
   private peekPreviewEdge: PeekEdge = 'none';
   private peekVisualEdge: 'left' | 'right' = 'left';
   private peekAmt = 0;
+  /** 拍板 14/16 (P1/B5): the published peek parameter (≤ 1.0). peekAmt keeps the raw spring value (≤ 1.06). */
+  private get peekParam(): number {
+    return peekParamAmount(this.peekAmt);
+  }
   private peekHover = 0;
   private peekHoveredNow = false;
 
@@ -2903,7 +2907,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
       this.idleAct !== null ||
       this.scruffAmt > 0.02 ||
       this.dizzyAmt > 0.02 ||
-      (this.peekAmt > 0.01 && this.peekAmt < 0.99) ||
+      (this.peekParam > 0.01 && this.peekParam < 0.99) ||
       Math.abs(this.sPeek.v) > 0.02 ||
       Math.abs(this.sPeekHover.v) > 0.02 ||
       this.boopAmt > 0.02 ||
@@ -3500,7 +3504,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
       this.catShadow.visible = false;
     } else {
       this.renderer.setClearColor(0x000000, 0);
-      this.catShadow.visible = clamp(this.peekAmt, 0, 1) < 0.35;
+      this.catShadow.visible = this.peekParam < 0.35;
     }
     this.syncDeskFloorShadows();
   }
@@ -4049,7 +4053,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
     thresholdPx: number,
     tipThresholdPx = thresholdPx,
   ): boolean {
-    if (this.peekAmt >= 0.50) return false;
+    if (this.peekParam >= 0.50) return false;
     this.camera.updateMatrixWorld(false);
     const samples = 10;
     let prevX = 0;
@@ -4083,7 +4087,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
       this.disposed ||
       this.privacyMode ||
       this.desk.isGamepadActive() ||
-      this.peekAmt > 0.35 ||
+      this.peekParam > 0.35 ||
       this.isDragging ||
       this.film !== null
     ) {
@@ -4109,7 +4113,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
       (this.tailLastPokeCurve &&
         this.elapsed - this.tailLastPokeAt < 3.0 &&
         this.hitTestTailCurveInClientSpace(this.tailLastPokeCurve, clientX, clientY, rect, 42, 46)) ||
-      (this.peekAmt < 0.50 && this.raycaster.intersectObjects(this.tailHitMeshes, false).length > 0)
+      (this.peekParam < 0.50 && this.raycaster.intersectObjects(this.tailHitMeshes, false).length > 0)
     ) {
       return 'tail';
     }
@@ -4487,11 +4491,11 @@ export class KuroCatEngine3D extends PetRuntimeHost {
 
       this.raycaster.setFromCamera(this.cursorNdc, this.camera);
       const hits = this.raycaster.intersectObjects(this.petMeshes, false);
-      if (hits.length > 0 && (this.peekAmt > 0.35 || hits[0].point.y >= 0.92)) {
+      if (hits.length > 0 && (this.peekParam > 0.35 || hits[0].point.y >= 0.92)) {
         this.headMount.updateMatrixWorld(true);
         const localPt = hits[0].point.clone();
         this.headMount.worldToLocal(localPt);
-        if (this.peekAmt > 0.35) {
+        if (this.peekParam > 0.35) {
           this.peekHoveredNow = true;
         }
         const inChin = Math.abs(localPt.x) < 0.36 && localPt.y <= -0.16 && localPt.y > -0.52 && localPt.z > 0.04;
@@ -4507,7 +4511,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
             this.annoy = 0;
             this.onInteractionSync?.({ kind: 'pet', zone: 'chin' });
           }
-        } else if (this.peekAmt > 0.35 || hits[0].point.y >= 1.15) {
+        } else if (this.peekParam > 0.35 || hits[0].point.y >= 1.15) {
           overInteractive = true;
           hitPettableHead = true;
           if (this.elapsed >= this.boopUntil && this.advancePetRub(clientX, clientY, 12, 90)) {
@@ -4551,7 +4555,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
           ? '被晃晕啦 😵‍💫'
           : scruffActive
             ? '被拎起后颈皮 🫳'
-          : this.peekAmt > 0.45
+          : this.peekParam > 0.45
           ? this.peekVisualEdge === 'left'
             ? '左侧贴边偷看 👀'
             : '右侧贴边偷看 👀'
@@ -5135,7 +5139,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
   }
 
   private spawnKeyPopup(keyId: string, label: string, side: -1 | 1): void {
-    if (this.peekAmt > 0.35 || this.desk.isGamepadActive()) return;
+    if (this.peekParam > 0.35 || this.desk.isGamepadActive()) return;
     const clean = label.length > 6 ? label.slice(0, 6) : label;
     const { tex, aspect } = getPopupTexture(clean);
     const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
@@ -5224,7 +5228,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
     // 1) Camera smooth 360° turntable framing (gently faces straight front during Edge-Peek so paws stay flush!)
     const az = (this.sOrbitAz.step(this.orbitAzimuthTarget, dt) * Math.PI) / 180;
     const el = (this.sOrbitEl.step(this.orbitElevTarget, dt) * Math.PI) / 180;
-    const effAz = az * (1 - clamp(this.peekAmt, 0, 1));
+    const effAz = az * (1 - this.peekParam);
     const layoutId = this.desk.getLayoutId();
     const tabletPad = this.desk.isTabletActive() ? 1 : 0;
     const padVisible = this.desk.pad.enabled && !this.desk.isTabletActive() && !this.desk.isGamepadActive();
@@ -5306,7 +5310,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
     const peekWanted = !this.privacyMode && (previewWanted || (this.peekEdge !== 'none' && !scruffWanted));
     const peekGoal = previewWanted ? 0.90 : peekWanted ? 1.0 : 0.0;
     this.peekAmt = clamp(this.sPeek.step(peekGoal, dt), 0, 1.06);
-    const peek = clamp(this.peekAmt, 0, 1);
+    const peek = this.peekParam;
     const peekHoverWanted = (peekWanted && (this.peekHoveredNow || this.petting || t < this.chinUntil)) || previewWanted ? 1 : 0;
     this.peekHover = clamp(this.sPeekHover.step(peekHoverWanted, dt), 0, 1);
     if (!this.isDragging && this.scruffDemoUntil > 0 && t >= this.scruffDemoUntil) {
