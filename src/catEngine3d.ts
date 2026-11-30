@@ -5546,22 +5546,9 @@ export class KuroCatEngine3D extends PetRuntimeHost {
     this.petRub.markHeartyEnd(t * 1000);
     const petActive = this.petRub.petSquint && !this.privacyMode && !this.isCross && !scruffWanted && !boopActive && !dizzyActive;
 
-    // Curious trigger from swift cursor sweep
-    this.pointerSamples = this.pointerSamples.filter((s) => t - s.t <= 0.22);
-    const pointerSpeed = this.pointerSamples.reduce((a, s) => a + s.dist, 0) / 0.22;
-    const canCurious =
-      !this.asleep && !this.privacyMode && !this.isCross && !scruffWanted && !boopActive && !dizzyActive && !chinActive && t - this.lastKey > 0.9;
-    if (canCurious && this.pointerSamples.length >= 4 && pointerSpeed > 0.92) {
-      this.curiousUntil = Math.max(this.curiousUntil, t + 2.2);
-    }
-    const curiousNow =
-      !this.asleep &&
-      !this.privacyMode &&
-      !this.isCross &&
-      !scruffWanted &&
-      !boopActive &&
-      !dizzyActive &&
-      (t < this.curiousUntil || (this.treatActive && (this.treatPhase === 'tracking' || this.treatPhase === 'approach')));
+    // Curious trigger from swift cursor sweep — shared mood core (B5b-2: 2D gates, no "not dizzy")
+    mood.petBlocks = this.petRub.petBlocksSleep; // 3D decays pet energy between sleep and curious (B5b-12)
+    const curiousNow = stepCurious(moodState, mood);
     const curious = clamp(this.sCurious.step(curiousNow ? 1 : 0, dt), 0, 1);
 
     // Grumpy annoyance state
