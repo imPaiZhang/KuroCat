@@ -1,12 +1,12 @@
 {
   "unit": "2d/dafeiyu/S13-boop",
-  "meta": {"harnessVersion":1,"mode":"2d","skin":"dafeiyu","scenario":"S13-boop","title":"点鼻子 boop：applyRemoteTap(nose)","covers":[15],"layout":"65","orientation":"cat","stage":[420,440],"dpr":1,"canvas":[420,440],"frames":300,"frameMs":16.666666666666668,"wallClockStart":"2026-01-05T06:00:00.000Z","clock":"day","rngCalls":153,"timers":{"pending":0,"fired":0},"userAgent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36","webgl":null},
+  "meta": {"harnessVersion":2,"mode":"2d","skin":"dafeiyu","scenario":"S13-boop","title":"点鼻子 boop：applyRemoteTap(nose)","covers":[15],"layout":"65","orientation":"cat","stage":[420,440],"dpr":1,"canvas":[420,440],"frames":300,"frameMs":16.666666666666668,"wallClockStart":"2026-01-05T06:00:00.000Z","clock":"day","rngCalls":153,"timers":{"pending":0,"fired":0},"userAgent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36","webgl":null,"fonts":"212e423719b4d21f"},
   "finalHash": "0e7d8d93f403d907",
   "stateKeys": 282,
   "checkpoints": [
-    {"t":600,"frame":36,"pixelSha256":"238ee9977abeee05d1a67d31d6cef16e81616cc27c64fdc58b212be4a5b287b5"},
-    {"t":900,"frame":54,"pixelSha256":"48ae4527aee1c88201de84a07a0b0683ebb99c4995bc2ffdb7827663034f8238"},
-    {"t":1500,"frame":90,"pixelSha256":"4712ccfac59301a705735d02fc5cef6bcdc8a634fd7cf894770b0af9d29a6579"},
+    {"t":600,"frame":36,"pixelSha256":"3354cfa4d94dc59ebeb817be750a20864067677d01f147a1b44960b615ac44b8"},
+    {"t":900,"frame":54,"pixelSha256":"98659d070cbf480bff60f708090172f5ac0be568107482e63df97c26d168a96d"},
+    {"t":1500,"frame":90,"pixelSha256":"e794f01398422e7b3087eaa85e326073f8825d719674eabddee98cf36ecd2051"},
     {"t":2500,"frame":150,"pixelSha256":"c1bb85824b2bc4cd9e16427502306c625b2a6610366eb2be8d4334b8f396ec11"},
     {"t":3300,"frame":198,"pixelSha256":"a387741c00682f4a87377e85c1e540408d13b7a86df06a2b6f7fb6a9140c0927"},
     {"t":4900,"frame":294,"pixelSha256":"295411787aabfefa6e2b36cdf13d3846b941b22fc82d307a4b0df3904fed4d98"}

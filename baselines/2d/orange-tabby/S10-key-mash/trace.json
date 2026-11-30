@@ -1,6 +1,6 @@
 {
   "unit": "2d/orange-tabby/S10-key-mash",
-  "meta": {"harnessVersion":1,"mode":"2d","skin":"orange-tabby","scenario":"S10-key-mash","title":"连打生气：180ms 内 5 键 ×3；持续 10 CPS 3s","covers":[11],"layout":"65","orientation":"cat","stage":[420,440],"dpr":1,"canvas":[420,440],"frames":600,"frameMs":16.666666666666668,"wallClockStart":"2026-01-05T06:00:00.000Z","clock":"day","rngCalls":418,"timers":{"pending":0,"fired":0},"userAgent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36","webgl":null},
+  "meta": {"harnessVersion":2,"mode":"2d","skin":"orange-tabby","scenario":"S10-key-mash","title":"连打生气：180ms 内 5 键 ×3；持续 10 CPS 3s","covers":[11],"layout":"65","orientation":"cat","stage":[420,440],"dpr":1,"canvas":[420,440],"frames":600,"frameMs":16.666666666666668,"wallClockStart":"2026-01-05T06:00:00.000Z","clock":"day","rngCalls":418,"timers":{"pending":0,"fired":0},"userAgent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36","webgl":null,"fonts":"212e423719b4d21f"},
   "finalHash": "8ddb90e29115614c",
   "stateKeys": 282,
   "checkpoints": [

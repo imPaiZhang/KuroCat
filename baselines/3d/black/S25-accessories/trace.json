@@ -1,6 +1,6 @@
 {
   "unit": "3d/black/S25-accessories",
-  "meta": {"harnessVersion":1,"mode":"3d","skin":"black","scenario":"S25-accessories","title":"配饰：耳机开关、游戏模式、项圈/名牌","covers":[33],"layout":"65","orientation":"cat","stage":[420,440],"dpr":1,"canvas":[420,440],"frames":480,"frameMs":16.666666666666668,"wallClockStart":"2026-01-05T06:00:00.000Z","clock":"day","rngCalls":2861,"timers":{"pending":0,"fired":3},"userAgent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36","webgl":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)"},
+  "meta": {"harnessVersion":2,"mode":"3d","skin":"black","scenario":"S25-accessories","title":"配饰：耳机开关、游戏模式、项圈/名牌","covers":[33],"layout":"65","orientation":"cat","stage":[420,440],"dpr":1,"canvas":[420,440],"frames":480,"frameMs":16.666666666666668,"wallClockStart":"2026-01-05T06:00:00.000Z","clock":"day","rngCalls":2861,"timers":{"pending":0,"fired":3},"userAgent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36","webgl":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)","fonts":"212e423719b4d21f"},
   "finalHash": "fd337b3df4f96de1",
   "stateKeys": 240,
   "checkpoints": [
@@ -8,8 +8,8 @@
     {"t":2200,"frame":132,"pixelSha256":"3417678ca7db14dc018c61186b73647992afb51df638bee5200a543a55d36172"},
     {"t":3100,"frame":186,"pixelSha256":"1c844d0af715592d498efbfe82775d5980a3956113eeb84eeeaf585a6887aaad"},
     {"t":4000,"frame":240,"pixelSha256":"a1b9e0aeb376d60f1dfc65474137d6627af009802aa564a2669c43e9e45e5cf3"},
-    {"t":4800,"frame":288,"pixelSha256":"4d56caefc5cbe90545ce937fba595c22760396f7e8f4de5a629ac00e88a14221"},
-    {"t":7900,"frame":474,"pixelSha256":"93331c121e6023083ae99bfb66d28f8bb8ec14527f9a4d79bcfa9fb63a37fdc9"}
+    {"t":4800,"frame":288,"pixelSha256":"2e3e560af6bf10b8db47335358f197f9d47e44f9698d30ba3c543853ff801c40"},
+    {"t":7900,"frame":474,"pixelSha256":"8f81bb4182e35faeada894c9c0ae08678e6b543ee996991ed601a922cc9d3d33"}
   ],
   "hashes": ["8991dd1325991a8f","405fe6e8fcb3e8c1","7800b0f677563037","2528f8347040fbf1","3f7111811be5afce","eaafef7130b416bf","2d78bf19fc66b078","68436e9fb63237d5","6d551b78342411ba","5db433eb1f032764","4b6b7f1d64bf79c3","edd128145faccd10","cad04da44ad80a8e","4ea75588acc59896","6324934fba3412eb","b7749d25c73ce581","1e234d37d96c2906","d67ba14fa9f0dfef","f4415893a7dd20d3","8033d2dc8d56a220","b8ddd06bf486cf82","60ee98d1781299ef","5fc0c4659538208e","c2eb39e2907e6896","1aae450bb7423534","fb7be5f871045197","52bafdec05dd3307","ebed50a8223e4803","62d076868502cbaa","5ddb8276239d25b2","20287612173e2b9f","0c2ddfe6bde6eb89","55d0ff2260c9a3ff","25956d4b0e8a8347","d0ac87693beab2ff","55fcc658fdff1a27","291ae4416044358f","63a3d1723b1e02fe","4b2a0e5bc272d469","3c813364991658b6","2d18abe6293f03ff","914841fb9fed6d2d","5d9f5b74957708ea","0b15514d5a23095c","cac5671ee0607b5f","ccb41f8564058d96","60a797dba24448a4","a6675bf4d466fc43","9557712b25d83d8a","8e01adc6102b5950","d49b5edec471b1a3","a3b966740888c434","cfdce049ac915e7e","064f9cdfa0fb1806","0d727a1dc87630ef","29351b5ecc4a2939","093c32680cfe5023","e4106428704bee86","df263c8839b76237","83c7d0dd501284d5","a74ddae833a24a19","c68e6a55d203db9b","85af0dd5cc2c65d9","0c6d08df2be268e7","6aaf7b4e98dae58e","7ecc11de3d29ebbe","0609317d9e2c415f","453c27ad2763552f","fdcc9c0e807f668b","4c8d6d0ee55e1ad7","0346912363dc761a","99c201cb2c1e3d72","898794cb4b77f201","ec74748576226ebe","38ae81471404abe1","e9842ba919880755","28cdaa5d2e66c754","05c2770ea9c82507","bc0c5e2b07640baa","fd337b3df4f96de1"],
   "events": [

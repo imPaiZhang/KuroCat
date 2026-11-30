@@ -1,6 +1,6 @@
 {
   "unit": "2d/orange-tabby/S22-agent-status",
-  "meta": {"harnessVersion":1,"mode":"2d","skin":"orange-tabby","scenario":"S22-agent-status","title":"AI 伴侣状态：working(autoType)/thinking/waiting/done/error，多会话","covers":[25,26,27,28,29],"layout":"65","orientation":"cat","stage":[420,440],"dpr":1,"canvas":[420,440],"frames":1440,"frameMs":16.666666666666668,"wallClockStart":"2026-01-05T06:00:00.000Z","clock":"day","rngCalls":385,"timers":{"pending":0,"fired":74},"userAgent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36","webgl":null},
+  "meta": {"harnessVersion":2,"mode":"2d","skin":"orange-tabby","scenario":"S22-agent-status","title":"AI 伴侣状态：working(autoType)/thinking/waiting/done/error，多会话","covers":[25,26,27,28,29],"layout":"65","orientation":"cat","stage":[420,440],"dpr":1,"canvas":[420,440],"frames":1440,"frameMs":16.666666666666668,"wallClockStart":"2026-01-05T06:00:00.000Z","clock":"day","rngCalls":385,"timers":{"pending":0,"fired":74},"userAgent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36","webgl":null,"fonts":"212e423719b4d21f"},
   "finalHash": "79cd0a623127f02b",
   "stateKeys": 282,
   "checkpoints": [

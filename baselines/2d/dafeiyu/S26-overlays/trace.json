@@ -1,11 +1,11 @@
 {
   "unit": "2d/dafeiyu/S26-overlays",
-  "meta": {"harnessVersion":1,"mode":"2d","skin":"dafeiyu","scenario":"S26-overlays","title":"覆盖层：按键气泡开/关、鼠标徽章","covers":[34],"layout":"65","orientation":"cat","stage":[420,440],"dpr":1,"canvas":[420,440],"frames":360,"frameMs":16.666666666666668,"wallClockStart":"2026-01-05T06:00:00.000Z","clock":"day","rngCalls":97,"timers":{"pending":0,"fired":0},"userAgent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36","webgl":null},
+  "meta": {"harnessVersion":2,"mode":"2d","skin":"dafeiyu","scenario":"S26-overlays","title":"覆盖层：按键气泡开/关、鼠标徽章","covers":[34],"layout":"65","orientation":"cat","stage":[420,440],"dpr":1,"canvas":[420,440],"frames":360,"frameMs":16.666666666666668,"wallClockStart":"2026-01-05T06:00:00.000Z","clock":"day","rngCalls":97,"timers":{"pending":0,"fired":0},"userAgent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36","webgl":null,"fonts":"212e423719b4d21f"},
   "finalHash": "b65c1f8d888a09ce",
   "stateKeys": 282,
   "checkpoints": [
     {"t":500,"frame":30,"pixelSha256":"7ea6a8a83d94439631f5f153d1c58dc73ae91f6fbbe3e75b1d578d00c3bd9b6a"},
-    {"t":900,"frame":54,"pixelSha256":"fdb84c3b5391154792cdc0cc6dd08636e4e2e45acd995cb28d2561de5a7352cd"},
+    {"t":900,"frame":54,"pixelSha256":"3e83a2e15a1800e8ee43a75a2a0ca9fddeee7999eb2e813b54856e834746e6ec"},
     {"t":1400,"frame":84,"pixelSha256":"fdb710e505c0fb8d5685f5cb9c7cbafad9bbd8903208416852c9babe33873ca6"},
     {"t":1700,"frame":102,"pixelSha256":"51d7e36b81e42aeac7288b9be471b12baf82feb2bda5a50af7cf1b7567185297"},
     {"t":3000,"frame":180,"pixelSha256":"de693fbaa0183db24aa0954e80fb0976641acda745808d736a0c09d16e4cff3c"},

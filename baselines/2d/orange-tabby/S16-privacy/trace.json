@@ -1,14 +1,14 @@
 {
   "unit": "2d/orange-tabby/S16-privacy",
-  "meta": {"harnessVersion":1,"mode":"2d","skin":"orange-tabby","scenario":"S16-privacy","title":"隐私：打字中开隐私 → privacyTyping ×5 → 关","covers":[18],"layout":"65","orientation":"cat","stage":[420,440],"dpr":1,"canvas":[420,440],"frames":420,"frameMs":16.666666666666668,"wallClockStart":"2026-01-05T06:00:00.000Z","clock":"day","rngCalls":91,"timers":{"pending":0,"fired":0},"userAgent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36","webgl":null},
+  "meta": {"harnessVersion":2,"mode":"2d","skin":"orange-tabby","scenario":"S16-privacy","title":"隐私：打字中开隐私 → privacyTyping ×5 → 关","covers":[18],"layout":"65","orientation":"cat","stage":[420,440],"dpr":1,"canvas":[420,440],"frames":420,"frameMs":16.666666666666668,"wallClockStart":"2026-01-05T06:00:00.000Z","clock":"day","rngCalls":91,"timers":{"pending":0,"fired":0},"userAgent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36","webgl":null,"fonts":"212e423719b4d21f"},
   "finalHash": "87feafccfaa5f3d6",
   "stateKeys": 282,
   "checkpoints": [
     {"t":700,"frame":42,"pixelSha256":"1ca146e45738ad67ac2da213d0f8a01bdc020aa16bd5309b770ae1a180a014e2"},
-    {"t":1100,"frame":66,"pixelSha256":"fc04ffe42222290a98385c026c7dae95c3d40379c1a69d88045ef6e2b51b940a"},
-    {"t":1700,"frame":102,"pixelSha256":"bc2ff09f51d4ef6f9c74a956c890a56c3a909671d75a5af9195d0332eb8e5561"},
-    {"t":2400,"frame":144,"pixelSha256":"a689c168f003eb1757d6bc5c2f364899ea728bfbce99cccb05c3e2967dbc5de4"},
-    {"t":3400,"frame":204,"pixelSha256":"4d33b7f7b8905b6de1a95e8950651afc5039e81e7c14be5dbd2475badcdffe73"},
+    {"t":1100,"frame":66,"pixelSha256":"9767d81a8e55171143331d22d0ee4c96265d3733348cf50f9ee277ef27410730"},
+    {"t":1700,"frame":102,"pixelSha256":"e660e3f3fe9047ff87d748536799d1db461e2c3637046f68a796d02a1226cb84"},
+    {"t":2400,"frame":144,"pixelSha256":"0f3a8db74b0afdfd5b2a76431dfccd331d0ca897e669763679f6f4f67e9e33cd"},
+    {"t":3400,"frame":204,"pixelSha256":"9fab7edd9b94a841543c7350a59c394b57ba2e118682fc886efe19848c02ed16"},
     {"t":3900,"frame":234,"pixelSha256":"07bc4075dfcda73756ec0d0c29e8e15c887ab49129e7f516c5fa2f5cca356a84"},
     {"t":6900,"frame":414,"pixelSha256":"443e008b6766b90be15e4c52b744c504f5956b90b481e4ff7ab289496e5271c0"}
   ],

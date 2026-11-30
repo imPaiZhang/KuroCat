@@ -1,13 +1,13 @@
 {
   "unit": "3d/orange-tabby/S19b-treat-esc",
-  "meta": {"harnessVersion":1,"mode":"3d","skin":"orange-tabby","scenario":"S19b-treat-esc","title":"喂猫条：手动指针挤压 → Esc 中断（stopTreatMode）","covers":[21],"layout":"65","orientation":"cat","stage":[420,440],"dpr":1,"canvas":[420,440],"frames":480,"frameMs":16.666666666666668,"wallClockStart":"2026-01-05T06:00:00.000Z","clock":"day","rngCalls":2728,"timers":{"pending":0,"fired":0},"userAgent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36","webgl":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)"},
+  "meta": {"harnessVersion":2,"mode":"3d","skin":"orange-tabby","scenario":"S19b-treat-esc","title":"喂猫条：手动指针挤压 → Esc 中断（stopTreatMode）","covers":[21],"layout":"65","orientation":"cat","stage":[420,440],"dpr":1,"canvas":[420,440],"frames":480,"frameMs":16.666666666666668,"wallClockStart":"2026-01-05T06:00:00.000Z","clock":"day","rngCalls":2728,"timers":{"pending":0,"fired":0},"userAgent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36","webgl":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)","fonts":"212e423719b4d21f"},
   "finalHash": "554e73fcf9c0223b",
   "stateKeys": 240,
   "checkpoints": [
-    {"t":600,"frame":36,"pixelSha256":"ed9c514a24f692b0c7354de43df6c57ab0b6dfe31058a0ecebb26089fe8ecab3"},
-    {"t":1500,"frame":90,"pixelSha256":"fddf419443c41740f810a1f444801594ec7dd64042dd5c1c0762f3fd272b148e"},
-    {"t":2500,"frame":150,"pixelSha256":"152a984f35ac0dcd0ec0d2a92e12d77bf6386b7cccdee3904f7dd073d22e9670"},
-    {"t":3100,"frame":186,"pixelSha256":"f03af2322be9f7d65f616c2437fc72b13499a7708a15867fa91f80d2643c0464"},
+    {"t":600,"frame":36,"pixelSha256":"67494aa177b2ac40af56439f24785126d4ea12db216f84b1893f1ef6021c8cfb"},
+    {"t":1500,"frame":90,"pixelSha256":"525dd16ed75c62b1f0675d5056fe31534d64a87d0c76da76869ecd9bde7d43ed"},
+    {"t":2500,"frame":150,"pixelSha256":"259b0673c460adb6299b7c3437f6acdfdb7dd8fb2537c388b479de8b5e901db9"},
+    {"t":3100,"frame":186,"pixelSha256":"a2c1a1680727bf397af86b90bf0909d1cc8054423d02b01adcec3c0e74596845"},
     {"t":4500,"frame":270,"pixelSha256":"b5255edc89134d9bf4ab3fc4bee22a92a23fb88f8cc4c37b2e3771d3e82fd268"},
     {"t":7900,"frame":474,"pixelSha256":"7eb42f2f12fed52dd3faa891fb968daedd073115d0e01b4cf41251a09981e0f1"}
   ],

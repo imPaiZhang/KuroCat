@@ -1,14 +1,14 @@
 {
   "unit": "2d/orange-tabby/S19-treat-auto",
-  "meta": {"harnessVersion":1,"mode":"2d","skin":"orange-tabby","scenario":"S19-treat-auto","title":"喂猫条：startTreatMode + setTreatAutoDemo(true) 跑满一轮","covers":[21],"layout":"65","orientation":"cat","stage":[420,440],"dpr":1,"canvas":[420,440],"frames":1320,"frameMs":16.666666666666668,"wallClockStart":"2026-01-05T06:00:00.000Z","clock":"day","rngCalls":243,"timers":{"pending":0,"fired":0},"userAgent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36","webgl":null},
+  "meta": {"harnessVersion":2,"mode":"2d","skin":"orange-tabby","scenario":"S19-treat-auto","title":"喂猫条：startTreatMode + setTreatAutoDemo(true) 跑满一轮","covers":[21],"layout":"65","orientation":"cat","stage":[420,440],"dpr":1,"canvas":[420,440],"frames":1320,"frameMs":16.666666666666668,"wallClockStart":"2026-01-05T06:00:00.000Z","clock":"day","rngCalls":243,"timers":{"pending":0,"fired":0},"userAgent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36","webgl":null,"fonts":"212e423719b4d21f"},
   "finalHash": "2d981d58f9f7d3a7",
   "stateKeys": 282,
   "checkpoints": [
-    {"t":1000,"frame":60,"pixelSha256":"ae8eada2865b1e9036797b9a0917898fca31f5ac17f0a122aa9468f8ce8746bb"},
-    {"t":3000,"frame":180,"pixelSha256":"968ab5cf91be7bbddf62f911412e58498cfffd75844259160f7c399ce2952fd0"},
-    {"t":5000,"frame":300,"pixelSha256":"e7a4941975f3c1836bb7859489f150ce9e5dbcf88cd3080a3b7938c3cce1ecc4"},
+    {"t":1000,"frame":60,"pixelSha256":"86af58a332ccc7f2f87605e9d8dcf05214e9000a693226d8415cf0394cdb3e30"},
+    {"t":3000,"frame":180,"pixelSha256":"af529f01feb38a63c564739344c5e8ff1640ead38bcc04864ebd81d028862fca"},
+    {"t":5000,"frame":300,"pixelSha256":"f1f9da214a148ee54151f3461cfe579f73af7b90fa85c5964436b74dc150d16c"},
     {"t":8000,"frame":480,"pixelSha256":"873ce1b60c61f27fd51f16a5c0f95da278c13870184fbc38d082172e800e40c2"},
-    {"t":11000,"frame":660,"pixelSha256":"df1d6f15819b4ae59a0d23977427746bc808593d31528bd4b6f96365926c321c"},
+    {"t":11000,"frame":660,"pixelSha256":"600655b568222518d086441828fe256392b034779e27226210b831340c9b7bc3"},
     {"t":15000,"frame":900,"pixelSha256":"12bb9fb64f819d080ebd65f28dbc30bba2d2b45f2ff9381cb645ea727731f006"},
     {"t":21900,"frame":1314,"pixelSha256":"6a51d57647d237fbb6a7d543ff8bd6430d0266063b6f230c16c954b8a7883df5"}
   ],

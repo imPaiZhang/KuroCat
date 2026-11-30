@@ -1,13 +1,13 @@
 {
   "unit": "2d/orange-tabby/S19b-treat-esc",
-  "meta": {"harnessVersion":1,"mode":"2d","skin":"orange-tabby","scenario":"S19b-treat-esc","title":"喂猫条：手动指针挤压 → Esc 中断（stopTreatMode）","covers":[21],"layout":"65","orientation":"cat","stage":[420,440],"dpr":1,"canvas":[420,440],"frames":480,"frameMs":16.666666666666668,"wallClockStart":"2026-01-05T06:00:00.000Z","clock":"day","rngCalls":82,"timers":{"pending":0,"fired":0},"userAgent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36","webgl":null},
+  "meta": {"harnessVersion":2,"mode":"2d","skin":"orange-tabby","scenario":"S19b-treat-esc","title":"喂猫条：手动指针挤压 → Esc 中断（stopTreatMode）","covers":[21],"layout":"65","orientation":"cat","stage":[420,440],"dpr":1,"canvas":[420,440],"frames":480,"frameMs":16.666666666666668,"wallClockStart":"2026-01-05T06:00:00.000Z","clock":"day","rngCalls":82,"timers":{"pending":0,"fired":0},"userAgent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36","webgl":null,"fonts":"212e423719b4d21f"},
   "finalHash": "3ac46338757789b3",
   "stateKeys": 282,
   "checkpoints": [
-    {"t":600,"frame":36,"pixelSha256":"68501ce776594fd36a850a3d24f0e2401db255b4a863bbfb20767e29737a1d02"},
-    {"t":1500,"frame":90,"pixelSha256":"3214111eb8cd8868692bc0cc7652ed63f71d588afd99ee0d3fcd86e78961c93a"},
-    {"t":2500,"frame":150,"pixelSha256":"87e7577dc85d80bb4a66ed5a378c5a18fbbf7d99e783daea727451ecb625b37d"},
-    {"t":3100,"frame":186,"pixelSha256":"20a6c73f734c7677d86b22ae85b8abb2dbebcab30a11d07a9a2cfceb9d4cbf11"},
+    {"t":600,"frame":36,"pixelSha256":"551b09eea97e70590aec70c8c319bcc9364b852140be21e9331113f305866cff"},
+    {"t":1500,"frame":90,"pixelSha256":"dbc111b9e8ee2d07c637a31a2e5a3d48cfe7f3e4533783effaf6f46b0b8863f6"},
+    {"t":2500,"frame":150,"pixelSha256":"b9829d39c78920d031b94cdf8c333e3a461f1dc7c0cb389146e973ac146b604d"},
+    {"t":3100,"frame":186,"pixelSha256":"3a4adbb905dc0bd6da3207b2caacf043867e105ede2b164d5f5b4f36bc3f3757"},
     {"t":4500,"frame":270,"pixelSha256":"a953553a9e0c03c831e60a443d6ef4cc578dcb49497cbb37f0c9e1d792abf5e1"},
     {"t":7900,"frame":474,"pixelSha256":"7f516c4f71f7401fcaf6486a6f6e1c6bd069b727657731266e6c25a5537c1f0b"}
   ],

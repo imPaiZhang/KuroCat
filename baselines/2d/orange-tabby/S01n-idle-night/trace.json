@@ -1,6 +1,6 @@
 {
   "unit": "2d/orange-tabby/S01n-idle-night",
-  "meta": {"harnessVersion":1,"mode":"2d","skin":"orange-tabby","scenario":"S01n-idle-night","title":"无输入 60s（凌晨 1 点）：深夜提前犯困","covers":[8,22],"layout":"65","orientation":"cat","stage":[420,440],"dpr":1,"canvas":[420,440],"frames":3600,"frameMs":16.666666666666668,"wallClockStart":"2026-01-04T17:00:00.000Z","clock":"night","rngCalls":88,"timers":{"pending":0,"fired":0},"userAgent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36","webgl":null},
+  "meta": {"harnessVersion":2,"mode":"2d","skin":"orange-tabby","scenario":"S01n-idle-night","title":"无输入 60s（凌晨 1 点）：深夜提前犯困","covers":[8,22],"layout":"65","orientation":"cat","stage":[420,440],"dpr":1,"canvas":[420,440],"frames":3600,"frameMs":16.666666666666668,"wallClockStart":"2026-01-04T17:00:00.000Z","clock":"night","rngCalls":88,"timers":{"pending":0,"fired":0},"userAgent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36","webgl":null,"fonts":"212e423719b4d21f"},
   "finalHash": "b60a6743451f74f2",
   "stateKeys": 282,
   "checkpoints": [
