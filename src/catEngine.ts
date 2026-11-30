@@ -6274,6 +6274,9 @@ export class KuroCatEngine extends PetRuntimeHost {
   public setTreatAutoDemo(...a: Parameters<Brain2D['setTreatAutoDemo']>): ReturnType<Brain2D['setTreatAutoDemo']> {
     return this.brain.setTreatAutoDemo(...a);
   }
+  public getSleepStatus(...a: Parameters<Brain2D['getSleepStatus']>): ReturnType<Brain2D['getSleepStatus']> {
+    return this.brain.getSleepStatus(...a);
+  }
   public getTreatStatus(...a: Parameters<Brain2D['getTreatStatus']>): ReturnType<Brain2D['getTreatStatus']> {
     return this.brain.getTreatStatus(...a);
   }

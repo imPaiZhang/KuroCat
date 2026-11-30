@@ -316,6 +316,19 @@ export class Brain2D extends PetRuntimeHost {
     this.emitTreatStatus(true);
   }
 
+  /**
+   * Sleep report for hosts (P1/B5r, 拍板 10/21). Same shape as KuroCatEngine3D.getSleepStatus:
+   * the threshold is the one step() really uses (embedded 20 s, desktop 28 s). Read-only, no side effects.
+   */
+  public getSleepStatus(): { asleep: boolean; sleepAmt: number; idleSec: number; sleepAfterSec: number } {
+    return {
+      asleep: this.asleep,
+      sleepAmt: this.sleepAmount,
+      idleSec: Math.max(0, this.clock.now() - this.lastInputAt) / 1000,
+      sleepAfterSec: sleepAfterMsFor(this.port.isEmbedded()) / 1000,
+    };
+  }
+
   public getTreatStatus(): TreatStatusSnapshot {
     return {
       active: this.treatActive,

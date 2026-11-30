@@ -55,6 +55,9 @@ export class PetHost2D {
   getPeekEdge(...a: Parameters<E2['getPeekEdge']>): ReturnType<E2['getPeekEdge']> {
     return this.engine.getPeekEdge(...a);
   }
+  getSleepStatus(...a: Parameters<E2['getSleepStatus']>): ReturnType<E2['getSleepStatus']> {
+    return this.engine.getSleepStatus(...a);
+  }
   getTreatStatus(...a: Parameters<E2['getTreatStatus']>): ReturnType<E2['getTreatStatus']> {
     return this.engine.getTreatStatus(...a);
   }
@@ -326,6 +329,9 @@ export class PetHost3D {
   }
   getPeekEdge(...a: Parameters<E3['getPeekEdge']>): ReturnType<E3['getPeekEdge']> {
     return this.engine.getPeekEdge(...a);
+  }
+  getSleepStatus(...a: Parameters<E3['getSleepStatus']>): ReturnType<E3['getSleepStatus']> {
+    return this.engine.getSleepStatus(...a);
   }
   getTreatStatus(...a: Parameters<E3['getTreatStatus']>): ReturnType<E3['getTreatStatus']> {
     return this.engine.getTreatStatus(...a);
