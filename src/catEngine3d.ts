@@ -12,6 +12,7 @@ import type { CatHitZone, PeekEdge } from './catEngine';
 import { DEFAULT_TAIL_KEY_IDS, type KeyboardOrientation, type TailKeyMode } from './tailKeyTypes';
 import type { PetInteractionEvent, PetTapZone } from './petInteraction';
 import { catAudio, sampleTailYowlMouth } from './audio';
+import { CURIOUS_DEFAULT_MS } from './brain/tuning';
 import { CastHandover } from './siameseHandover';
 import { castContact, isCastSkin } from './handoverLite/cast';
 import siameseYowl from './handoverLite/yowl.json';
@@ -3597,7 +3598,8 @@ export class KuroCatEngine3D extends PetRuntimeHost {
     this.wakeRendering();
   }
 
-  public triggerCuriousDemo(durSec = 3.6): void {
+  /** 拍板 12 (P1/B5): default 3500 ms, same as 2D (was 3.6 s). */
+  public triggerCuriousDemo(durSec = CURIOUS_DEFAULT_MS / 1000): void {
     this.wake('gentle');
     this.wakeAt = -100;
     this.isCross = false;

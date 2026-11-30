@@ -26,6 +26,7 @@
  * keeps the IK / drawing.
  */
 import { sampleTailYowlMouth } from '../audio';
+import { CURIOUS_DEFAULT_MS } from './tuning';
 import type { PetTapZone } from '../petInteraction';
 import type { TreatFlavor, TreatPhase, TreatStatusSnapshot } from '../treatTypes';
 import { DEFAULT_TAIL_KEY_IDS, type TailKeyMode } from '../tailKeyTypes';
@@ -1002,7 +1003,7 @@ export class Brain2D extends PetRuntimeHost {
   }
 
   /** Interactive demo trigger: immediately shows laser-pointer curious big round pupils & perked ears! */
-  public triggerCuriousDemo(durationMs = 3500): void {
+  public triggerCuriousDemo(durationMs = CURIOUS_DEFAULT_MS): void {
     const now = this.clock.now();
     this.wakeCat(now, 'gentle');
     this.wakeAt = -10000;
