@@ -49,6 +49,15 @@ npm run baseline:typecheck              # harness 的 tsc 检查
 
 3D 只在截图帧真正调用 `renderer.render()`；其余帧只做 `scene.updateMatrixWorld()` + `camera.updateMatrixWorld()`——这正是 three r187 `WebGLRenderer.render()` 对场景状态的全部副作用（WebGLRenderer.js:1667/1671），引擎状态与每帧渲染完全一致（已用 S13/S01 对照验证哈希不变），但速度快约 10 倍。
 
+## 拆分之后怎么保持逐位一致（P1/B3 起）
+
+B3 把 2D 的键盘/鼠标/触控板/数位板/手柄/气泡/布局状态从 `KuroCatEngine` 搬进了 `Scene2D`（`engine.scene2d`）。
+每帧状态哈希原本是“引擎自有字段按声明顺序”的规范化 JSON，字段搬走后这个 JSON 就变了——哪怕数值一位没动。
+所以 2D 采集改成 **legacy view**：`harness/legacyKeys.ts` 记下 B2 时引擎的字段顺序（从类字段声明生成，别手改），
+`captureState` 按这个顺序逐个取值，引擎还持有就从引擎取，否则从 `scene2d`（以后还有 Brain…）取。
+同样的键、同样的顺序、同样的值 → 同样的哈希；基准数据（`baselines/`）不动。搬走的字段若被改名或删掉，采集会直接抛错。
+3D 的 desk 本来就在 `SKIP_KEYS` 里，Scene3D 适配器不影响采集。
+
 ## 每个单元产出（`baselines/<2d|3d>/<皮肤>/<场景>/`）
 
 `trace.json`：

@@ -11,7 +11,8 @@ import { DEFAULT_TAIL_KEY_IDS } from '../../../src/tailKeyTypes';
 import type { CatSkinConfig } from '../../../src/catSkins';
 import { BUILTIN_WEB_CATS } from '../../../website/src/builtinCats';
 import { SCENARIOS, scenarioById, type Scenario, type Step } from './scenarios';
-import { captureState, discreteFields, fnv1a64, readPath } from './state';
+import { captureState, discreteFields, fnv1a64, readPath, type LegacyView } from './state';
+import { LEGACY_KEYS_2D } from './legacyKeys';
 
 export const HARNESS_VERSION = 2;
 
@@ -260,6 +261,8 @@ async function runUnit(unit: string): Promise<UnitResult> {
   const cps = sc.checkpoints.slice().sort((a, b) => a - b);
   let cpIdx = 0;
   const sampleFields = is3d ? SAMPLE_3D : SAMPLE_2D;
+  // P1/B3+: 2D state split into engine + Scene2D; hash the original engine field layout.
+  const legacyView: LegacyView | undefined = is3d ? undefined : { keys: LEGACY_KEYS_2D, parts: [engine.scene2d] };
 
   const hashes: string[] = [];
   const samples: any[] = [];
@@ -397,7 +400,7 @@ async function runUnit(unit: string): Promise<UnitResult> {
       __treat: engine.getTreatStatus(),
       __agent: { status: agent.getStatus(), sessions: agent.getActiveSessionCount(), bubble: bubbleText },
       __tier: tier ?? null,
-    });
+    }, legacyView);
     const json = JSON.stringify(state);
     if (f === 1) stateKeys = Object.keys(state).length;
     chain = fnv1a64(json, chain);
