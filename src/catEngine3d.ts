@@ -6,14 +6,14 @@ import {
   type CatEarShape,
   type CatSkinConfig,
 } from './catSkins';
-import type { KeyboardLayoutId, KeySpec } from './keyboardLayout';
+import { getKeyboardLayout, type KeyboardLayoutId, type KeySpec } from './keyboardLayout';
 import type { PadPoint } from './trackpad';
 import type { CatHitZone, PeekEdge } from './catEngine';
 import { DEFAULT_TAIL_KEY_IDS, type KeyboardOrientation, type TailKeyMode } from './tailKeyTypes';
 import type { PetInteractionEvent, PetTapZone } from './petInteraction';
 import { catAudio, sampleTailYowlMouth } from './audio';
 import { CURIOUS_DEFAULT_MS, MOUSE_BUSY_MS, peekParamAmount, sleepAfterMs } from './brain/tuning';
-import { shouldUseTailForKey } from './brain/limbs2d';
+import { assignKeyLimb, keySplitCol, shouldUseTailForKey, SpacePawAlternation } from './brain/limbs2d';
 import { TypingMeter } from './brain/typingMeter';
 import { CastHandover } from './siameseHandover';
 import { castContact, isCastSkin } from './handoverLite/cast';
@@ -1246,6 +1246,8 @@ export class KuroCatEngine3D extends PetRuntimeHost {
   private strokes: number[] = [];
   /** 拍板 6 (P1/B5): 2D typing rhythm (ms) feeding the shared 2D tail rule. Not a plain field → not hashed. */
   private readonly typingMeter = new TypingMeter();
+  /** 拍板 8 (P1/B5): space-bar paw alternation (2D rule). Not a plain field → not hashed. */
+  private readonly spaceAlt = new SpacePawAlternation();
   private excite = 0;
   private tailPhase = 0;
   private annoy = 0;
@@ -4257,9 +4259,21 @@ export class KuroCatEngine3D extends PetRuntimeHost {
       return;
     }
 
+    // 拍板 8 (P1/B5): 2D hand split — layout splitCol in screen key columns + space alternates paws
+    // (was: k.x < 0.05 → left paw, no space alternation).
     const mousingNow = this.isMousing();
-    const isLeftSideScreen = k.x < 0.05;
-    const pawKey: 'L' | 'R' = mousingNow ? 'R' : isLeftSideScreen ? 'L' : 'R';
+    const kbLayout = getKeyboardLayout(this.desk.getLayoutId());
+    const isCatFacing = this.desk.getOrientation() === 'cat';
+    const keyColCenter = k.spec.uStart + k.spec.uWidth * 0.5;
+    const assigned = assignKeyLimb({
+      isSpace: k.spec.id === 'space',
+      activelyMousing: mousingNow,
+      screenKeyCol: isCatFacing ? kbLayout.totalUnits - keyColCenter : keyColCenter,
+      splitCol: keySplitCol(this.desk.getLayoutId(), isCatFacing),
+      lastSpacePaw: this.spaceAlt.lastSpacePaw,
+    });
+    this.spaceAlt.lastSpacePaw = assigned.lastSpacePaw;
+    const pawKey: 'L' | 'R' = assigned.side === 'left' ? 'L' : 'R';
     const paw = this.paws[pawKey];
     paw.from.copy(paw.pos);
     paw.keyId = k.spec.id;

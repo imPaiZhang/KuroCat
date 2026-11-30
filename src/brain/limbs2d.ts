@@ -155,6 +155,15 @@ export interface KeyLimbInput {
   lastSpacePaw: PawSide;
 }
 
+/**
+ * Space-bar alternation memory for engines that keep it outside Brain2D (3D, P1/B5 拍板 8).
+ * Same initial value as Brain2D.lastSpacePaw. A class instance, so the 3D baseline hash does not
+ * see it as a new engine field (its effect on paw choice is visible).
+ */
+export class SpacePawAlternation {
+  lastSpacePaw: PawSide = 'left';
+}
+
 /** Which paw strikes a (non-tail) key. Space alternates paws unless the left paw is on the mouse. */
 export function assignKeyLimb(i: KeyLimbInput): { side: PawSide; lastSpacePaw: PawSide } {
   if (i.isSpace) {
