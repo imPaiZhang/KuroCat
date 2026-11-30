@@ -78,6 +78,8 @@ export function catHandBusy(
 
 export interface TailForKeyInput {
   tailKeyMode: TailKeyMode;
+  /** 拍板 13 (P1/B5): a grumpy pet never uses its tail on a key, in every mode (2D and 3D). */
+  isCross: boolean;
   tailKeyIdSet: ReadonlySet<string>;
   specId: string;
   /** Scene x of the key centre (rawKeyPt.x). */
@@ -101,6 +103,7 @@ export interface TailForKeyInput {
 /** Tail as the "third hand" (tail-key modes off / custom / edge / smart). */
 export function shouldUseTailForKey(i: TailForKeyInput): boolean {
   if (i.tailKeyMode === 'off') return false;
+  if (i.isCross) return false;
   if (i.tailKeyMode === 'custom') {
     return i.tailKeyIdSet.has(i.specId);
   }

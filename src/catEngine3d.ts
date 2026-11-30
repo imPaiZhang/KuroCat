@@ -4228,13 +4228,13 @@ export class KuroCatEngine3D extends PetRuntimeHost {
       this.pokeAnnoy(0.32);
     }
 
-    // 拍板 6 (P1/B5): the 2D tail-key rule (limbs2d.shouldUseTailForKey) + no tail while grumpy.
+    // 拍板 6 (P1/B5): the 2D tail-key rule (limbs2d.shouldUseTailForKey); 拍板 13: no tail while grumpy.
     const nowMs = this.elapsed * 1000;
     const prevAnyKeyAt = this.typingMeter.onKey(nowMs);
     const useTail =
-      !this.isCross &&
       shouldUseTailForKey({
         tailKeyMode: this.tailKeyMode,
+        isCross: this.isCross,
         tailKeyIdSet: this.tailKeyIdSet,
         specId: k.spec.id,
         keyX: k.x,

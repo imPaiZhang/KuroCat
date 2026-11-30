@@ -649,6 +649,8 @@ export class KuroCatEngine extends PetRuntimeHost {
   ): boolean {
     return shouldUseTailForKey({
       tailKeyMode: this.brain.tailKeyMode,
+      // 拍板 13: no tail while grumpy. 大肥鱼 is left exactly as it was (its grumpy look is P2).
+      isCross: this.catBreed === 'dafeiyu' ? false : this.brain.isCross,
       tailKeyIdSet: this.brain.tailKeyIdSet,
       specId: spec.id,
       keyX: targetPoint.x,
