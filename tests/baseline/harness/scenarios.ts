@@ -24,7 +24,9 @@ export type Step =
   /** AgentCompanionController.handleEvent */
   | { t: number; op: 'agent'; ev: Record<string, any> }
   /** petInteraction.applyPetInteraction */
-  | { t: number; op: 'pet'; ev: Record<string, any> };
+  | { t: number; op: 'pet'; ev: Record<string, any> }
+  /** Read-only host query; its return value is logged as a `probe.<m>` event (P1/B5r). Skipped when absent. */
+  | { t: number; op: 'probe'; m: string };
 
 export interface Scenario {
   id: string;
@@ -36,6 +38,8 @@ export interface Scenario {
   orientation?: 'cat' | 'viewer';
   steps: Step[];
   checkpoints: number[];
+  /** Construct the engine in embedded (web/managed) mode. Default false (P1/B5r). */
+  embedded?: boolean;
   /** Restrict to modes (default both). */
   modes?: Array<'2d' | '3d'>;
 }
@@ -542,6 +546,49 @@ export const SCENARIOS: Scenario[] = [
       { t: 4500, op: 'set', field: 'showKeyBubbles', value: true },
     ],
     checkpoints: [500, 900, 1400, 1700, 3000, 3700, 5900],
+  }),
+  mk({
+    id: 'S27-cross-tail-keys',
+    title: '生气时按键：smart 双手占满按第三键 / 连打后 Enter / 鼠标+右手忙；custom、edge 也按 —— 拍板 13：生气一律不出尾巴',
+    covers: [2, 11],
+    durationMs: 9000,
+    steps: [
+      { t: 300, op: 'pet', ev: { kind: 'emotion', emotion: 'angry', source: 'hotkey' } },
+      // smart: both paws held + third key
+      { t: 600, op: 'kd', vk: VK.A },
+      { t: 650, op: 'kd', vk: VK.L },
+      ...tap(750, VK.ENTER, 120),
+      ...tap(950, VK.RSHIFT, 120),
+      { t: 1200, op: 'ku', vk: VK.A },
+      { t: 1200, op: 'ku', vk: VK.L },
+      // smart: burst then Enter
+      ...typeSeq(1500, [VK.J, VK.K, VK.L, VK.I, VK.O, VK.ENTER], 70, 40),
+      // smart: mouse busy + right hand busy, then Enter
+      ...every(2300, 2900, 50, (t, i) => ({ t, op: 'mm', nx: 0.5 + 0.01 * (i % 7), ny: 0.5 })),
+      { t: 2500, op: 'kd', vk: VK.J },
+      ...tap(2560, VK.ENTER, 100),
+      { t: 2800, op: 'ku', vk: VK.J },
+      // custom: Enter is a tail key
+      { t: 3200, op: 'call', m: 'setTailKeyConfig', args: ['custom', ['enter', 'space', 'bs', 'esc']] },
+      ...typeSeq(3300, [VK.ENTER, VK.BS], 150),
+      // edge: right-edge keys
+      { t: 3700, op: 'call', m: 'setTailKeyConfig', args: ['edge', ['enter', 'space', 'bs', 'esc']] },
+      ...typeSeq(3800, [VK.ENTER, VK.BS, VK.RSHIFT], 150),
+      { t: 4400, op: 'call', m: 'setTailKeyConfig', args: ['smart', ['enter', 'space', 'bs', 'esc']] },
+    ],
+    checkpoints: [500, 800, 1700, 2600, 3400, 3900, 5000, 8900],
+  }),
+  mk({
+    id: 'S28-sleep-status',
+    title: '托管模式（embedded）入睡与 getSleepStatus 采样：20 s 入睡、上报阈值 20 s；按键唤醒后再采样 —— 拍板 10',
+    covers: [8, 9],
+    durationMs: 26000,
+    embedded: true,
+    steps: [
+      ...[100, 5000, 10000, 15000, 19000, 19900, 20100, 20500, 22000, 23050, 25900].map((t) => ({ t, op: 'probe' as const, m: 'getSleepStatus' })),
+      ...tap(23000, VK.J, 70),
+    ],
+    checkpoints: [1000, 19500, 21500, 23100, 25900],
   }),
 ];
 
