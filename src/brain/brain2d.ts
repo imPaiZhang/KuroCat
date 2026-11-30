@@ -28,6 +28,7 @@
 import { sampleTailYowlMouth } from '../audio';
 import { CURIOUS_DEFAULT_MS, MOUSE_BUSY_MS, peekParamAmount, sleepAfterMs as sleepAfterMsFor } from './tuning';
 import { WAG_DEFAULT_MS, WagState } from './wag';
+import { moodTiming, stepCross, stepCurious, stepIdleScheduler, stepSleep, type MoodCtx } from './mood';
 import type { PetTapZone } from '../petInteraction';
 import type { TreatFlavor, TreatPhase, TreatStatusSnapshot } from '../treatTypes';
 import { DEFAULT_TAIL_KEY_IDS, type TailKeyMode } from '../tailKeyTypes';
@@ -1528,25 +1529,39 @@ export class Brain2D extends PetRuntimeHost {
 
     const sleepAfterMs = sleepAfterMsFor(this.port.isEmbedded());
     const idleMs = now - this.lastInputAt;
-    const blockingSleep =
-      scruffWanted ||
-      dizzyActive ||
-      peekWanted ||
-      boopActive ||
-      chinActive ||
-      this.treatActive ||
-      this.petEnergy >= 0.15 ||
-      this.port.trackpadTouching() ||
-      (this.idleAct !== null && ['doze', 'yawn', 'stretch', 'groom', 'knead'].includes(this.idleAct.kind));
-    if (isCatMode && !this.privacyMode && !this.asleep && !blockingSleep && idleMs > sleepAfterMs) {
-      this.asleep = true;
-      this.isCross = false;
-      this.idleAct = null;
-      this.fx({ type: 'zzzAt', at: now + 900 });
-    }
-    const wantSleep = isCatMode && this.asleep && !this.privacyMode && !scruffWanted ? 1 : 0;
-    this.sleepAmount += (wantSleep - this.sleepAmount) * (1 - Math.exp(-(wantSleep ? 1.5 : 6.5) * dt));
-    if (this.sleepAmount < 0.002 && !wantSleep) this.sleepAmount = 0;
+    // P1/B5b: shared mood core (src/brain/mood.ts) — same code drives the 3D pet.
+    const mood: MoodCtx = {
+      now,
+      dt,
+      T: moodTiming('ms'),
+      rng: this.rng,
+      wallHour: () => this.clock.wallHour(),
+      isCatMode,
+      privacyMode: this.privacyMode,
+      embedded: this.port.isEmbedded(),
+      sleepAfter: sleepAfterMs,
+      scruffWanted,
+      peekWanted,
+      dizzyActive,
+      boopActive,
+      chinActive,
+      treatActive: this.treatActive,
+      treatTracking: this.treatPhase === 'tracking' || this.treatPhase === 'approach',
+      petBlocks: this.petEnergy >= 0.15,
+      trackpadTouching: this.port.trackpadTouching(),
+      recentKeyCount: this.recentKeyTimes.length,
+      cursorOnRight: this.cursorRelX >= 0.5,
+      emit: (intent) => this.fx(intent),
+      pokeAnnoy: (amount) => this.pokeAnnoy(amount, now),
+      takeHeartyKnead: () => {
+        if (this.hadHeartyPet && now - this.petEndedAt > 1200 && now - this.petEndedAt < 6000) {
+          this.hadHeartyPet = false;
+          return true;
+        }
+        return false;
+      },
+    };
+    stepSleep(this, mood);
 
     // Phase-integrated breath & tail drift oscillators: varying frequency smoothly NEVER chirps or jitters after long uptime!
     const breathFreq = 2.1 - this.sleepAmount * 0.95;
@@ -1554,62 +1569,13 @@ export class Brain2D extends PetRuntimeHost {
     const tailDriftFreq = 0.9 + this.typingEnergy * 1.4 + (this.treatActive ? 2.1 : 0);
     this.tailDriftPhase = (this.tailDriftPhase + dt * tailDriftFreq) % (Math.PI * 2);
 
-    // Fast pointer speed over last 220ms triggers Curious (laser-pointer big round eyes!)
-    // Never false-trigger Curious while grumpy (isCross), scruffed, booped or actively typing!
-    while (this.pointerSamples.length > 0 && now - this.pointerSamples[0].t > 220) {
-      this.pointerSamples.shift();
-    }
-    const pointerSpeed =
-      this.pointerSamples.reduce((acc, s) => acc + s.dist, 0) / 0.22;
-    const canTriggerCurious =
-      isCatMode &&
-      !this.asleep &&
-      !this.privacyMode &&
-      !this.isCross &&
-      !scruffWanted &&
-      !boopActive &&
-      !chinActive &&
-      now - this.lastAnyKeyAt > 900;
-    if (canTriggerCurious && this.pointerSamples.length >= 4 && pointerSpeed > 0.92) {
-      this.curiousUntil = Math.max(this.curiousUntil, now + 2200);
-    }
-    const curiousNow =
-      isCatMode &&
-      !this.asleep &&
-      !this.privacyMode &&
-      !this.isCross &&
-      !scruffWanted &&
-      !boopActive &&
-      (now < this.curiousUntil || (this.treatActive && (this.treatPhase === 'tracking' || this.treatPhase === 'approach')));
+    // Fast pointer speed over last 220ms triggers Curious (laser-pointer big round eyes!) — shared mood core
+    const curiousNow = stepCurious(this, mood);
     this.curiousAmount = Math.max(0, Math.min(1.2, this.curiousSpring.step(curiousNow ? 1 : 0, dt)));
     const curiousClamped = Math.min(1, this.curiousAmount);
 
-    // Annoyance accumulates from sustained furious typing (>8.5 CPS) or key mashing (in onKeyDown), cools down after 2.2s quiet
-    if (isCatMode && !this.privacyMode && !this.asleep && !scruffWanted) {
-      const cps = this.recentKeyTimes.length / 0.95;
-      if (cps > 8.5) {
-        this.pokeAnnoy((cps - 8.5) * 0.055 * dt, now);
-      } else if (this.isCross && now - this.lastAnyKeyAt < 900 && this.recentKeyTimes.length >= 4) {
-        // Keep grumpy mood alive while user continues typing continuously
-        this.lastPokeAt = now;
-      }
-      if (now - this.lastPokeAt > 2200) {
-        this.annoy = Math.max(0, this.annoy - 0.15 * dt);
-      }
-      if (!this.isCross && this.annoy >= 0.62) {
-        this.isCross = true;
-        this.crossSince = now;
-        this.crossHuffDir = this.cursorRelX >= 0.5 ? -1 : 1;
-        this.fx({ type: 'tailThumpStart' });
-        this.curiousUntil = -10000;
-        this.idleAct = null;
-      } else if (this.isCross && this.annoy < 0.26 && now - this.crossSince > 3200) {
-        this.isCross = false;
-      }
-    } else {
-      this.isCross = false;
-      this.annoy = Math.max(0, this.annoy - 0.35 * dt);
-    }
+    // Annoyance accumulates from sustained furious typing (>8.5 CPS) or key mashing (in onKeyDown) — shared mood core
+    stepCross(this, mood);
     // Moving the mouse never cancels grumpy mode; only cooling down naturally (or demo button) clears it
     const crossTarget = this.isCross ? 1 : 0;
     this.crossAmount = Math.max(0, Math.min(1, this.crossSpring.step(crossTarget, dt)));
@@ -1619,77 +1585,8 @@ export class Brain2D extends PetRuntimeHost {
       this.petEndedAt = now;
     }
 
-    // Idle fidgets & feline life vignettes (tilt, ear, slowBlink, look, tail + doze, yawn, stretch, groom, knead!)
-    if (this.idleAct && now > this.idleAct.t0 + this.idleAct.dur) {
-      this.idleAct = null;
-    }
-    if (
-      isCatMode &&
-      !this.idleAct &&
-      !this.asleep &&
-      !this.privacyMode &&
-      !scruffWanted &&
-      !peekWanted &&
-      !boopActive &&
-      !chinActive &&
-      !this.treatActive &&
-      this.petEnergy < 0.15 &&
-      !this.isCross &&
-      !curiousNow
-    ) {
-      const hour = this.clock.wallHour();
-      const isLateNight = hour >= 23 || hour < 5;
-      const dozeStartMs = this.port.isEmbedded() ? 13_500 : isLateNight ? 16_000 : 20_500;
-      const yawnStartMs = this.port.isEmbedded() ? 10_000 : isLateNight ? 11_500 : 14_500;
-
-      if (this.hadHeartyPet && now - this.petEndedAt > 1200 && now - this.petEndedAt < 6000) {
-        this.hadHeartyPet = false;
-        this.idleAct = { kind: 'knead', t0: now, dur: 3800, side: 1 };
-        this.kneadPhase = 0;
-        this.nextIdleActAt = now + 5600;
-        this.fx({ type: 'pace', level: 'ambient', at: now });
-      } else if (!this.dozeDoneThisIdle && idleMs > dozeStartMs && idleMs < sleepAfterMs - 1500) {
-        this.dozeDoneThisIdle = true;
-        this.dozeJoltFired = false;
-        this.idleAct = { kind: 'doze', t0: now, dur: 3500, side: this.rng.next() < 0.5 ? -1 : 1 };
-        this.nextIdleActAt = now + 4800;
-        this.fx({ type: 'pace', level: 'ambient', at: now });
-      } else if (!this.yawnDoneThisIdle && idleMs > yawnStartMs && idleMs < dozeStartMs) {
-        this.yawnDoneThisIdle = true;
-        this.idleAct = { kind: 'yawn', t0: now, dur: 2500, side: this.rng.next() < 0.5 ? -1 : 1 };
-        this.nextIdleActAt = now + 4200;
-        this.fx({ type: 'pace', level: 'ambient', at: now });
-      } else if (now >= this.nextIdleActAt && idleMs > 2600) {
-        const pool: IdleFidget['kind'][] =
-          idleMs > 7500
-            ? ['tilt', 'ear', 'slowBlink', 'look', 'tail', 'groom', 'groom', 'stretch', 'knead', 'yawn']
-            : ['tilt', 'tilt', 'ear', 'slowBlink', 'look', 'tail'];
-        const kind = pool[Math.floor(this.rng.next() * pool.length)];
-        const durMap: Record<IdleFidget['kind'], number> = {
-          tilt: 1900,
-          ear: 460,
-          slowBlink: 1450,
-          look: 2100,
-          tail: 1100,
-          doze: 3500,
-          yawn: 2500,
-          stretch: 2700,
-          groom: 3400,
-          knead: 3800,
-        };
-        this.dozeJoltFired = false;
-        this.groomSparkleSpawned = false;
-        this.kneadPhase = 0;
-        this.idleAct = {
-          kind,
-          t0: now,
-          dur: durMap[kind],
-          side: this.rng.next() < 0.5 ? -1 : 1,
-        };
-        this.nextIdleActAt = now + durMap[kind] + 3200 + this.rng.next() * 4400;
-        this.fx({ type: 'pace', level: 'ambient', at: now });
-      }
-    }
+    // Idle fidgets & feline life vignettes (tilt, ear, slowBlink, look, tail + doze, yawn, stretch, groom, knead!) — shared mood core
+    stepIdleScheduler(this, mood, curiousNow);
     const act = this.idleAct;
     const actU = act ? Math.max(0, Math.min(1, (now - act.t0) / act.dur)) : 0;
     const smoothstep = (a: number, b: number, x: number) => {
