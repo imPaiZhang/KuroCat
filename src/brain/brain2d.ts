@@ -26,7 +26,7 @@
  * keeps the IK / drawing.
  */
 import { sampleTailYowlMouth } from '../audio';
-import { CURIOUS_DEFAULT_MS, peekParamAmount, sleepAfterMs as sleepAfterMsFor } from './tuning';
+import { CURIOUS_DEFAULT_MS, MOUSE_BUSY_MS, peekParamAmount, sleepAfterMs as sleepAfterMsFor } from './tuning';
 import type { PetTapZone } from '../petInteraction';
 import type { TreatFlavor, TreatPhase, TreatStatusSnapshot } from '../treatTypes';
 import { DEFAULT_TAIL_KEY_IDS, type TailKeyMode } from '../tailKeyTypes';
@@ -2178,7 +2178,7 @@ export class Brain2D extends PetRuntimeHost {
     if (this.squintAmount > 0.35) return 'petted';
     if (this.treatActive) return 'treat';
     if (gates.isTypingRecently) return 'typing';
-    if (this.mouseLeftDown || this.mouseRightDown || now - this.lastMouseMoveAt < 320) return 'mousing';
+    if (this.mouseLeftDown || this.mouseRightDown || now - this.lastMouseMoveAt < MOUSE_BUSY_MS.cat) return 'mousing';
     return 'idle';
   }
 }

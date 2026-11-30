@@ -12,7 +12,7 @@ import type { CatHitZone, PeekEdge } from './catEngine';
 import { DEFAULT_TAIL_KEY_IDS, type KeyboardOrientation, type TailKeyMode } from './tailKeyTypes';
 import type { PetInteractionEvent, PetTapZone } from './petInteraction';
 import { catAudio, sampleTailYowlMouth } from './audio';
-import { CURIOUS_DEFAULT_MS, peekParamAmount, sleepAfterMs } from './brain/tuning';
+import { CURIOUS_DEFAULT_MS, MOUSE_BUSY_MS, peekParamAmount, sleepAfterMs } from './brain/tuning';
 import { CastHandover } from './siameseHandover';
 import { castContact, isCastSkin } from './handoverLite/cast';
 import siameseYowl from './handoverLite/yowl.json';
@@ -5112,7 +5112,8 @@ export class KuroCatEngine3D extends PetRuntimeHost {
       (this.leftMouseDown ||
         this.rightMouseDown ||
         (this.desk.pad.enabled && this.desk.pad.points.length > 0) ||
-        this.elapsed - this.lastMouse < 1.35)
+        // 拍板 7 (P1/B5): 320 ms window like 2D (was 1.35 s); trackpad contact still counts.
+        this.elapsed - this.lastMouse < MOUSE_BUSY_MS.cat / 1000)
     );
   }
 

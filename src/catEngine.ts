@@ -1,3 +1,4 @@
+import { MOUSE_BUSY_MS } from './brain/tuning';
 import {
   KEYBOARD_LAYOUTS,
   getKeyboardLayout,
@@ -1458,7 +1459,7 @@ export class KuroCatEngine extends PetRuntimeHost {
     this.squashSpring.kick(1.85);
 
     const activelyMousing =
-      this.brain.mouseLeftDown || this.brain.mouseRightDown || now - this.brain.lastMouseMoveAt < 320;
+      this.brain.mouseLeftDown || this.brain.mouseRightDown || now - this.brain.lastMouseMoveAt < MOUSE_BUSY_MS.cat;
     const rawKeyPt = this.scene2d.getKeyWorldCenter(spec);
     this.nameTag2d.onTypingImpulse(rawKeyPt.x < this.scene2d.kbCenterX ? -1 : 1);
     const useTail = this.shouldUseTailForKey(spec, rawKeyPt, activelyMousing, prevAnyKeyAt, now);
@@ -1468,7 +1469,7 @@ export class KuroCatEngine extends PetRuntimeHost {
       const dafeiyuMouseBusy =
         dafeiyuLayout.mouseLeft ||
         dafeiyuLayout.mouseRight ||
-        now - dafeiyuLayout.mouseActiveAt < 900;
+        now - dafeiyuLayout.mouseActiveAt < MOUSE_BUSY_MS.sprite;
       const dafeiyuUseTail =
         useTail ||
         this.shouldUseTailForKey(spec, rawKeyPt, dafeiyuMouseBusy, prevAnyKeyAt, now);

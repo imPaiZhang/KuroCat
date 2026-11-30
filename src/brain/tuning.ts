@@ -19,3 +19,10 @@ export const sleepAfterMs = (embedded: boolean): number => (embedded ? SLEEP_AFT
  */
 export const PEEK_PARAM_MAX = 1.0;
 export const peekParamAmount = (stored: number): number => Math.max(0, Math.min(PEEK_PARAM_MAX, stored));
+
+/**
+ * 拍板 7: "actively using the mouse" window after the last pointer move. Per character pack
+ * (descriptor brainTuning.mouseBusyMs in B6): procedural cat 320 ms, 大肥鱼 sprite 900 ms.
+ * Holding a button counts; in 3D a trackpad contact counts too.
+ */
+export const MOUSE_BUSY_MS = { cat: 320, sprite: 900 } as const;
