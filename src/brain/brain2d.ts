@@ -12,28 +12,33 @@
  * gaze / paw code reads its `gates` + `vignette`; `publish()` snapshots the continuous params at the
  * end of update().
  *
- * Still coupled through `this.host` (B4a boundary, see notes/p1-b4a-report.md): Avatar springs and FX
- * particles kicked/spawned on state edges, spinePoint()/getTreatMouth2D() for FX & treat anchors,
- * treat prop / lick envelopes, catTail hold sets, render pacing (wakeAction/wakeAmbient), the sprite
- * avatar (dafeiyu) and onTreatUpdate/onInteractionSync callbacks.
+ * P1 / B4c: the Brain no longer touches KuroCatEngine. Everything goes through `this.port` (BrainPort2D,
+ * ./port2d.ts): side effects (Avatar spring impulses, FX particles, render pacing wakes, sprite-avatar
+ * cues, sound cues, host callbacks) are *immediate intents* — `fx()` logs them into the frame's intents
+ * and applies them on the spot, at the very place the direct call used to be; Avatar / Scene values it
+ * needs are read through port queries. State that only the Brain writes moved in here (treat prop and
+ * lick envelopes, breath / tail-drift / dizzy phases, boop shake, tail-poke recoil, and the tail
+ * occupancy `tailHold`, of which the engine's `catTail` is a view).
  *
  * P1 / B4b: the limb choices (key → paw/tail, pointer → left paw, gamepad third-hand tail, the per-frame
  * paw mode of updatePaw) are pure functions in ./limbs2d.ts. The wrappers at the end of this class feed
  * them the Brain state; `stepLimbs()` fills `frame.limbs`. The engine (Avatar) applies the decisions and
  * keeps the IK / drawing.
  */
-import { catAudio, sampleTailYowlMouth } from '../audio';
+import { sampleTailYowlMouth } from '../audio';
 import type { PetTapZone } from '../petInteraction';
 import type { TreatFlavor, TreatPhase, TreatStatusSnapshot } from '../treatTypes';
 import { DEFAULT_TAIL_KEY_IDS, type TailKeyMode } from '../tailKeyTypes';
-import type { IdleFidget, KuroCatEngine, PeekEdge } from '../catEngine';
+import type { IdleFidget, PeekEdge, Vec2 } from '../catEngine';
 import type {
   BehaviorState,
   BrainFrame,
   BrainGates,
   ContinuousParams,
+  Intent,
   VignetteFrame,
 } from '../pet/types';
+import { MAX_PENDING_INTENTS, type BrainPort2D, type ImmediateIntent } from './port2d';
 import type { PetRuntime } from '../pet/runtime';
 import { PetRuntimeHost } from '../pet/runtime';
 import { Spring } from '../pet/spring';
@@ -57,15 +62,128 @@ const smoothstep = (a: number, b: number, x: number) => {
 };
 
 export class Brain2D extends PetRuntimeHost {
-  readonly host: KuroCatEngine;
+  /** The Brain's only way out (P1/B4c): immediate intents, drives and queries. */
+  readonly port: BrainPort2D;
 
-  constructor(host: KuroCatEngine, runtime: PetRuntime) {
+  constructor(port: BrainPort2D, runtime: PetRuntime) {
     super(runtime);
-    this.host = host;
+    this.port = port;
   }
 
   /** The current frame's output (created by step(); null before the first update). */
   frame: BrainFrame | null = null;
+
+  /** Intents emitted since the last publish(); becomes the next / current frame's `intents`. */
+  private intentLog: Intent[] = [];
+
+  /**
+   * Immediate intent (P1/B4c, notes/p1-intent-protocol.md §8): record it for BrainFrame.intents, then
+   * apply it synchronously through the port — same moment, same order as the old direct call.
+   */
+  private fx(intent: ImmediateIntent): void {
+    if (this.intentLog.length >= MAX_PENDING_INTENTS) this.intentLog.shift();
+    this.intentLog.push(intent);
+    this.port.apply(intent);
+  }
+
+  // ---- P1/B4c: state moved in from KuroCatEngine (only the Brain writes it; Avatar / Scene read it) ----
+  // Treat prop + lick envelopes (driven by the treat phase machine, drawn by Scene2D / the cat rig).
+  treatTipX = 310;
+  treatTipY = 148;
+  treatGoalX = 310;
+  treatGoalY = 148;
+  treatLickAmt = 0;
+  treatBlissAmt = 0;
+  treatImpatientAmt = 0;
+  treatPopScale = 0;
+  treatLickPhase = 0;
+  treatPawBouncePhase = 0;
+  treatSniffPhase = 0;
+  treatLastLickCycle = 0;
+  // Tail-poke recoil (kicked and stepped by the Brain, drawn by the rig).
+  tailRecoilSpring = new Spring(0, 7.6, 0.42);
+  // Phase oscillators integrated in step() (rates depend on Brain state).
+  breathPhase = 0;
+  tailDriftPhase = 0;
+  dizzyPhase = 0;
+  dizzyWobblePhase = 0;
+  dizzyStarPhase = 0;
+  boopShake = 0;
+  tailRecoil = 0;
+  /** Snapshot of the Avatar's tail curve at the first poke of a series (the recoil tucks from it). */
+  tailLastPokePts: Vec2[] = [];
+
+  /**
+   * Tail occupancy (P1/B4c, was part of KuroCatEngine.catTail): which keys the tail holds, when it last
+   * patted, when it let go, and whether it is out. The engine's `catTail` exposes these four as read-only
+   * accessors (so the legacy `catTail` object — and its baseline hash — keep their shape); the Avatar
+   * changes them only through the tail* methods below.
+   */
+  readonly tailHold = {
+    heldVks: new Set<number>(),
+    patAt: -10000,
+    releaseAt: -10000,
+    active: false,
+  };
+
+  /** Key press booked on the tail: claims it, returns ms since the previous pat (windup gate). */
+  tailClaimKey(vk: number, now: number): number {
+    this.tailHold.active = true;
+    this.tailHold.heldVks.add(vk);
+    this.catTailHeldAt.set(vk, now);
+    const sinceLastPat = now - this.tailHold.patAt;
+    this.tailHold.patAt = now;
+    return sinceLastPat;
+  }
+
+  /** Tail pats without holding a key (tail-key preview, gamepad third hand). */
+  tailPat(now: number, releaseAt: number): void {
+    this.tailHold.active = true;
+    this.tailHold.patAt = now;
+    this.tailHold.releaseAt = releaseAt;
+  }
+
+  /** KeyUp: the tail lets go of `vk` (release time = now when it holds nothing any more). */
+  tailReleaseKey(vk: number): void {
+    if (this.tailHold.heldVks.has(vk)) {
+      this.tailHold.heldVks.delete(vk);
+      this.catTailHeldAt.delete(vk);
+      if (this.tailHold.heldVks.size === 0) {
+        this.tailHold.releaseAt = this.clock.now();
+      }
+    }
+  }
+
+  /** Gamepad third hand released: release time = now unless keys still hold the tail. */
+  tailReleaseIfFree(now: number): void {
+    if (this.tailHold.heldVks.size === 0) {
+      this.tailHold.releaseAt = now;
+    }
+  }
+
+  /** Gamepad switched off: retract unless keys still hold the tail. */
+  tailRetractIfFree(): void {
+    if (this.tailHold.heldVks.size === 0) {
+      this.tailHold.active = false;
+    }
+  }
+
+  /** The Avatar's release hold ran out: the tail is back. */
+  tailRetract(): void {
+    this.tailHold.active = false;
+  }
+
+  /** Privacy / asleep: tail drops everything. */
+  tailDrop(): void {
+    this.tailHold.active = false;
+    this.tailHold.heldVks.clear();
+  }
+
+  /** Layout switch: forget every key the tail held. */
+  tailClearHolds(): void {
+    this.tailHold.heldVks.clear();
+    this.catTailHeldAt.clear();
+  }
 
   public privacyMode = false;
   public tailKeyMode: TailKeyMode = 'smart';
@@ -94,9 +212,9 @@ export class Brain2D extends PetRuntimeHost {
   treatLastEmitMs = 0;
 
   public setPrivacyMode(active: boolean): void {
-    this.host.wakeAction();
+    this.fx({ type: 'pace', level: 'action' });
     this.privacyMode = active;
-    this.host.dafeiyu.onPrivacyModeChanged(active);
+    this.fx({ type: 'spriteCue', cue: 'privacyModeChanged', active: active });
     if (active) {
       this.dizzyUntil = -10000;
       this.dizzyAmount = 0;
@@ -105,34 +223,30 @@ export class Brain2D extends PetRuntimeHost {
       this.tailYowlWidth = 1;
       this.resetScruffShakeDetector();
       this.heldKeys.clear();
-      this.host.catTail.heldVks.clear();
+      this.tailHold.heldVks.clear();
       this.catTailHeldAt.clear();
-      this.host.catTail.active = false;
-      this.host.scene2d.bubbles.length = 0;
-      for (const anim of this.host.scene2d.keyAnims.values()) {
-        anim.pressed = false;
-        anim.pressAmount = 0;
-      }
+      this.tailHold.active = false;
+      this.fx({ type: 'keyVisualsReset' });
     }
   }
 
   public onPrivacyTyping(): void {
     this.privacyTypingAt = this.clock.now();
-    this.host.wakeAction(this.privacyTypingAt);
-    if (this.host.catBreed === 'dafeiyu') {
-      this.host.dafeiyu.onPrivacyTyping();
+    this.fx({ type: 'pace', level: 'action', at: this.privacyTypingAt });
+    if (this.port.isSprite()) {
+      this.fx({ type: 'spriteCue', cue: 'privacyTyping' });
     } else {
-      this.host.squashSpring.kick(0.65);
+      this.fx({ type: 'springKick', spring: 'squash', impulse: 0.65 });
     }
   }
 
   public startTreatMode(flavor?: TreatFlavor): void {
-    if (this.host.catBreed === 'dafeiyu') return;
+    if (this.port.isSprite()) return;
     if (flavor) {
       this.treatFlavor = flavor;
     }
     const now = this.clock.now();
-    this.host.wakeAction(now);
+    this.fx({ type: 'pace', level: 'action', at: now });
     this.lastInputAt = now;
     this.asleep = false;
     this.isCross = false;
@@ -144,14 +258,14 @@ export class Brain2D extends PetRuntimeHost {
     this.treatNearTime = 0;
     this.treatSwatUntil = -10000;
     this.treatAfterglowUntil = -10000;
-    this.host.treatLastLickCycle = Math.floor(this.host.treatLickPhase / (Math.PI * 2));
+    this.treatLastLickCycle = Math.floor(this.treatLickPhase / (Math.PI * 2));
     this.treatNextHeartAt = now + 260;
-    const mouth = this.host.getTreatMouth2D();
-    this.host.treatGoalX = mouth.x + 88;
-    this.host.treatGoalY = mouth.y - 12;
-    if (this.host.treatPopScale < 0.05) {
-      this.host.treatTipX = this.host.treatGoalX;
-      this.host.treatTipY = this.host.treatGoalY;
+    const mouth = this.port.treatMouth();
+    this.treatGoalX = mouth.x + 88;
+    this.treatGoalY = mouth.y - 12;
+    if (this.treatPopScale < 0.05) {
+      this.treatTipX = this.treatGoalX;
+      this.treatTipY = this.treatGoalY;
     }
     this.emitTreatStatus(true);
   }
@@ -167,14 +281,14 @@ export class Brain2D extends PetRuntimeHost {
     this.treatSwatUntil = -10000;
     this.treatAfterglowUntil = -10000;
     if (wasActive) {
-      this.host.wakeAction();
+      this.fx({ type: 'pace', level: 'action' });
       this.emitTreatStatus(true);
     }
   }
 
   public setTreatFlavor(flavor: TreatFlavor): void {
     this.treatFlavor = flavor;
-    this.host.wakeAction();
+    this.fx({ type: 'pace', level: 'action' });
     this.emitTreatStatus(true);
   }
 
@@ -185,7 +299,7 @@ export class Brain2D extends PetRuntimeHost {
     this.treatSqueezing = Boolean(squeezing);
     if (this.treatActive) {
       this.lastInputAt = this.clock.now();
-      this.host.wakeAction();
+      this.fx({ type: 'pace', level: 'action' });
     }
   }
 
@@ -196,7 +310,7 @@ export class Brain2D extends PetRuntimeHost {
     if (next && (!this.treatActive || this.treatPhase === 'idle' || this.treatPhase === 'afterglow')) {
       this.startTreatMode(this.treatFlavor);
     }
-    this.host.wakeAction();
+    this.fx({ type: 'pace', level: 'action' });
     this.emitTreatStatus(true);
   }
 
@@ -212,21 +326,21 @@ export class Brain2D extends PetRuntimeHost {
   }
 
   emitTreatStatus(force = false): void {
-    if (!this.host.onTreatUpdate) return;
+    if (!this.port.wantsTreatStatus()) return;
     const nowMs = this.clock.now();
     if (!force && nowMs - this.treatLastEmitMs < 65) return;
     this.treatLastEmitMs = nowMs;
-    this.host.onTreatUpdate(this.getTreatStatus());
+    this.fx({ type: 'treatStatus', status: this.getTreatStatus() });
   }
 
   updateTreatState2D(dt: number, now: number): void {
     const rate = (k: number) => 1 - Math.exp(-k * dt);
     if (!this.treatActive) {
-      this.host.treatPopScale += (0 - this.host.treatPopScale) * rate(14);
-      if (this.host.treatPopScale < 0.005) this.host.treatPopScale = 0;
-      this.host.treatLickAmt += (0 - this.host.treatLickAmt) * rate(14);
-      this.host.treatBlissAmt += (0 - this.host.treatBlissAmt) * rate(9);
-      this.host.treatImpatientAmt += (0 - this.host.treatImpatientAmt) * rate(12);
+      this.treatPopScale += (0 - this.treatPopScale) * rate(14);
+      if (this.treatPopScale < 0.005) this.treatPopScale = 0;
+      this.treatLickAmt += (0 - this.treatLickAmt) * rate(14);
+      this.treatBlissAmt += (0 - this.treatBlissAmt) * rate(9);
+      this.treatImpatientAmt += (0 - this.treatImpatientAmt) * rate(12);
       return;
     }
 
@@ -236,7 +350,7 @@ export class Brain2D extends PetRuntimeHost {
     }
 
     this.lastInputAt = now;
-    const mouth = this.host.getTreatMouth2D();
+    const mouth = this.port.treatMouth();
     let squeezingNow = this.treatSqueezing;
 
     if (this.treatAutoDemo) {
@@ -245,37 +359,30 @@ export class Brain2D extends PetRuntimeHost {
         squeezingNow = false;
       } else if (autoSec < 0.85) {
         const u = autoSec / 0.85;
-        this.host.treatGoalX = mouth.x + 92 + Math.sin(u * Math.PI * 2) * 18;
-        this.host.treatGoalY = mouth.y - 12 + Math.cos(u * Math.PI * 2) * 14;
+        this.treatGoalX = mouth.x + 92 + Math.sin(u * Math.PI * 2) * 18;
+        this.treatGoalY = mouth.y - 12 + Math.cos(u * Math.PI * 2) * 14;
         squeezingNow = false;
       } else if (autoSec < 1.25) {
         const u = Math.max(0, Math.min(1, (autoSec - 0.85) / 0.40));
         const su = u * u * (3 - 2 * u);
-        this.host.treatGoalX = mouth.x + 92 * (1 - su) + 4 * su;
-        this.host.treatGoalY = mouth.y + 2 * (1 - su) + 4 * su;
+        this.treatGoalX = mouth.x + 92 * (1 - su) + 4 * su;
+        this.treatGoalY = mouth.y + 2 * (1 - su) + 4 * su;
         squeezingNow = false;
       } else {
-        this.host.treatGoalX = mouth.x + 3 + Math.sin(this.host.treatLickPhase * 0.25) * 3.0;
-        this.host.treatGoalY = mouth.y + 4;
+        this.treatGoalX = mouth.x + 3 + Math.sin(this.treatLickPhase * 0.25) * 3.0;
+        this.treatGoalY = mouth.y + 4;
         squeezingNow = true;
       }
     } else if (this.treatHasPointer) {
-      const rect = this.host.canvas.getBoundingClientRect();
-      if (rect.width > 4 && rect.height > 4) {
-        const { offsetX, offsetY, uniformScale } = this.host.getViewportTransform();
-        if (uniformScale > 0.001) {
-          const pxCanvas = ((this.treatPointerClientX - rect.left) / rect.width) * this.host.canvas.width;
-          const pyCanvas = ((this.treatPointerClientY - rect.top) / rect.height) * this.host.canvas.height;
-          const lx = (pxCanvas - offsetX) / uniformScale;
-          const ly = (pyCanvas - offsetY) / uniformScale;
-          this.host.treatGoalX = Math.max(24, Math.min(this.host.scene2d.logicalW - 24, lx));
-          this.host.treatGoalY = Math.max(24, Math.min(this.host.scene2d.logicalH - 54, ly));
-        }
+      const p = this.port.clientToLogical(this.treatPointerClientX, this.treatPointerClientY);
+      if (p) {
+        this.treatGoalX = Math.max(24, Math.min(this.port.scene.logicalW - 24, p.x));
+        this.treatGoalY = Math.max(24, Math.min(this.port.scene.logicalH - 54, p.y));
       }
     }
 
     const prevPhase = this.treatPhase;
-    const dist = Math.hypot(this.host.treatGoalX - mouth.x, this.host.treatGoalY - mouth.y);
+    const dist = Math.hypot(this.treatGoalX - mouth.x, this.treatGoalY - mouth.y);
     const nearMouth = dist < 82;
 
     if (this.treatPhase === 'afterglow') {
@@ -294,22 +401,22 @@ export class Brain2D extends PetRuntimeHost {
       this.treatPhase = 'licking';
       this.treatNearTime = 0;
       this.treatSwatUntil = -10000;
-      this.host.treatGoalX = this.host.treatGoalX * 0.42 + (mouth.x + 4) * 0.58;
-      this.host.treatGoalY = this.host.treatGoalY * 0.42 + (mouth.y + 6) * 0.58;
+      this.treatGoalX = this.treatGoalX * 0.42 + (mouth.x + 4) * 0.58;
+      this.treatGoalY = this.treatGoalY * 0.42 + (mouth.y + 6) * 0.58;
 
       this.treatAmount = Math.max(0, this.treatAmount - dt * 0.235);
-      this.host.treatLickPhase = (this.host.treatLickPhase + dt * 15.8) % (Math.PI * 200);
-      const lickCycle = Math.floor(this.host.treatLickPhase / (Math.PI * 2));
-      if (lickCycle !== this.host.treatLastLickCycle) {
-        this.host.treatLastLickCycle = lickCycle;
-        catAudio.playTreatLick();
-        this.host.squashSpring.kick(0.35);
+      this.treatLickPhase = (this.treatLickPhase + dt * 15.8) % (Math.PI * 200);
+      const lickCycle = Math.floor(this.treatLickPhase / (Math.PI * 2));
+      if (lickCycle !== this.treatLastLickCycle) {
+        this.treatLastLickCycle = lickCycle;
+        this.fx({ type: 'sfx', cue: 'treatLick' });
+        this.fx({ type: 'springKick', spring: 'squash', impulse: 0.35 });
       }
 
       if (now >= this.treatNextHeartAt) {
         this.treatNextHeartAt = now + 360 + this.rng.next() * 200;
         const side = this.rng.next() < 0.5 ? -1 : 1;
-        this.host.fxParticles.push({
+        this.fx({ type: 'fxSpawn', particle: {
           kind: 'heart',
           x: mouth.x + side * (36 + this.rng.next() * 14),
           y: mouth.y - 16 + this.rng.next() * 10,
@@ -318,7 +425,7 @@ export class Brain2D extends PetRuntimeHost {
           size: 13 + this.rng.next() * 3,
           createdAt: now,
           lifetime: 1350,
-        });
+        } });
       }
 
       if (this.treatAmount <= 0.001) {
@@ -326,10 +433,10 @@ export class Brain2D extends PetRuntimeHost {
         this.treatPhase = 'afterglow';
         this.treatAfterglowUntil = now + 2550;
         this.treatFedCount += 1;
-        catAudio.playTreatFinish();
-        this.host.squashSpring.kick(-0.85);
+        this.fx({ type: 'sfx', cue: 'treatFinish' });
+        this.fx({ type: 'springKick', spring: 'squash', impulse: -0.85 });
         for (const side of [-1, 0, 1] as const) {
-          this.host.fxParticles.push({
+          this.fx({ type: 'fxSpawn', particle: {
             kind: side === 0 ? 'sparkle' : 'heart',
             x: mouth.x + side * 38,
             y: mouth.y - 24 - (side === 0 ? 14 : 0),
@@ -338,7 +445,7 @@ export class Brain2D extends PetRuntimeHost {
             size: side === 0 ? 13 : 14,
             createdAt: now,
             lifetime: 1450,
-          });
+          } });
         }
         this.emitTreatStatus(true);
       }
@@ -346,20 +453,20 @@ export class Brain2D extends PetRuntimeHost {
       this.treatNearTime += dt;
       if (this.treatNearTime > 3.0 && now > this.treatSwatUntil + 1400) {
         this.treatSwatUntil = now + 950;
-        this.treatSwatSide = this.host.treatGoalX < mouth.x ? -1 : 1;
+        this.treatSwatSide = this.treatGoalX < mouth.x ? -1 : 1;
         this.treatNearTime = 1.2;
-        catAudio.playTreatSwat();
-        this.host.squashSpring.kick(0.55);
-        this.host.fxParticles.push({
+        this.fx({ type: 'sfx', cue: 'treatSwat' });
+        this.fx({ type: 'springKick', spring: 'squash', impulse: 0.55 });
+        this.fx({ type: 'fxSpawn', particle: {
           kind: 'sparkle',
-          x: this.host.treatTipX,
-          y: this.host.treatTipY - 12,
+          x: this.treatTipX,
+          y: this.treatTipY - 12,
           vx: this.treatSwatSide * 18,
           vy: -22,
           size: 11,
           createdAt: now,
           lifetime: 550,
-        });
+        } });
       }
       this.treatPhase = now < this.treatSwatUntil ? 'impatient' : 'approach';
     } else {
@@ -368,27 +475,27 @@ export class Brain2D extends PetRuntimeHost {
     }
 
     if (this.treatPhase === 'afterglow') {
-      this.host.treatLickPhase = (this.host.treatLickPhase + dt * 7.8) % (Math.PI * 200);
+      this.treatLickPhase = (this.treatLickPhase + dt * 7.8) % (Math.PI * 200);
     } else if (this.treatPhase !== 'licking') {
-      this.host.treatPawBouncePhase = (this.host.treatPawBouncePhase + dt * (this.treatPhase === 'approach' ? 9.5 : 6.4)) % (Math.PI * 2);
-      this.host.treatSniffPhase = (this.host.treatSniffPhase + dt * 13.0) % (Math.PI * 2);
+      this.treatPawBouncePhase = (this.treatPawBouncePhase + dt * (this.treatPhase === 'approach' ? 9.5 : 6.4)) % (Math.PI * 2);
+      this.treatSniffPhase = (this.treatSniffPhase + dt * 13.0) % (Math.PI * 2);
     }
 
     const isLicking = this.treatPhase === 'licking';
     const isAfterglow = this.treatPhase === 'afterglow';
     const isImpatient = this.treatPhase === 'impatient';
-    this.host.treatLickAmt += ((isLicking ? 1 : 0) - this.host.treatLickAmt) * rate(isLicking ? 18 : 12);
-    this.host.treatBlissAmt += ((isLicking || isAfterglow ? 1 : 0) - this.host.treatBlissAmt) * rate(12);
-    this.host.treatImpatientAmt += ((isImpatient ? 1 : 0) - this.host.treatImpatientAmt) * rate(16);
+    this.treatLickAmt += ((isLicking ? 1 : 0) - this.treatLickAmt) * rate(isLicking ? 18 : 12);
+    this.treatBlissAmt += ((isLicking || isAfterglow ? 1 : 0) - this.treatBlissAmt) * rate(12);
+    this.treatImpatientAmt += ((isImpatient ? 1 : 0) - this.treatImpatientAmt) * rate(16);
     const wantPop = isAfterglow ? 0 : 1;
-    this.host.treatPopScale += (wantPop - this.host.treatPopScale) * rate(wantPop ? 18 : 14);
+    this.treatPopScale += (wantPop - this.treatPopScale) * rate(wantPop ? 18 : 14);
 
     const follow = rate(isLicking ? 24 : 20);
-    this.host.treatTipX += (this.host.treatGoalX - this.host.treatTipX) * follow;
-    this.host.treatTipY += (this.host.treatGoalY - this.host.treatTipY) * follow;
+    this.treatTipX += (this.treatGoalX - this.treatTipX) * follow;
+    this.treatTipY += (this.treatGoalY - this.treatTipY) * follow;
     if (isImpatient) {
       const swatWave = Math.sin(Math.max(0, Math.min(1, (this.treatSwatUntil - now) / 950)) * Math.PI);
-      this.host.treatTipX += this.treatSwatSide * swatWave * 4.5;
+      this.treatTipX += this.treatSwatSide * swatWave * 4.5;
     }
 
     if (prevPhase !== this.treatPhase || isLicking) {
@@ -404,11 +511,11 @@ export class Brain2D extends PetRuntimeHost {
       (Array.isArray(keyIds) ? keyIds : []).map((id) => String(id).trim().toLowerCase()).filter(Boolean),
     );
     if (this.tailKeyMode === 'off') {
-      this.host.catTail.active = false;
-      this.host.catTail.heldVks.clear();
+      this.tailHold.active = false;
+      this.tailHold.heldVks.clear();
       this.catTailHeldAt.clear();
     }
-    this.host.wakeAction();
+    this.fx({ type: 'pace', level: 'action' });
   }
 
   public setPeekEdge(edge: PeekEdge): void {
@@ -425,12 +532,12 @@ export class Brain2D extends PetRuntimeHost {
         this.asleep = false;
         this.peekSpring.kick(1.4);
       } else {
-        this.host.squashSpring.kick(2.6);
-        catAudio.playSoftLand();
+        this.fx({ type: 'springKick', spring: 'squash', impulse: 2.6 });
+        this.fx({ type: 'sfx', cue: 'softLand' });
       }
-      this.host.wakeAction();
+      this.fx({ type: 'pace', level: 'action' });
     } else if (hadPreview) {
-      this.host.wakeAction();
+      this.fx({ type: 'pace', level: 'action' });
     }
   }
 
@@ -441,9 +548,9 @@ export class Brain2D extends PetRuntimeHost {
       this.peekPreviewEdge = next;
       if (next !== 'none') {
         this.peekVisualEdge = next;
-        this.host.earPerkSpring.kick(1.6);
+        this.fx({ type: 'springKick', spring: 'earPerk', impulse: 1.6 });
       }
-      this.host.wakeAction();
+      this.fx({ type: 'pace', level: 'action' });
     }
   }
 
@@ -455,15 +562,14 @@ export class Brain2D extends PetRuntimeHost {
     if (this.privacyMode) return;
     const now = this.clock.now();
     this.wakeCat(now, 'gentle');
-    this.host.squashSpring.kick(2.0);
-    this.host.earTwitchLeft = 1;
-    this.host.earTwitchRight = 0.85;
+    this.fx({ type: 'springKick', spring: 'squash', impulse: 2.0 });
+    this.fx({ type: 'earTwitch', side: 'left', amount: 1 });
+    this.fx({ type: 'earTwitch', side: 'right', amount: 0.85 });
     this.curiousUntil = now + 2800;
-    this.host.nameTag2d.triggerGlint();
-    this.host.nameTag2d.kick(1.15);
-    const head = this.host.spinePoint(0.20, 0);
+    this.fx({ type: 'nameTagGlint', kick: 1.15 });
+    const head = this.port.spinePoint(0.20, 0);
     for (const s of [-1, 1] as const) {
-      this.host.fxParticles.push({
+      this.fx({ type: 'fxSpawn', particle: {
         kind: 'heart',
         x: head.x + s * 42,
         y: head.y - 34,
@@ -472,8 +578,8 @@ export class Brain2D extends PetRuntimeHost {
         size: 13,
         createdAt: now,
         lifetime: 1050,
-      });
-      this.host.fxParticles.push({
+      } });
+      this.fx({ type: 'fxSpawn', particle: {
         kind: 'sparkle',
         x: head.x - s * 54,
         y: head.y - 16,
@@ -482,9 +588,9 @@ export class Brain2D extends PetRuntimeHost {
         size: 11,
         createdAt: now,
         lifetime: 780,
-      });
+      } });
     }
-    this.host.wakeAction();
+    this.fx({ type: 'pace', level: 'action' });
   }
 
   public applyRemoteTap(zone: PetTapZone): void {
@@ -492,28 +598,28 @@ export class Brain2D extends PetRuntimeHost {
     if (zone === 'tail') {
       this.triggerTailPokeDemo();
     } else if (zone === 'nose' || zone === 'head' || zone === 'chin') {
-      if (this.host.catBreed === 'dafeiyu') {
+      if (this.port.isSprite()) {
         this.wakeCat(this.clock.now(), 'gentle');
         this.petEnergy = Math.max(this.petEnergy, 0.72);
-        this.host.squashSpring.kick(1.2);
-        this.host.wakeAction();
+        this.fx({ type: 'springKick', spring: 'squash', impulse: 1.2 });
+        this.fx({ type: 'pace', level: 'action' });
       } else {
         // Hover-rub handles petting/chin-scratch; direct click on face/head immediately triggers cross-eyed boop!
         this.triggerBoopDemo();
       }
     } else if (zone === 'body') {
       this.wakeCat(this.clock.now(), 'gentle');
-      this.host.squashSpring.kick(1.8);
-      if (this.rng.next() < 0.5) this.host.earTwitchLeft = 1;
-      else this.host.earTwitchRight = 1;
-      this.host.wakeAction();
+      this.fx({ type: 'springKick', spring: 'squash', impulse: 1.8 });
+      if (this.rng.next() < 0.5) this.fx({ type: 'earTwitch', side: 'left', amount: 1 });
+      else this.fx({ type: 'earTwitch', side: 'right', amount: 1 });
+      this.fx({ type: 'pace', level: 'action' });
     }
   }
 
   public applyRemotePet(zone: 'head' | 'chin', _petX = 0): void {
     if (this.privacyMode) return;
     const now = this.clock.now();
-    if (zone === 'chin' && this.host.catBreed !== 'dafeiyu') {
+    if (zone === 'chin' && !this.port.isSprite()) {
       this.chinScratchEnergy = Math.min(1.4, Math.max(this.chinScratchEnergy + 0.42, 0.92));
       this.nextHeartAt = Math.min(this.nextHeartAt, now + 140);
     } else {
@@ -526,7 +632,7 @@ export class Brain2D extends PetRuntimeHost {
     this.wakeAt = -10000;
     this.isCross = false;
     this.annoy = 0;
-    this.host.wakeAction(now);
+    this.fx({ type: 'pace', level: 'action', at: now });
   }
 
   public setDragging(dragging: boolean, velX = 0): void {
@@ -550,7 +656,7 @@ export class Brain2D extends PetRuntimeHost {
         this.scruffSpring.kick(2.6);
         this.scruffSwingSpring.kick((this.rng.next() < 0.5 ? -1 : 1) * 1.9);
       }
-      this.host.wakeAction(now);
+      this.fx({ type: 'pace', level: 'action', at: now });
     } else {
       this.scruffDemoUntil = -10000;
       this.scruffDragVelX = 0;
@@ -558,7 +664,7 @@ export class Brain2D extends PetRuntimeHost {
       if (wasActive && this.scruffAmount > 0.22) {
         this.onScruffLand(now);
       }
-      this.host.wakeAction(now);
+      this.fx({ type: 'pace', level: 'action', at: now });
     }
   }
 
@@ -568,10 +674,10 @@ export class Brain2D extends PetRuntimeHost {
     const clampedY = Math.max(-2.8, Math.min(2.8, velY));
     this.scruffDragVelX = this.scruffDragVelX * 0.40 + clampedX * 0.60;
     this.scruffSwingSpring.kick(-clampedX * 2.1);
-    if (this.host.catBreed !== 'dafeiyu' && !this.privacyMode) {
+    if (!this.port.isSprite() && !this.privacyMode) {
       this.recordScruffShake(clampedX, clampedY, this.clock.now());
     }
-    this.host.wakeAction();
+    this.fx({ type: 'pace', level: 'action' });
   }
 
   resetScruffShakeDetector(): void {
@@ -640,21 +746,21 @@ export class Brain2D extends PetRuntimeHost {
 
     if (rx.triggered || ry.triggered) {
       this.triggerDizzyDemo(3800);
-      this.host.onInteractionSync?.({ kind: 'emotion', emotion: 'dizzy', source: 'desktop' });
+      this.fx({ type: 'interactionSync', event: { kind: 'emotion', emotion: 'dizzy', source: 'desktop' } });
     }
   }
 
   onScruffLand(now: number): void {
-    this.host.wakeAction(now);
+    this.fx({ type: 'pace', level: 'action', at: now });
     if (now < this.dizzyUntil) {
       this.dizzyUntil = Math.max(this.dizzyUntil, now + 2800);
     }
-    this.host.squashSpring.kick(4.6);
-    this.host.deskHopSpring.kick(-16);
-    catAudio.playSoftLand();
-    const basePt = this.host.spinePoint(1.0, 0);
+    this.fx({ type: 'springKick', spring: 'squash', impulse: 4.6 });
+    this.fx({ type: 'springKick', spring: 'deskHop', impulse: -16 });
+    this.fx({ type: 'sfx', cue: 'softLand' });
+    const basePt = this.port.spinePoint(1.0, 0);
     for (const s of [-1, 1] as const) {
-      this.host.fxParticles.push({
+      this.fx({ type: 'fxSpawn', particle: {
         kind: 'dust',
         x: basePt.x + s * 44,
         y: basePt.y - 2,
@@ -663,7 +769,7 @@ export class Brain2D extends PetRuntimeHost {
         size: 6.2,
         createdAt: now,
         lifetime: 440,
-      });
+      } });
     }
   }
 
@@ -822,7 +928,7 @@ export class Brain2D extends PetRuntimeHost {
   }
 
   pokeAnnoy(amount: number, now: number): void {
-    if (this.host.catBreed === 'dafeiyu' || this.privacyMode) return;
+    if (this.port.isSprite() || this.privacyMode) return;
     this.annoy = Math.max(0, Math.min(1, this.annoy + amount));
     this.lastPokeAt = now;
   }
@@ -835,9 +941,9 @@ export class Brain2D extends PetRuntimeHost {
     const wasAsleep = this.asleep;
     const recentlyWoken = wasAsleep || this.sleepAmount >= 0.45 || now - this.wakeAt < 1200;
     if (highActivity || recentlyWoken) {
-      this.host.wakeAction(now);
+      this.fx({ type: 'pace', level: 'action', at: now });
     } else {
-      this.host.wakeAmbient(now);
+      this.fx({ type: 'pace', level: 'ambient', at: now });
     }
     if (wasAsleep) {
       this.wakeAt = now;
@@ -853,7 +959,7 @@ export class Brain2D extends PetRuntimeHost {
     if (
       mode === 'abrupt' &&
       recentlyWoken &&
-      this.host.catBreed !== 'dafeiyu' &&
+      !this.port.isSprite() &&
       !this.privacyMode &&
       this.petEnergy < 0.15 &&
       !this.isCross
@@ -862,7 +968,7 @@ export class Brain2D extends PetRuntimeHost {
       this.isCross = true;
       this.crossSince = now;
       this.crossHuffDir = this.cursorRelX >= 0.5 ? -1 : 1;
-      this.host.thumpPhase = 0;
+      this.fx({ type: 'tailThumpStart' });
       this.curiousUntil = -10000;
       this.annoy = Math.max(this.annoy, 0.44);
       this.lastPokeAt = now - 1200;
@@ -871,7 +977,7 @@ export class Brain2D extends PetRuntimeHost {
   }
 
   recordPointerSpeed(nx: number, ny: number, now: number): void {
-    if (this.host.catBreed === 'dafeiyu' || this.privacyMode) return;
+    if (this.port.isSprite() || this.privacyMode) return;
     const gapMs = now - this.lastPointerSampleAt;
     if (
       this.lastPointerSampleX !== null &&
@@ -904,18 +1010,18 @@ export class Brain2D extends PetRuntimeHost {
     this.annoy = 0;
     this.curiousUntil = now + durationMs;
     this.curiousSpring.kick(2.4);
-    this.host.earPerkSpring.kick(2.2);
+    this.fx({ type: 'springKick', spring: 'earPerk', impulse: 2.2 });
   }
 
   /** Interactive demo trigger: immediately shows airplane ears + 3-beat grumpy tail desk-thump! */
   public triggerCrossDemo(): void {
     const now = this.clock.now();
-    if (this.host.catBreed === 'dafeiyu') {
+    if (this.port.isSprite()) {
       this.wakeCat(now, 'gentle');
       this.petEnergy = 0;
-      this.host.squashSpring.kick(-1.5);
-      this.host.dafeiyu.onPrivacyTyping();
-      this.host.wakeAction(now);
+      this.fx({ type: 'springKick', spring: 'squash', impulse: -1.5 });
+      this.fx({ type: 'spriteCue', cue: 'privacyTyping' });
+      this.fx({ type: 'pace', level: 'action', at: now });
       return;
     }
     this.wakeCat(now, 'gentle');
@@ -937,23 +1043,23 @@ export class Brain2D extends PetRuntimeHost {
     this.isCross = true;
     this.crossSince = now;
     this.crossHuffDir = this.cursorRelX >= 0.5 ? -1 : 1;
-    this.host.thumpPhase = 0;
+    this.fx({ type: 'tailThumpStart' });
     this.crossSpring.kick(2.6);
-    this.host.earPerkSpring.kick(-1.8);
-    this.host.wakeAction(now);
+    this.fx({ type: 'springKick', spring: 'earPerk', impulse: -1.8 });
+    this.fx({ type: 'pace', level: 'action', at: now });
   }
 
   /** Interactive demo trigger: immediately curls into sleepy loaf with floating Zzz! */
   public triggerSleepDemo(): void {
     const now = this.clock.now();
-    this.host.wakeAction(now);
+    this.fx({ type: 'pace', level: 'action', at: now });
     this.isCross = false;
     this.annoy = 0;
     this.curiousUntil = -10000;
     this.idleAct = null;
     this.asleep = true;
     this.lastInputAt = now - 90_000;
-    this.host.nextZAt = now + 400;
+    this.fx({ type: 'zzzAt', at: now + 400 });
   }
 
   /** AI Companion trigger: cozy happy squint + soft blush celebration (without requiring cursor hover). */
@@ -988,7 +1094,7 @@ export class Brain2D extends PetRuntimeHost {
     this.tailYowlStartAt = -10000;
     this.tailYowlAmount = 0;
     this.tailYowlWidth = 1;
-    this.host.wakeAction(now);
+    this.fx({ type: 'pace', level: 'action', at: now });
   }
 
   startIdleVignette(kind: IdleFidget['kind'], dur: number, side: -1 | 1 = this.rng.next() < 0.5 ? -1 : 1): void {
@@ -1005,7 +1111,7 @@ export class Brain2D extends PetRuntimeHost {
     this.kneadPhase = 0;
     this.idleAct = { kind, t0: now, dur, side };
     this.nextIdleActAt = now + dur + 3600 + this.rng.next() * 4000;
-    this.host.wakeAction(now);
+    this.fx({ type: 'pace', level: 'action', at: now });
   }
 
   /** Interactive demo trigger: pre-sleep nodding off ("点头钓鱼") with sudden wake-up jolt! */
@@ -1045,12 +1151,12 @@ export class Brain2D extends PetRuntimeHost {
     this.scruffDemoUntil = now + durationMs;
     this.scruffSpring.kick(2.8);
     this.scruffSwingSpring.kick(4.2);
-    this.host.wakeAction(now);
+    this.fx({ type: 'pace', level: 'action', at: now });
   }
 
   /** Interactive dizzy trigger: spinning spiral eyes + orbiting golden stars + wobbly head! */
   public triggerDizzyDemo(durationMs = 3800): void {
-    if (this.host.catBreed === 'dafeiyu' || this.privacyMode) return;
+    if (this.port.isSprite() || this.privacyMode) return;
     const now = this.clock.now();
     this.wakeCat(now, 'gentle');
     this.wakeAt = -10000;
@@ -1074,22 +1180,22 @@ export class Brain2D extends PetRuntimeHost {
     this.kneadAmount = 0;
     this.resetPetStrokes();
     this.dizzyUntil = Math.max(this.dizzyUntil, now + durationMs);
-    this.host.headTiltSpring.kick((this.rng.next() < 0.5 ? -1 : 1) * 1.45);
-    this.host.earTwitchLeft = 1;
-    this.host.earTwitchRight = 1;
+    this.fx({ type: 'springKick', spring: 'headTilt', impulse: (this.rng.next() < 0.5 ? -1 : 1) * 1.45 });
+    this.fx({ type: 'earTwitch', side: 'left', amount: 1 });
+    this.fx({ type: 'earTwitch', side: 'right', amount: 1 });
     if (now - this.lastDizzySfxAt > 2400) {
       this.lastDizzySfxAt = now;
-      catAudio.playDizzy();
+      this.fx({ type: 'sfx', cue: 'dizzy' });
     }
-    this.host.wakeAction(now);
+    this.fx({ type: 'pace', level: 'action', at: now });
   }
 
   /** Interactive demo trigger: nose boop -> adorable cross-eyed stare + tiny kitten sneeze! */
   public triggerBoopDemo(): void {
     if (this.privacyMode) return;
-    if (this.host.catBreed === 'dafeiyu') {
+    if (this.port.isSprite()) {
       this.triggerHappyDemo(1200);
-      this.host.squashSpring.kick(-1.3);
+      this.fx({ type: 'springKick', spring: 'squash', impulse: -1.3 });
       return;
     }
     const now = this.clock.now();
@@ -1117,18 +1223,18 @@ export class Brain2D extends PetRuntimeHost {
     this.boopStartAt = now;
     this.boopUntil = now + 1650;
     this.boopSneezeFired = false;
-    this.host.squashSpring.kick(-1.5);
-    this.host.headTiltSpring.kick((this.rng.next() < 0.5 ? -1 : 1) * 1.15);
-    this.host.earTwitchLeft = 1;
-    this.host.earTwitchRight = 1;
-    catAudio.playBoopSneeze();
-    this.host.wakeAction(now);
+    this.fx({ type: 'springKick', spring: 'squash', impulse: -1.5 });
+    this.fx({ type: 'springKick', spring: 'headTilt', impulse: (this.rng.next() < 0.5 ? -1 : 1) * 1.15 });
+    this.fx({ type: 'earTwitch', side: 'left', amount: 1 });
+    this.fx({ type: 'earTwitch', side: 'right', amount: 1 });
+    this.fx({ type: 'sfx', cue: 'boopSneeze' });
+    this.fx({ type: 'pace', level: 'action', at: now });
   }
 
   /** Interactive demo trigger: blissful chin scratch with lifted chin, hearts & warm deeper purr! */
   public triggerChinScratchDemo(durationMs = 2800): void {
     if (this.privacyMode) return;
-    if (this.host.catBreed === 'dafeiyu') {
+    if (this.port.isSprite()) {
       this.triggerHappyDemo(durationMs);
       return;
     }
@@ -1141,32 +1247,33 @@ export class Brain2D extends PetRuntimeHost {
     this.curiousUntil = -10000;
     this.chinScratchEnergy = Math.max(this.chinScratchEnergy, Math.min(3.5, 0.9 + durationMs / 1100));
     this.nextHeartAt = Math.min(this.nextHeartAt, now + 80);
-    this.host.wakeAction(now);
+    this.fx({ type: 'pace', level: 'action', at: now });
   }
 
   /** Interactive demo trigger: poke tail -> instant recoil tuck + suspicious side-eye (3x within 6s = grumpy!) */
   public triggerTailPokeDemo(): void {
-    if (this.host.catBreed === 'dafeiyu' || this.privacyMode) return;
+    if (this.port.isSprite() || this.privacyMode) return;
     const now = this.clock.now();
     this.wakeCat(now, 'gentle');
     this.wakeAt = -10000;
     this.idleAct = null;
     this.curiousUntil = -10000;
     this.tailPokeTimes = this.tailPokeTimes.filter((t) => now - t < 6000);
-    if (this.tailPokeTimes.length === 0 || this.host.tailRecoilSpring.x < 0.25) {
-      this.host.tailLastPokePts = this.host.liveTailCurvePts.map((p) => ({ x: p.x, y: p.y }));
+    if (this.tailPokeTimes.length === 0 || this.tailRecoilSpring.x < 0.25) {
+      this.tailLastPokePts = this.port.tailCurve().map((p) => ({ x: p.x, y: p.y }));
     }
     this.tailLastPokeAt = now;
     this.tailPokeTimes.push(now);
-    this.host.tailRecoilSpring.kick(5.2);
+    this.tailRecoilSpring.kick(5.2);
     this.tailGlanceUntil = now + 1550;
-    this.host.earTwitchRight = 1;
-    this.host.squashSpring.kick(-0.9);
-    const tip = this.host.liveTailCurvePts[this.host.liveTailCurvePts.length - 1] ?? {
-      x: this.host.scene2d.catCenterX + 110,
-      y: this.host.scene2d.catBaseY - 40,
+    this.fx({ type: 'earTwitch', side: 'right', amount: 1 });
+    this.fx({ type: 'springKick', spring: 'squash', impulse: -0.9 });
+    const tailCurve = this.port.tailCurve();
+    const tip = tailCurve[tailCurve.length - 1] ?? {
+      x: this.port.scene.catCenterX + 110,
+      y: this.port.scene.catBaseY - 40,
     };
-    this.host.fxParticles.push({
+    this.fx({ type: 'fxSpawn', particle: {
       kind: 'sparkle',
       x: tip.x,
       y: tip.y - 8,
@@ -1175,20 +1282,20 @@ export class Brain2D extends PetRuntimeHost {
       size: 10,
       createdAt: now,
       lifetime: 420,
-    });
+    } });
     if (this.tailPokeTimes.length >= 3) {
       this.tailPokeTimes = [];
       this.tailYowlStartAt = now;
-      catAudio.playTailFlick(true, () => {
+      this.fx({ type: 'sfx', cue: 'tailFlick', escalated: true, onYowlStart: () => {
         const ts = this.clock.now();
         this.tailYowlStartAt = ts;
-        this.host.wakeAction(ts);
-      });
+        this.fx({ type: 'pace', level: 'action', at: ts });
+      } });
       this.triggerCrossDemo();
     } else {
-      catAudio.playTailFlick(false);
+      this.fx({ type: 'sfx', cue: 'tailFlick', escalated: false });
     }
-    this.host.wakeAction(now);
+    this.fx({ type: 'pace', level: 'action', at: now });
   }
 
   // ---- Flexible spine coordinate system (exact match to measured 0.3s -> 2.2s shear!) ----
@@ -1210,7 +1317,7 @@ export class Brain2D extends PetRuntimeHost {
     const cursorDelta = Math.hypot(relX - this.cursorRelX, relY - this.cursorRelY);
     const hasPointerPosition = input === 'pointer';
     const effectiveOverCat =
-      overCat || (hasPointerPosition && this.host.isCursorNearDafeiyuPeekHead(relX, relY));
+      overCat || (hasPointerPosition && this.port.nearSpritePeekHead(relX, relY));
     if (
       relX !== this.cursorRelX ||
       relY !== this.cursorRelY ||
@@ -1220,7 +1327,7 @@ export class Brain2D extends PetRuntimeHost {
       // Ambient cursor gaze runs at ~23 FPS instead of forcing 60-120 FPS redraws;
       // while deeply asleep with eyes closed and cursor outside the cat, skip waking entirely.
       if (!(this.asleep && this.sleepAmount > 0.92 && !effectiveOverCat)) {
-        this.host.wakeAmbient(now);
+        this.fx({ type: 'pace', level: 'ambient', at: now });
       }
       if (cursorDelta > 0.0015) {
         this.lastCursorEyeAt = now;
@@ -1233,8 +1340,8 @@ export class Brain2D extends PetRuntimeHost {
 
     if (effectiveOverCat && !this.mouseLeftDown && !this.mouseRightDown && now >= this.boopUntil) {
       const now = this.clock.now();
-      const px = relX * this.host.scene2d.logicalW;
-      const py = relY * this.host.scene2d.logicalH;
+      const px = relX * this.port.scene.logicalW;
+      const py = relY * this.port.scene.logicalH;
       if (this.lastPetCursorX !== null && this.lastPetCursorY !== null) {
         const dx = px - this.lastPetCursorX;
         const dy = py - this.lastPetCursorY;
@@ -1284,17 +1391,17 @@ export class Brain2D extends PetRuntimeHost {
 
           // Only unlock petting energy & purring after intentional back-and-forth / circular strokes (Fixes #13)
           if (this.petStrokeCount >= REQUIRED_STROKES) {
-            const zone = this.host.hitTestCatZoneLogical(px, py);
+            const zone = this.port.hitTestZone(px, py);
             if (zone === 'chin') {
               this.chinScratchEnergy = Math.min(1.4, this.chinScratchEnergy + dist * 0.018);
               this.nextHeartAt = Math.min(this.nextHeartAt, now + 180);
-              this.host.onInteractionSync?.({ kind: 'pet', zone: 'chin' });
+              this.fx({ type: 'interactionSync', event: { kind: 'pet', zone: 'chin' } });
             } else {
               this.petEnergy = Math.min(1, this.petEnergy + dist * 0.015);
               if (this.petEnergy > 0.55) {
                 this.hadHeartyPet = true;
               }
-              this.host.onInteractionSync?.({ kind: 'pet', zone: 'head' });
+              this.fx({ type: 'interactionSync', event: { kind: 'pet', zone: 'head' } });
             }
             this.wakeCat(now, 'gentle');
             this.wakeAt = -10000;
@@ -1349,16 +1456,15 @@ export class Brain2D extends PetRuntimeHost {
     for (const [vk, held] of this.heldKeys) {
       if (now - held.at > KEY_HOLD_STALE_MS) {
         this.heldKeys.delete(vk);
-        const anim = this.host.scene2d.keyAnims.get(held.specId);
-        if (anim) anim.pressed = false;
+        this.fx({ type: 'keyVisualRelease', specId: held.specId });
       }
     }
     for (const [vk, heldAt] of this.catTailHeldAt) {
       if (now - heldAt > KEY_HOLD_STALE_MS) {
         this.catTailHeldAt.delete(vk);
-        this.host.catTail.heldVks.delete(vk);
-        if (this.host.catTail.heldVks.size === 0) {
-          this.host.catTail.releaseAt = now;
+        this.tailHold.heldVks.delete(vk);
+        if (this.tailHold.heldVks.size === 0) {
+          this.tailHold.releaseAt = now;
         }
       }
     }
@@ -1380,8 +1486,8 @@ export class Brain2D extends PetRuntimeHost {
     const isTypingRecently =
       now - this.lastAnyKeyAt < 650 ||
       this.heldKeys.size > 0 ||
-      this.host.catTail.heldVks.size > 0;
-    const isCatMode = this.host.catBreed !== 'dafeiyu';
+      this.tailHold.heldVks.size > 0;
+    const isCatMode = !this.port.isSprite();
 
     // 1) Alive cat emotional states: sleep (loaf + Zzz), curious (laser-pointer eyes), annoy -> cross (airplane ears + tail desk-thump),
     //    rich idle vignettes (doze, yawn, stretch, groom, knead), scruffed drag, boop, chin scratch & tail poke!
@@ -1393,7 +1499,7 @@ export class Brain2D extends PetRuntimeHost {
     const peekClamped = Math.min(1, this.peekAmount);
     const peekHoverWanted = (peekWanted && this.cursorOverCat) || previewWanted ? 1 : 0;
     this.peekHover = Math.max(0, Math.min(1, this.peekHoverSpring.step(peekHoverWanted, dt)));
-    this.host.peekTransform = this.host.computePeekTransform2D();
+    this.port.syncPeekPose();
     const wasScruffDemo = !this.isDragging && this.scruffDemoUntil > 0 && now >= this.scruffDemoUntil;
     if (wasScruffDemo) {
       this.scruffDemoUntil = -10000;
@@ -1404,7 +1510,7 @@ export class Brain2D extends PetRuntimeHost {
     this.scruffAmount = Math.max(0, Math.min(1.12, this.scruffSpring.step(scruffWanted ? 1 : 0, dt)));
     const scruffClamped = Math.min(1, this.scruffAmount);
     const scruffTargetSwing = scruffWanted
-      ? Math.max(-2.0, Math.min(2.0, -this.scruffDragVelX * 1.05 + Math.sin(this.host.elapsed * 3.9) * (now < this.scruffDemoUntil ? 1.05 : 0.44)))
+      ? Math.max(-2.0, Math.min(2.0, -this.scruffDragVelX * 1.05 + Math.sin(this.port.elapsed() * 3.9) * (now < this.scruffDemoUntil ? 1.05 : 0.44)))
       : 0;
     this.scruffSwing = Math.max(-2.2, Math.min(2.2, this.scruffSwingSpring.step(scruffTargetSwing, dt)));
     this.scruffDragVelX *= Math.exp(-5.5 * dt);
@@ -1414,9 +1520,9 @@ export class Brain2D extends PetRuntimeHost {
     this.dizzyAmount += ((dizzyActive ? 1 : 0) - this.dizzyAmount) * (1 - Math.exp(-(dizzyActive ? 14 : 5.5) * dt));
     if (this.dizzyAmount < 0.004 && !dizzyActive) this.dizzyAmount = 0;
     if (this.dizzyAmount > 0.004) {
-      this.host.dizzyPhase = (this.host.dizzyPhase + dt * (7.2 + this.dizzyAmount * 3.6 + Math.abs(this.scruffSwing) * 2.1)) % (Math.PI * 2);
-      this.host.dizzyWobblePhase = (this.host.dizzyWobblePhase + dt * 4.4) % (Math.PI * 2);
-      this.host.dizzyStarPhase = (this.host.dizzyStarPhase + dt * 3.4) % (Math.PI * 2);
+      this.dizzyPhase = (this.dizzyPhase + dt * (7.2 + this.dizzyAmount * 3.6 + Math.abs(this.scruffSwing) * 2.1)) % (Math.PI * 2);
+      this.dizzyWobblePhase = (this.dizzyWobblePhase + dt * 4.4) % (Math.PI * 2);
+      this.dizzyStarPhase = (this.dizzyStarPhase + dt * 3.4) % (Math.PI * 2);
     }
 
     // Nose Boop cross-eyed recoil + tiny kitten sneeze puff
@@ -1431,22 +1537,22 @@ export class Brain2D extends PetRuntimeHost {
         : 0;
     if (boopActive && boopElapsed >= 0.42 && !this.boopSneezeFired) {
       this.boopSneezeFired = true;
-      this.host.squashSpring.kick(2.6);
-      const headPt = this.host.spinePoint(0.24, 0);
+      this.fx({ type: 'springKick', spring: 'squash', impulse: 2.6 });
+      const headPt = this.port.spinePoint(0.24, 0);
       for (const s of [-1, 0, 1] as const) {
-        this.host.fxParticles.push({
+        this.fx({ type: 'fxSpawn', particle: {
           kind: 'sneeze',
-          x: headPt.x + this.host.faceTurnX * 0.7 + s * 7,
+          x: headPt.x + this.port.faceTurnX() * 0.7 + s * 7,
           y: headPt.y + 14,
           vx: s * 46 + (this.rng.next() - 0.5) * 14,
           vy: 12 + this.rng.next() * 14,
           size: 7.5 - Math.abs(s) * 1.4,
           createdAt: now,
           lifetime: 380,
-        });
+        } });
       }
     }
-    this.host.boopShake =
+    this.boopShake =
       boopActive && boopElapsed >= 0.42 && boopElapsed < 0.84
         ? Math.sin((boopElapsed - 0.42) * 44) * 0.20 * (1 - (boopElapsed - 0.42) / 0.42)
         : 0;
@@ -1461,9 +1567,9 @@ export class Brain2D extends PetRuntimeHost {
     if (this.chinAmount < 0.004 && !chinActive) this.chinAmount = 0;
     if (chinActive && this.chinAmount > 0.42 && now >= this.nextHeartAt) {
       this.nextHeartAt = now + 440 + this.rng.next() * 240;
-      const headPt = this.host.spinePoint(0.24, 0);
+      const headPt = this.port.spinePoint(0.24, 0);
       const side = this.rng.next() < 0.5 ? -1 : 1;
-      this.host.fxParticles.push({
+      this.fx({ type: 'fxSpawn', particle: {
         kind: 'heart',
         x: headPt.x + side * (36 + this.rng.next() * 14),
         y: headPt.y + 4 + this.rng.next() * 10,
@@ -1472,11 +1578,11 @@ export class Brain2D extends PetRuntimeHost {
         size: 12 + this.rng.next() * 3,
         createdAt: now,
         lifetime: 1450,
-      });
+      } });
     }
 
     // Tail poke recoil + suspicious side glance + synced "老吴~" angry yowl mouth envelope
-    this.host.tailRecoil = Math.max(0, Math.min(1.2, this.host.tailRecoilSpring.step(0, dt)));
+    this.tailRecoil = Math.max(0, Math.min(1.2, this.tailRecoilSpring.step(0, dt)));
     const tailGlanceNow = isCatMode && !this.privacyMode && !this.isCross && !scruffWanted && now < this.tailGlanceUntil;
     this.tailGlanceAmount += ((tailGlanceNow ? 1 : 0) - this.tailGlanceAmount) * (1 - Math.exp(-12 * dt));
     if (this.tailGlanceAmount < 0.004 && !tailGlanceNow) this.tailGlanceAmount = 0;
@@ -1491,7 +1597,7 @@ export class Brain2D extends PetRuntimeHost {
     // Interactive "喂猫条" (Churu squeeze-tube treat) 2D state machine
     this.updateTreatState2D(dt, now);
 
-    const sleepAfterMs = this.host.embedded ? 20_000 : 28_000;
+    const sleepAfterMs = this.port.isEmbedded() ? 20_000 : 28_000;
     const idleMs = now - this.lastInputAt;
     const blockingSleep =
       scruffWanted ||
@@ -1501,13 +1607,13 @@ export class Brain2D extends PetRuntimeHost {
       chinActive ||
       this.treatActive ||
       this.petEnergy >= 0.15 ||
-      (this.host.scene2d.pad.enabled && this.host.scene2d.pad.points.length > 0) ||
+      this.port.trackpadTouching() ||
       (this.idleAct !== null && ['doze', 'yawn', 'stretch', 'groom', 'knead'].includes(this.idleAct.kind));
     if (isCatMode && !this.privacyMode && !this.asleep && !blockingSleep && idleMs > sleepAfterMs) {
       this.asleep = true;
       this.isCross = false;
       this.idleAct = null;
-      this.host.nextZAt = now + 900;
+      this.fx({ type: 'zzzAt', at: now + 900 });
     }
     const wantSleep = isCatMode && this.asleep && !this.privacyMode && !scruffWanted ? 1 : 0;
     this.sleepAmount += (wantSleep - this.sleepAmount) * (1 - Math.exp(-(wantSleep ? 1.5 : 6.5) * dt));
@@ -1515,9 +1621,9 @@ export class Brain2D extends PetRuntimeHost {
 
     // Phase-integrated breath & tail drift oscillators: varying frequency smoothly NEVER chirps or jitters after long uptime!
     const breathFreq = 2.1 - this.sleepAmount * 0.95;
-    this.host.breathPhase = (this.host.breathPhase + dt * breathFreq) % (Math.PI * 2);
+    this.breathPhase = (this.breathPhase + dt * breathFreq) % (Math.PI * 2);
     const tailDriftFreq = 0.9 + this.typingEnergy * 1.4 + (this.treatActive ? 2.1 : 0);
-    this.host.tailDriftPhase = (this.host.tailDriftPhase + dt * tailDriftFreq) % (Math.PI * 2);
+    this.tailDriftPhase = (this.tailDriftPhase + dt * tailDriftFreq) % (Math.PI * 2);
 
     // Fast pointer speed over last 220ms triggers Curious (laser-pointer big round eyes!)
     // Never false-trigger Curious while grumpy (isCross), scruffed, booped or actively typing!
@@ -1565,7 +1671,7 @@ export class Brain2D extends PetRuntimeHost {
         this.isCross = true;
         this.crossSince = now;
         this.crossHuffDir = this.cursorRelX >= 0.5 ? -1 : 1;
-        this.host.thumpPhase = 0;
+        this.fx({ type: 'tailThumpStart' });
         this.curiousUntil = -10000;
         this.idleAct = null;
       } else if (this.isCross && this.annoy < 0.26 && now - this.crossSince > 3200) {
@@ -1604,26 +1710,26 @@ export class Brain2D extends PetRuntimeHost {
     ) {
       const hour = this.clock.wallHour();
       const isLateNight = hour >= 23 || hour < 5;
-      const dozeStartMs = this.host.embedded ? 13_500 : isLateNight ? 16_000 : 20_500;
-      const yawnStartMs = this.host.embedded ? 10_000 : isLateNight ? 11_500 : 14_500;
+      const dozeStartMs = this.port.isEmbedded() ? 13_500 : isLateNight ? 16_000 : 20_500;
+      const yawnStartMs = this.port.isEmbedded() ? 10_000 : isLateNight ? 11_500 : 14_500;
 
       if (this.hadHeartyPet && now - this.petEndedAt > 1200 && now - this.petEndedAt < 6000) {
         this.hadHeartyPet = false;
         this.idleAct = { kind: 'knead', t0: now, dur: 3800, side: 1 };
         this.kneadPhase = 0;
         this.nextIdleActAt = now + 5600;
-        this.host.wakeAmbient(now);
+        this.fx({ type: 'pace', level: 'ambient', at: now });
       } else if (!this.dozeDoneThisIdle && idleMs > dozeStartMs && idleMs < sleepAfterMs - 1500) {
         this.dozeDoneThisIdle = true;
         this.dozeJoltFired = false;
         this.idleAct = { kind: 'doze', t0: now, dur: 3500, side: this.rng.next() < 0.5 ? -1 : 1 };
         this.nextIdleActAt = now + 4800;
-        this.host.wakeAmbient(now);
+        this.fx({ type: 'pace', level: 'ambient', at: now });
       } else if (!this.yawnDoneThisIdle && idleMs > yawnStartMs && idleMs < dozeStartMs) {
         this.yawnDoneThisIdle = true;
         this.idleAct = { kind: 'yawn', t0: now, dur: 2500, side: this.rng.next() < 0.5 ? -1 : 1 };
         this.nextIdleActAt = now + 4200;
-        this.host.wakeAmbient(now);
+        this.fx({ type: 'pace', level: 'ambient', at: now });
       } else if (now >= this.nextIdleActAt && idleMs > 2600) {
         const pool: IdleFidget['kind'][] =
           idleMs > 7500
@@ -1652,7 +1758,7 @@ export class Brain2D extends PetRuntimeHost {
           side: this.rng.next() < 0.5 ? -1 : 1,
         };
         this.nextIdleActAt = now + durMap[kind] + 3200 + this.rng.next() * 4400;
-        this.host.wakeAmbient(now);
+        this.fx({ type: 'pace', level: 'ambient', at: now });
       }
     }
     const act = this.idleAct;
@@ -1688,11 +1794,11 @@ export class Brain2D extends PetRuntimeHost {
       } else {
         if (!this.dozeJoltFired) {
           this.dozeJoltFired = true;
-          this.host.squashSpring.kick(-2.2);
-          this.host.headTiltSpring.kick(-act.side * 1.6);
-          this.host.earPerkSpring.kick(2.6);
-          this.host.earTwitchLeft = 1;
-          this.host.earTwitchRight = 1;
+          this.fx({ type: 'springKick', spring: 'squash', impulse: -2.2 });
+          this.fx({ type: 'springKick', spring: 'headTilt', impulse: -act.side * 1.6 });
+          this.fx({ type: 'springKick', spring: 'earPerk', impulse: 2.6 });
+          this.fx({ type: 'earTwitch', side: 'left', amount: 1 });
+          this.fx({ type: 'earTwitch', side: 'right', amount: 1 });
         }
         const post = (actU - 0.54) / 0.46;
         // Wide awake startled glance left/right, then soft sleepy blink at end
@@ -1727,9 +1833,9 @@ export class Brain2D extends PetRuntimeHost {
         groomHeadTilt = act.side * (-0.10 + Math.sin(frac * Math.PI) * 0.18);
       } else if (actU >= 0.84 && !this.groomSparkleSpawned) {
         this.groomSparkleSpawned = true;
-        const headPt = this.host.spinePoint(0.24, 0);
+        const headPt = this.port.spinePoint(0.24, 0);
         for (const k of [0, 1]) {
-          this.host.fxParticles.push({
+          this.fx({ type: 'fxSpawn', particle: {
             kind: 'sparkle',
             x: headPt.x + act.side * (34 + k * 14),
             y: headPt.y - 10 + k * 16,
@@ -1738,7 +1844,7 @@ export class Brain2D extends PetRuntimeHost {
             size: 10 - k * 2,
             createdAt: now,
             lifetime: 640,
-          });
+          } });
         }
       }
     } else if (act && act.kind === 'knead') {
@@ -1779,15 +1885,15 @@ export class Brain2D extends PetRuntimeHost {
 
   /** Gaze basis: window-local cursor direction, blended with the screen-centre basis on desktop (was update §3 prelude). */
   gazeBasis(): { gx: number; gy: number } {
-    const eyeRefRelX = this.host.scene2d.catCenterX / this.host.scene2d.logicalW;
-    const eyeRefRelY = (this.host.scene2d.catTopY + 0.24 * this.host.scene2d.catHeight) / this.host.scene2d.logicalH;
+    const eyeRefRelX = this.port.scene.catCenterX / this.port.scene.logicalW;
+    const eyeRefRelY = (this.port.scene.catTopY + 0.24 * this.port.scene.catHeight) / this.port.scene.logicalH;
     const localDx = this.cursorRelX - eyeRefRelX;
     const localDy = this.cursorRelY - eyeRefRelY;
     const localGx = Math.tanh(localDx * 2.15);
     const localGy = Math.tanh(localDy * 2.05);
     let gx = localGx;
     let gy = localGy;
-    if (this.eyeGazeMode === 'screen' && this.hasGlobalScreenCursor && !this.host.embedded) {
+    if (this.eyeGazeMode === 'screen' && this.hasGlobalScreenCursor && !this.port.isEmbedded()) {
       const screenDx = Math.max(-1, Math.min(1, (this.lastMouseNX - 0.5) * 2));
       const screenDy = Math.max(-1, Math.min(1, (this.lastMouseNY - 0.5) * 2));
       const screenGx = Math.tanh(screenDx * 1.15);
@@ -1817,20 +1923,20 @@ export class Brain2D extends PetRuntimeHost {
     this.squintAmount += (wantSquint - this.squintAmount) * (1 - Math.exp(-12 * dt));
     const wantPrivacy = this.privacyMode ? 1 : 0;
     this.privacyClose += (wantPrivacy - this.privacyClose) * (1 - Math.exp(-14 * dt));
-    if (this.host.catBreed !== 'dafeiyu' && !this.privacyMode && !scruffWanted && !dizzyActive) {
+    if (!this.port.isSprite() && !this.privacyMode && !scruffWanted && !dizzyActive) {
       if (this.treatPhase === 'licking') {
-        catAudio.setPurrIntensity(0.76, 'normal');
+        this.port.purr(0.76, 'normal');
       } else if (this.chinAmount > 0.25) {
-        catAudio.setPurrIntensity(this.chinAmount, 'chin');
+        this.port.purr(this.chinAmount, 'chin');
       } else if (this.petEnergy > 0.3 && this.squintAmount > 0.25) {
-        catAudio.setPurrIntensity(this.squintAmount, 'normal');
+        this.port.purr(this.squintAmount, 'normal');
       } else if (this.kneadAmount > 0.25) {
-        catAudio.setPurrIntensity(this.kneadAmount * 0.72, 'knead');
+        this.port.purr(this.kneadAmount * 0.72, 'knead');
       } else {
-        catAudio.setPurrIntensity(0);
+        this.port.purr(0);
       }
     } else {
-      catAudio.setPurrIntensity(0);
+      this.port.purr(0);
     }
   }
 
@@ -1852,7 +1958,7 @@ export class Brain2D extends PetRuntimeHost {
       vignette,
       params: this.readParams(0, 0),
       input: this.readInput(),
-      intents: [],
+      intents: this.intentLog,
       limbs: {},
     };
     frame.state = this.behaviorState(now, gates);
@@ -1977,6 +2083,8 @@ export class Brain2D extends PetRuntimeHost {
     frame.params = this.readParams(frame.params.gaze.x, frame.params.gaze.y);
     frame.input = this.readInput();
     frame.state = this.behaviorState(now, frame.gates);
+    // Intents emitted from here on (input handlers before the next step()) go to the next frame.
+    this.intentLog = [];
   }
 
   private readInput(): BrainFrame['input'] {
