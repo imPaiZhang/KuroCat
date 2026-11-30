@@ -5551,30 +5551,8 @@ export class KuroCatEngine3D extends PetRuntimeHost {
     const curiousNow = stepCurious(moodState, mood);
     const curious = clamp(this.sCurious.step(curiousNow ? 1 : 0, dt), 0, 1);
 
-    // Grumpy annoyance state
-    if (!this.privacyMode && !this.asleep && !scruffWanted) {
-      if (cps > 8.5) {
-        this.pokeAnnoy((cps - 8.5) * 0.055 * dt);
-      } else if (this.isCross && t - this.lastKey < 0.9 && cps >= 4) {
-        this.lastPoke = t;
-      }
-      if (t - this.lastPoke > 2.2) {
-        this.annoy = Math.max(0, this.annoy - 0.15 * dt);
-      }
-      if (!this.isCross && this.annoy >= 0.62) {
-        this.isCross = true;
-        this.crossSince = t;
-        this.crossHuffDir = this.cursorNdc.x >= 0 ? -1 : 1;
-        this.thumpPhase = 0;
-        this.curiousUntil = -100;
-        this.idleAct = null;
-      } else if (this.isCross && this.annoy < 0.26 && t - this.crossSince > 3.2) {
-        this.isCross = false;
-      }
-    } else {
-      this.isCross = false;
-      this.annoy = Math.max(0, this.annoy - 0.35 * dt);
-    }
+    // Grumpy annoyance state — shared mood core (B5b-9: 2D typing rate, keys in 950 ms / 0.95)
+    stepCross(moodState, mood);
     const cross = clamp(this.sCross.step(this.isCross ? 1 : 0, dt), 0, 1);
 
     // Calm idle fidgets & feline life vignettes (doze, yawn, stretch, groom, knead!)
