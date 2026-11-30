@@ -1,9 +1,8 @@
 <div align="center">
-  <img src="website/public/assets/kurocat-icon.png" alt="KuroCat" width="84" height="84" />
-  <h1>KuroCat — 오픈소스 3D 바탕화면 타이핑 검은 고양이 &amp; AI 컴패니언</h1>
+  <img src="website/public/assets/kurocat-icon.png" alt="CyborgPet" width="84" height="84" />
+  <h1>CyborgPet · AI 小灵宠</h1>
   <p>
-    <strong>무료 오픈소스 3D / 2D 투명 항상 위 데스크톱 타이핑 고양이 &amp; AI 코딩 동반자</strong><br />
-    <sub>Rust + Tauri v2 기반 · 고양이 6종 + 고래소녀(BigFish) · 비밀번호 자동 눈 감기 · OBS 투명 소스 · MCP 서버 내장</sub>
+    <strong>오픈소스 3D / 2D 투명·항상 위 데스크톱 타이핑 펫 &amp; AI 코딩 동반자</strong>
   </p>
 
   <p>
@@ -14,37 +13,16 @@
   </p>
 
   <p>
-    <a href="https://kurocat.org/ko/"><img src="https://img.shields.io/badge/Website-kurocat.org-d4f044?style=flat-square&logo=googlechrome&logoColor=111" alt="Official Website" /></a>
-    <a href="https://pan.quark.cn/s/673684ea4103"><img src="https://img.shields.io/badge/Quark_Drive-Win%20%7C%20Mac%20%7C%20Linux%20%7C%20Android-2563eb?style=flat-square&logo=icloud&logoColor=fff" alt="Official Quark Drive Mirror" /></a>
-    <a href="https://github.com/qianyiai/KuroCat/releases/latest"><img src="https://img.shields.io/github/v/release/qianyiai/KuroCat?style=flat-square&color=38bdf8" alt="Latest Release" /></a>
-    <a href="https://github.com/qianyiai/KuroCat/blob/main/LICENSE"><img src="https://img.shields.io/github/license/qianyiai/KuroCat?style=flat-square&color=22c55e" alt="MIT License" /></a>
-    <img src="https://img.shields.io/badge/Platform-Win11%2F10%2F7%20%7C%20macOS%20%7C%20Linux%20%7C%20Android-818cf8?style=flat-square" alt="Cross Platform" />
+    <a href="https://github.com/imPaiZhang/KuroCat/releases/latest"><img src="https://img.shields.io/github/v/release/imPaiZhang/KuroCat?style=flat-square&color=38bdf8" alt="Latest Release" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-22c55e?style=flat-square" alt="MIT License" /></a>
+    <a href="https://github.com/qianyiai/KuroCat"><img src="https://img.shields.io/badge/Based%20on-qianyiai%2FKuroCat-818cf8?style=flat-square" alt="Based on qianyiai/KuroCat" /></a>
   </p>
-
-  <p>
-    <a href="https://trendshift.io/repositories/372353?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-372353" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/372353/daily?language=TypeScript" alt="qianyiai%2FKuroCat | Trendshift" width="250" height="55"/></a>
-  </p>
-
-  <p>
-    <a href="https://pan.quark.cn/s/673684ea4103"><strong>☁️ Quark 클라우드 (Win/Mac/Linux/Android)</strong></a> &nbsp;·&nbsp;
-    <a href="https://kurocat.org/ko/"><strong>🌐 공식 사이트 &amp; 3D 체험</strong></a> &nbsp;·&nbsp;
-    <a href="https://kurocat.org/ko/download/"><strong>📥 공식 다운로드</strong></a> &nbsp;·&nbsp;
-    <a href="https://kurocat.org/ko/vs/bongo-cat/"><strong>⚡ vs Bongo Cat</strong></a> &nbsp;·&nbsp;
-    <a href="https://kurocat.org/ko/obs/"><strong>🎥 OBS 투명 소스</strong></a> &nbsp;·&nbsp;
-    <a href="https://kurocat.org/ko/mcp/"><strong>🤖 AI / MCP</strong></a> &nbsp;·&nbsp;
-    <a href="https://github.com/qianyiai/homebrew-tap"><strong>🍺 Homebrew</strong></a>
-  </p>
-
-  <sub>🔒 유일한 공식 채널: <a href="https://kurocat.org/ko/"><strong>kurocat.org (공식 사이트)</strong></a> · <a href="https://pan.quark.cn/s/673684ea4103"><strong>Quark 클라우드 (공식 폴더)</strong></a> · <a href="https://github.com/qianyiai/KuroCat">GitHub</a> · <a href="https://github.com/qianyiai/homebrew-tap">Homebrew Tap</a> · <a href="https://kurocat.org/ko/security/">보안 공지</a></sub>
 </div>
 
-> [!TIP]
-> **☁️ 공식 Quark 클라우드 고속 미러 (Win10/11 / Win7 / macOS / Linux / Android 전 플랫폼 포함)**
+> [!NOTE]
+> **이 프로젝트는 [qianyiai/KuroCat](https://github.com/qianyiai/KuroCat)(MIT License)을 기반으로 한 2차 개발판입니다.** 원작자 Qianyi(@qianyiai)와 모든 기여자에게 감사드립니다. 상위 프로젝트의 [MIT LICENSE](LICENSE)와 BigFish 소재 라이선스 `src/assets/dafeiyu/LICENSE-MIT.txt`는 그대로 유지합니다.
 >
-> 공식 폴더 [**「KuroCat 谦一_官方」Quark 클라우드 바로가기 →**](https://pan.quark.cn/s/673684ea4103) (앱 공유 코드: `/~f3813cZv6O~:/`). 링크를 열어 받아주시면 무료 오픈소스 유지보수에 큰 도움이 됩니다!
-
-> [!CAUTION]
-> **사칭 악성 사이트 `kurocat.net` 주의**: 다운로드·실행 금지! 공식 사이트: [**kurocat.org**](https://kurocat.org/ko/) · [**보안 공지**](https://kurocat.org/ko/security/) · [`SECURITY.md`](./SECURITY.md)
+> CyborgPet(중국어 이름 「AI 小灵宠」)은 원본 KuroCat과 독립적이며 함께 설치할 수 있습니다: 앱 ID `com.cyborgpet.pet`, 별도 데이터 폴더, 로컬 포트 MCP/HTTP `31420`·OBS `31421`, MCP 서버 이름 `cyborgpet`, 앱 내 업데이트는 이 저장소의 GitHub Releases만 사용합니다. 아래 기능 소개는 상위 문서를 그대로 가져온 것이며 kurocat.org의 데모 자료는 원본 KuroCat의 것입니다.
 
 ## 🎬 실시간 데모
 
@@ -81,26 +59,11 @@
 
 <a id="download"></a>
 
-## 📥 빠른 다운로드 (`v5.1.7`)
+## 📥 다운로드
 
-> ✨ **v5.1.7 주요 개선**: **Windows / macOS 작업 표시줄·메뉴 막대 트레이 커스텀 제어 패널**(숨김/일시 정지 시 원클릭 복구 배너 및 멀티 모니터 선택 지원), **이중 언어 물고기 이름표**(3D/2D/OBS/Android/MCP 동기화), **KylinOS V10 네이티브 빌드(amd64/arm64)**, **소형 배율 잘림·3방향 AI 말풍선 자동 확장 수정(#150)**, 및 Wayland 입력·잠금화면 보호(#147), Linux AT-SPI2 비밀번호 감지 강화(#149), Android 간식 수정(#151), CAD 최적화(#152), AI Hook 자가 복구(#153), Valve Steam Controller 지원(#154)을 반영했습니다. 전체 변경 내역은 [Releases](https://github.com/qianyiai/KuroCat/releases)에서 확인하세요.
+이 저장소의 [**GitHub Releases**](https://github.com/imPaiZhang/KuroCat/releases)에서 CyborgPet을 내려받으세요: Windows `CyborgPet-<버전>-x64-setup.exe`, macOS `CyborgPet-v<버전>-macos-universal.dmg`, Linux `.deb` / `.AppImage`, Kylin V10 `.deb`. 앱 내 업데이트 확인은 이 저장소 Releases의 `latest.json`만 읽습니다.
 
-| 플랫폼 | 권장 버전 | 용량 | 다운로드 |
-| --- | --- | :---: | --- |
-| **🪟 Windows 10 / 11** | x64 설치판 (65% / 98 / 108 / Mac 전환 내장) | 3.02 MB | [**☁️ Quark**](https://pan.quark.cn/s/673684ea4103) · [**GitHub**](https://github.com/qianyiai/KuroCat/releases/download/v5.1.7/KuroCat-5.1.7-x64-setup.exe) · [**고속 CDN**](https://kurocat.org/ko/#download) |
-| **🍎 macOS 10.15+** | Apple Silicon (M1–M4) &amp; Intel 유니버설 DMG | 8.09 MB | [**☁️ Quark**](https://pan.quark.cn/s/673684ea4103) · [**GitHub**](https://github.com/qianyiai/KuroCat/releases/download/v5.1.7/KuroCat-v5.1.7-macos-universal.dmg) · [**고속 CDN**](https://kurocat.org/releases/v5.1.7/KuroCat-v5.1.7-macos-universal.dmg) |
-| **🐧 Linux (x86_64)** | Ubuntu 22.04+ / Debian 12+ | 3.57 MB | [**☁️ Quark**](https://pan.quark.cn/s/673684ea4103) · [**`.deb`**](https://github.com/qianyiai/KuroCat/releases/download/v5.1.7/KuroCat-v5.1.7-linux-amd64.deb) · [**`.AppImage`**](https://github.com/qianyiai/KuroCat/releases/download/v5.1.7/KuroCat-v5.1.7-linux-amd64.AppImage) · [**고속 CDN**](https://kurocat.org/ko/#linux-download) |
-| **🐧 Linux (ARM64)** | ARM64 / Raspberry Pi | 3.59 MB | [**☁️ Quark**](https://pan.quark.cn/s/673684ea4103) · [**`.deb`**](https://github.com/qianyiai/KuroCat/releases/download/v5.1.7/KuroCat-v5.1.7-linux-arm64.deb) · [**`.AppImage`**](https://github.com/qianyiai/KuroCat/releases/download/v5.1.7/KuroCat-v5.1.7-linux-arm64.AppImage) · [**고속 CDN**](https://kurocat.org/ko/#linux-download) |
-| **🐉 KylinOS V10 SP1** | 네이티브 GTK3 + WebKitGTK-4.0 (GLIBC 2.31) | 2.11 MB | [**☁️ Quark**](https://pan.quark.cn/s/673684ea4103) · [**x86_64 `.deb`**](https://github.com/qianyiai/KuroCat/releases/download/v5.1.7/KuroCat-v5.1.7-kylin-v10-amd64.deb) · [**ARM64 `.deb`**](https://github.com/qianyiai/KuroCat/releases/download/v5.1.7/KuroCat-v5.1.7-kylin-v10-arm64.deb) |
-| **🖥️ Windows 7 SP1 (64비트)** | x64 포터블 (오프라인 WebView2 109 내장) | 179.9 MB | [**☁️ Quark**](https://pan.quark.cn/s/673684ea4103) · [**GitHub**](https://github.com/qianyiai/KuroCat/releases/download/v5.1.5/KuroCat-v5.1.5-win7-x64-portable.zip) · [**고속 CDN**](https://kurocat.org/releases/v5.1.5/KuroCat-v5.1.5-win7-x64-portable.zip) |
-| **🖥️ Windows 7 SP1 (32비트)** | x86 포터블 (오프라인 WebView2 109 내장) | 160.0 MB | [**☁️ Quark**](https://pan.quark.cn/s/673684ea4103) · [**GitHub**](https://github.com/qianyiai/KuroCat/releases/download/v5.1.5/KuroCat-v5.1.5-win7-x86-portable.zip) · [**고속 CDN**](https://kurocat.org/releases/v5.1.5/KuroCat-v5.1.5-win7-x86-portable.zip) |
-| **🤖 Android** | Android APK | 6.23 MB | [**☁️ Quark**](https://pan.quark.cn/s/673684ea4103) · [**GitHub**](https://github.com/qianyiai/KuroCat/releases/download/v5.1.7/KuroCat-v5.1.7-android.apk) · [**고속 CDN**](https://kurocat.org/releases/v5.1.7/KuroCat-v5.1.7-android.apk) |
-
-**🍺 macOS Homebrew 한 줄 설치** (권장 — 격리 속성을 자동 해제하여 별도 `xattr` 불필요):
-
-```bash
-brew install --cask qianyiai/tap/kurocat
-```
+> 원본 KuroCat의 Quark 드라이브, kurocat.org 미러, Homebrew Tap, 설치 스크립트는 원본 앱만 배포하며 CyborgPet은 포함하지 않습니다. 릴리스 절차: [`docs/FORK-RELEASE.md`](docs/FORK-RELEASE.md).
 
 <details>
 <summary>🪟 <b>Windows 안내</b>: 브라우저 경고 · SmartScreen · WebView2 누락</summary>
@@ -122,9 +85,9 @@ brew install --cask qianyiai/tap/kurocat
 
 - **`.dmg` 수동 설치 시 "개발자를 확인할 수 없음 / 손상됨" 경고** (Homebrew 설치 시 자동 처리):
   ```bash
-  xattr -cr /Applications/KuroCat.app && open /Applications/KuroCat.app
+  xattr -cr /Applications/CyborgPet.app && open /Applications/CyborgPet.app
   ```
-- **전역 키보드·마우스 반응**: **시스템 설정 → 개인정보 보호 및 보안**에서 **손쉬운 사용**과 **입력 모니터링** 모두에서 `KuroCat`을 활성화하세요 (Karabiner-Elements 호환).
+- **전역 키보드·마우스 반응**: **시스템 설정 → 개인정보 보호 및 보안**에서 **손쉬운 사용**과 **입력 모니터링** 모두에서 `CyborgPet`을 활성화하세요 (Karabiner-Elements 호환).
 
 </details>
 
@@ -180,7 +143,6 @@ brew install --cask qianyiai/tap/kurocat
 
 ## 🤖 AI 동반자 &amp; MCP 커스텀 스튜디오
 
-[![KuroCat MCP server on Glama](https://glama.ai/mcp/servers/qianyiai/KuroCat/badges/score.svg)](https://glama.ai/mcp/servers/qianyiai/KuroCat)
 
 단일 실행 파일에 **Stdio** 및 로컬 **Streamable HTTP (`127.0.0.1:31420`)** MCP 서버가 기본 내장되어 있습니다 (Node.js / Python 불필요):
 
@@ -198,7 +160,7 @@ brew install --cask qianyiai/tap/kurocat
 ```json
 {
   "mcpServers": {
-    "kurocat": {
+    "cyborgpet": {
       "url": "http://127.0.0.1:31420/mcp"
     }
   }
@@ -221,21 +183,6 @@ brew install --cask qianyiai/tap/kurocat
 
 ---
 
-## 📈 실시간 성장 그래프
-
-<a href="https://kurocat.org/ko/#growth">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://kurocat.org/api/growth-chart?theme=dark&amp;lang=en" />
-    <source media="(prefers-color-scheme: light)" srcset="https://kurocat.org/api/growth-chart?theme=light&amp;lang=en" />
-    <img alt="KuroCat 실시간 다운로드 및 GitHub Stars 성장 그래프" src="https://kurocat.org/api/growth-chart?theme=dark&amp;lang=en" width="100%" />
-  </picture>
-</a>
-
-<p align="center">
-  <sub>📡 누적 다운로드 수와 GitHub Stars 실시간 동기화 · <a href="https://kurocat.org/ko/#growth">공식 웹사이트에서 인터랙티브 그래프 보기 →</a></sub>
-</p>
-
----
 
 <details>
 <summary>🛠️ <b>개발자 가이드: 로컬 소스 빌드 &amp; macOS 릴리스 서명</b></summary>
@@ -243,8 +190,8 @@ brew install --cask qianyiai/tap/kurocat
 <br />
 
 ```bash
-git clone https://github.com/qianyiai/KuroCat.git
-cd kurocat
+git clone https://github.com/imPaiZhang/KuroCat.git
+cd KuroCat
 npm install
 npm run tauri:dev
 npm run tauri:build

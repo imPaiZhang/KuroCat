@@ -1,3 +1,10 @@
+> [!IMPORTANT]
+> **CyborgPet fork (AI 小灵宠) — distribution channel**
+>
+> This repository ([imPaiZhang/KuroCat](https://github.com/imPaiZhang/KuroCat)) is a derivative of [qianyiai/KuroCat](https://github.com/qianyiai/KuroCat) (MIT). CyborgPet is distributed **only** through this repository's [GitHub Releases](https://github.com/imPaiZhang/KuroCat/releases); the in-app updater reads `latest.json` from those Releases and verifies the SHA-256 digest before installing. Please report security issues for CyborgPet through this repository's issues / security advisories.
+>
+> The policy below is the **upstream KuroCat** policy, kept for reference. Its "official channels" (kurocat.org, Quark Drive, Homebrew tap, qianyiai releases) distribute the original KuroCat, not CyborgPet.
+
 # Security Policy & Official Distribution Channels
 
 ## Official Distribution Channels (ONLY Trusted Sources)
