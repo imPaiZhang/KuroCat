@@ -46,6 +46,7 @@ export interface AgentCompanionTarget {
   triggerDizzyDemo?(duration?: number): void;
   triggerWakeDemo?(): void;
   triggerTailPatDemo?(): void;
+  triggerWagDemo?(duration?: number): void;
 }
 
 // Natural coding keystroke VKs (home-row letters, symbols, space, enter, backspace)
@@ -397,6 +398,10 @@ export class AgentCompanionController extends PetRuntimeHost {
         } else {
           target.triggerCuriousDemo(2400);
         }
+        break;
+      case 'wag':
+        // 拍板 11 (P1/B5): was declared but unhandled (no-op).
+        target.triggerWagDemo?.();
         break;
       case 'angry':
         target.triggerCrossDemo();

@@ -315,6 +315,8 @@ export interface ContinuousParams {
   peek: { edge: PeekEdge; previewEdge: PeekEdge; visualEdge: 'left' | 'right'; amount: number; hover: number };
   privacy: { active: boolean; close: number; typingAt: Ms };
   tailGlance: number;
+  /** 拍板 11 (P1/B5): wag envelope 0..1 (tail wag; tail-less avatars sway the body). */
+  wag: number;
   tailYowl: { open: number; width: number };
   vignette: {
     dozeLid: number; dozeNod: number; yawn: number; stretch: number;
@@ -542,6 +544,8 @@ export interface PetHostFacadeSubset {
   triggerChinScratchDemo(durationMs?: number): void;
   triggerDizzyDemo(durationMs?: number): void;
   triggerTailPatDemo(): void;
+  /** 拍板 11 (P1/B5): new. Duration in ms. */
+  triggerWagDemo(durationMs?: number): void;
   applyRemoteTap(zone: HitZone): void;
   applyRemotePet(zone: 'head' | 'chin', petX?: number): void;
   callCatByName(): void;

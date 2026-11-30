@@ -78,12 +78,19 @@ export function catHandBusy(
 
 export interface TailForKeyInput {
   tailKeyMode: TailKeyMode;
+  /** 拍板 13 (P1/B5): a grumpy pet never uses its tail on a key, in every mode (2D and 3D). */
+  isCross: boolean;
   tailKeyIdSet: ReadonlySet<string>;
   specId: string;
   /** Scene x of the key centre (rawKeyPt.x). */
   keyX: number;
   /** Scene2D.edgeTailThresholdX() — read only in 'edge' mode. */
   edgeThresholdX: () => number;
+  /**
+   * Optional scene-provided right-edge test for 'edge' mode (3D: KeyboardAndMouse3D.isRightEdgeTailKey).
+   * When given it replaces `keyX >= edgeThresholdX()`; the WASD protection still applies. (P1/B5)
+   */
+  isEdgeKey?: (specId: string) => boolean;
   activelyMousing: boolean;
   /** Hand occupancy — read only in 'smart' mode (cat: catHandBusy; sprite avatar: its own hand state). */
   busy: () => HandBusy;
@@ -96,11 +103,13 @@ export interface TailForKeyInput {
 /** Tail as the "third hand" (tail-key modes off / custom / edge / smart). */
 export function shouldUseTailForKey(i: TailForKeyInput): boolean {
   if (i.tailKeyMode === 'off') return false;
+  if (i.isCross) return false;
   if (i.tailKeyMode === 'custom') {
     return i.tailKeyIdSet.has(i.specId);
   }
   if (i.tailKeyMode === 'edge') {
     if (EDGE_PROTECTED_WASD_IDS.has(i.specId)) return false;
+    if (i.isEdgeKey) return i.isEdgeKey(i.specId);
     const edgeThresholdX = i.edgeThresholdX();
     return i.keyX >= edgeThresholdX;
   }
@@ -144,6 +153,15 @@ export interface KeyLimbInput {
   screenKeyCol: number;
   splitCol: number;
   lastSpacePaw: PawSide;
+}
+
+/**
+ * Space-bar alternation memory for engines that keep it outside Brain2D (3D, P1/B5 拍板 8).
+ * Same initial value as Brain2D.lastSpacePaw. A class instance, so the 3D baseline hash does not
+ * see it as a new engine field (its effect on paw choice is visible).
+ */
+export class SpacePawAlternation {
+  lastSpacePaw: PawSide = 'left';
 }
 
 /** Which paw strikes a (non-tail) key. Space alternates paws unless the left paw is on the mouse. */

@@ -279,6 +279,10 @@ export class PetHost2D {
   triggerTailPatDemo(...a: Parameters<E2['triggerTailPatDemo']>): ReturnType<E2['triggerTailPatDemo']> {
     return this.engine.triggerTailPatDemo(...a);
   }
+  /** 拍板 11 (P1/B5): wag, duration in ms. */
+  triggerWagDemo(durationMs?: Ms): void {
+    this.engine.triggerWagDemo(durationMs);
+  }
   triggerTailPokeDemo(...a: Parameters<E2['triggerTailPokeDemo']>): ReturnType<E2['triggerTailPokeDemo']> {
     return this.engine.triggerTailPokeDemo(...a);
   }
@@ -537,6 +541,10 @@ export class PetHost3D {
   }
   triggerTailPatDemo(...a: Parameters<E3['triggerTailPatDemo']>): ReturnType<E3['triggerTailPatDemo']> {
     return this.engine.triggerTailPatDemo(...a);
+  }
+  /** 拍板 11 (P1/B5): wag, duration in **milliseconds** (Facade unit); converted to seconds here. */
+  triggerWagDemo(durationMs?: Ms): void {
+    this.engine.triggerWagDemo(durationMs === undefined ? undefined : durationMs / 1000);
   }
   triggerTailPokeDemo(...a: Parameters<E3['triggerTailPokeDemo']>): ReturnType<E3['triggerTailPokeDemo']> {
     return this.engine.triggerTailPokeDemo(...a);

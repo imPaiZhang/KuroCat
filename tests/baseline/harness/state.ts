@@ -95,6 +95,8 @@ function capture(v: any, depth: number): any {
 export interface LegacyView {
   keys: readonly string[];
   parts: readonly any[];
+  /** P1/B5: legacy keys no object owns any more → their initial value (see legacyKeys.ts RETIRED_KEYS_3D). */
+  retired?: Readonly<Record<string, unknown>>;
 }
 
 const hasOwn = (o: any, k: string) => o != null && Object.prototype.hasOwnProperty.call(o, k);
@@ -108,7 +110,9 @@ export function captureState(engine: any, extra?: Record<string, any>, view?: Le
     const legacy = new Set(view.keys);
     for (const k of view.keys) {
       if (SKIP_KEYS.has(k)) continue;
-      const src = hasOwn(engine, k) ? engine : view.parts.find((p) => hasOwn(p, k));
+      const src = hasOwn(engine, k)
+        ? engine
+        : view.parts.find((p) => hasOwn(p, k)) ?? (view.retired && hasOwn(view.retired, k) ? view.retired : undefined);
       if (src === undefined) throw new Error(`legacy state key "${k}" is owned by neither the engine nor its parts`);
       const c = capture(src[k], 4);
       if (c !== undefined) out[k] = c;

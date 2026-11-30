@@ -26,6 +26,8 @@
  * keeps the IK / drawing.
  */
 import { sampleTailYowlMouth } from '../audio';
+import { CURIOUS_DEFAULT_MS, MOUSE_BUSY_MS, peekParamAmount, sleepAfterMs as sleepAfterMsFor } from './tuning';
+import { WAG_DEFAULT_MS, WagState } from './wag';
 import type { PetTapZone } from '../petInteraction';
 import type { TreatFlavor, TreatPhase, TreatStatusSnapshot } from '../treatTypes';
 import { DEFAULT_TAIL_KEY_IDS, type TailKeyMode } from '../tailKeyTypes';
@@ -1002,7 +1004,7 @@ export class Brain2D extends PetRuntimeHost {
   }
 
   /** Interactive demo trigger: immediately shows laser-pointer curious big round pupils & perked ears! */
-  public triggerCuriousDemo(durationMs = 3500): void {
+  public triggerCuriousDemo(durationMs = CURIOUS_DEFAULT_MS): void {
     const now = this.clock.now();
     this.wakeCat(now, 'gentle');
     this.wakeAt = -10000;
@@ -1071,6 +1073,17 @@ export class Brain2D extends PetRuntimeHost {
     this.annoy = 0;
     this.curiousUntil = -10000;
     this.petEnergy = Math.max(this.petEnergy, Math.min(3.5, 0.8 + durationMs / 1000));
+  }
+
+  /** 拍板 11 (P1/B5): happy tail wag (AI companion / MCP action `wag`); tail-less avatars sway the body. */
+  readonly wag = new WagState();
+  public triggerWagDemo(durationMs = WAG_DEFAULT_MS): void {
+    // 大肥鱼 (sprite avatar) is replicated as-is in P1: `wag` stays a no-op for it (its tail look is P2/B6).
+    if (this.privacyMode || this.port.isSprite()) return;
+    const now = this.clock.now();
+    this.wakeCat(now, 'gentle');
+    this.wakeAt = -10000;
+    this.wag.start(now, durationMs);
   }
 
   /** AI Companion trigger: gently wakes up the cat from sleep and clears transient expressions. */
@@ -1477,6 +1490,8 @@ export class Brain2D extends PetRuntimeHost {
   /** Typing energy, §1 mood state machine (peek, scruff, dizzy, boop, chin, tail glance/yowl, treat, sleep,
    *  curious, annoy→cross, hearty-pet knead, idle vignettes) and the vignette envelopes (was update §1). */
   step(dt: number, now: number): BrainFrame {
+    if (this.privacyMode) this.wag.stop();
+    this.wag.step(now);
     while (this.recentKeyTimes.length > 0 && now - this.recentKeyTimes[0] > 950) {
       this.recentKeyTimes.shift();
     }
@@ -1597,7 +1612,7 @@ export class Brain2D extends PetRuntimeHost {
     // Interactive "喂猫条" (Churu squeeze-tube treat) 2D state machine
     this.updateTreatState2D(dt, now);
 
-    const sleepAfterMs = this.port.isEmbedded() ? 20_000 : 28_000;
+    const sleepAfterMs = sleepAfterMsFor(this.port.isEmbedded());
     const idleMs = now - this.lastInputAt;
     const blockingSleep =
       scruffWanted ||
@@ -2126,11 +2141,13 @@ export class Brain2D extends PetRuntimeHost {
         edge: this.peekEdge,
         previewEdge: this.peekPreviewEdge,
         visualEdge: this.peekVisualEdge,
-        amount: this.peekAmount,
+        // 拍板 14/16: published amount capped at 1.0; this.peekAmount (internal spring value, ≤1.06) unchanged.
+        amount: peekParamAmount(this.peekAmount),
         hover: this.peekHover,
       },
       privacy: { active: this.privacyMode, close: this.privacyClose, typingAt: this.privacyTypingAt },
       tailGlance: this.tailGlanceAmount,
+      wag: this.wag.amount,
       tailYowl: { open: this.tailYowlAmount, width: this.tailYowlWidth },
       vignette: {
         dozeLid: this.dozeLidClose,
@@ -2176,7 +2193,7 @@ export class Brain2D extends PetRuntimeHost {
     if (this.squintAmount > 0.35) return 'petted';
     if (this.treatActive) return 'treat';
     if (gates.isTypingRecently) return 'typing';
-    if (this.mouseLeftDown || this.mouseRightDown || now - this.lastMouseMoveAt < 320) return 'mousing';
+    if (this.mouseLeftDown || this.mouseRightDown || now - this.lastMouseMoveAt < MOUSE_BUSY_MS.cat) return 'mousing';
     return 'idle';
   }
 }
