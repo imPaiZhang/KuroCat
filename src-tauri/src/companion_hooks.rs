@@ -952,6 +952,23 @@ mod tests {
     }
 
     #[test]
+    fn self_heal_never_touches_upstream_kurocat_entries() {
+        // CyborgPet fork: side-by-side installs must leave the original KuroCat's hooks alone.
+        let mut doc = json!({
+            "hooks": {
+                "preToolUse": [
+                    { "command": "\"C:\\Users\\a\\KuroCat.exe\" --hook --source Cursor" },
+                    { "command": "\"C:\\Users\\a\\CyborgPet.exe\" --hook --source Cursor" }
+                ]
+            }
+        });
+        assert_eq!(repair_cursor_doc(&mut doc, false), 1);
+        let left = doc["hooks"]["preToolUse"].as_array().unwrap();
+        assert_eq!(left.len(), 1);
+        assert!(left[0]["command"].as_str().unwrap().contains("KuroCat.exe"));
+    }
+
+    #[test]
     fn startup_self_heal_skips_invalid_json_without_touching_file() {
         let nanos = SystemTime::now()
             .duration_since(UNIX_EPOCH)
