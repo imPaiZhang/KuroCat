@@ -7,3 +7,7 @@
 
 /** 拍板 12: default duration of the curious ("laser pointer") demo, 2D and 3D. */
 export const CURIOUS_DEFAULT_MS = 3500;
+
+/** 拍板 10: idle time before the pet falls asleep — embedded (托管/宿主嵌入) 20 s, desktop 28 s. */
+export const SLEEP_AFTER_MS = { embedded: 20_000, desktop: 28_000 } as const;
+export const sleepAfterMs = (embedded: boolean): number => (embedded ? SLEEP_AFTER_MS.embedded : SLEEP_AFTER_MS.desktop);

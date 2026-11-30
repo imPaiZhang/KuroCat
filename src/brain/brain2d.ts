@@ -26,7 +26,7 @@
  * keeps the IK / drawing.
  */
 import { sampleTailYowlMouth } from '../audio';
-import { CURIOUS_DEFAULT_MS } from './tuning';
+import { CURIOUS_DEFAULT_MS, sleepAfterMs as sleepAfterMsFor } from './tuning';
 import type { PetTapZone } from '../petInteraction';
 import type { TreatFlavor, TreatPhase, TreatStatusSnapshot } from '../treatTypes';
 import { DEFAULT_TAIL_KEY_IDS, type TailKeyMode } from '../tailKeyTypes';
@@ -1598,7 +1598,7 @@ export class Brain2D extends PetRuntimeHost {
     // Interactive "喂猫条" (Churu squeeze-tube treat) 2D state machine
     this.updateTreatState2D(dt, now);
 
-    const sleepAfterMs = this.port.isEmbedded() ? 20_000 : 28_000;
+    const sleepAfterMs = sleepAfterMsFor(this.port.isEmbedded());
     const idleMs = now - this.lastInputAt;
     const blockingSleep =
       scruffWanted ||

@@ -12,7 +12,7 @@ import type { CatHitZone, PeekEdge } from './catEngine';
 import { DEFAULT_TAIL_KEY_IDS, type KeyboardOrientation, type TailKeyMode } from './tailKeyTypes';
 import type { PetInteractionEvent, PetTapZone } from './petInteraction';
 import { catAudio, sampleTailYowlMouth } from './audio';
-import { CURIOUS_DEFAULT_MS } from './brain/tuning';
+import { CURIOUS_DEFAULT_MS, sleepAfterMs } from './brain/tuning';
 import { CastHandover } from './siameseHandover';
 import { castContact, isCastSkin } from './handoverLite/cast';
 import siameseYowl from './handoverLite/yowl.json';
@@ -3557,7 +3557,8 @@ export class KuroCatEngine3D extends PetRuntimeHost {
       asleep: this.asleep,
       sleepAmt: this.sleepAmt,
       idleSec: Math.max(0, this.elapsed - this.lastInput),
-      sleepAfterSec: this.embedded ? 18 : 28,
+      // 拍板 10 (P1/B5): report the threshold update() really uses (embedded was reported as 18 s, slept at 20 s).
+      sleepAfterSec: sleepAfterMs(this.embedded) / 1000,
     };
   }
 
@@ -5394,7 +5395,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
     // Interactive "喂猫条" (Churu squeeze-tube treat) state machine
     this.updateTreatState3D(dt, t);
 
-    const sleepAfterSec = this.embedded ? 20 : 28;
+    const sleepAfterSec = sleepAfterMs(this.embedded) / 1000;
     const idleSec = t - this.lastInput;
     const blockingSleep =
       scruffWanted ||
