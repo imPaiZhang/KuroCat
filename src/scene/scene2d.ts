@@ -119,19 +119,19 @@ export class Scene2D extends PetRuntimeHost {
   tailPickerSelection: ReadonlySet<string> | null = null;
   tailPickerHoverId: string | null = null;
   drawTreatStick2D(ctx: CanvasRenderingContext2D): void {
-    if (this.host.treatPopScale <= 0.01) return;
+    if (this.host.brain.treatPopScale <= 0.01) return;
     const spec = TREAT_FLAVORS[this.host.brain.treatFlavor];
     const mouth = this.host.getTreatMouth2D();
-    const onLeft = this.host.treatTipX < mouth.x - 20;
+    const onLeft = this.host.brain.treatTipX < mouth.x - 20;
     const angle = onLeft ? Math.PI - 0.56 : 0.56;
     const rem = Math.max(0.08, Math.min(1, this.host.brain.treatAmount));
     const bodyLen = 28 + rem * 68;
     const isLicking = this.host.brain.treatPhase === 'licking';
-    const lickBite = isLicking ? 0.5 + 0.5 * Math.sin(this.host.treatLickPhase) : 0;
+    const lickBite = isLicking ? 0.5 + 0.5 * Math.sin(this.host.brain.treatLickPhase) : 0;
 
     ctx.save();
-    ctx.translate(this.host.treatTipX, this.host.treatTipY);
-    ctx.scale(this.host.treatPopScale, this.host.treatPopScale);
+    ctx.translate(this.host.brain.treatTipX, this.host.brain.treatTipY);
+    ctx.scale(this.host.brain.treatPopScale, this.host.brain.treatPopScale);
     ctx.rotate(angle);
 
     // 1) Organic creamy meat-puree dollop right at the torn spout (x = 0)
@@ -2030,8 +2030,8 @@ export class Scene2D extends PetRuntimeHost {
           }
         : null,
       treatProp:
-        this.host.treatPopScale > 0.01
-          ? { tip: p2(this.host.treatTipX, this.host.treatTipY), goal: p2(this.host.treatGoalX, this.host.treatGoalY) }
+        this.host.brain.treatPopScale > 0.01
+          ? { tip: p2(this.host.brain.treatTipX, this.host.brain.treatTipY), goal: p2(this.host.brain.treatGoalX, this.host.brain.treatGoalY) }
           : null,
       viewportEdges: {
         left: -offsetX / vs,

@@ -13,6 +13,8 @@
 // ───────────────────────────── 基础类型 ─────────────────────────────
 
 import type { Clock, Ms, Rng } from './runtime';
+import type { ImmediateIntent } from '../brain/port2d';
+export type { ImmediateIntent };
 export type { Clock, Ms, Rng };
 export interface Vec2 { x: number; y: number; }
 export interface Vec3 { x: number; y: number; z: number; }
@@ -109,7 +111,10 @@ export type Intent =
   | { type: 'keyMashAnnoy' }                                            // 180ms 内 ≥4 键（3019-3026）
   | { type: 'treatPhase'; phase: TreatPhase; fedCount: number }
   | { type: 'idleVignetteStart'; kind: IdleVignetteKind; durationMs: Ms; side: -1 | 1 }
-  | { type: 'agentStatus'; status: AgentStatus; session: string };     // 给有专属姿态的 Avatar（可选能力）
+  | { type: 'agentStatus'; status: AgentStatus; session: string }      // 给有专属姿态的 Avatar（可选能力）
+  /** P1/B4c：意图当场执行（immediate intent）。Brain 发出时已经同步执行过，帧里只做记录，消费方不得重放。
+   *  定义见 src/brain/port2d.ts；规则见 notes/p1-intent-protocol.md §8。 */
+  | ImmediateIntent;
 
 export type IdleVignetteKind =
   'tilt' | 'ear' | 'slowBlink' | 'look' | 'tail' | 'doze' | 'yawn' | 'stretch' | 'groom' | 'knead'; // catEngine.ts:201
@@ -212,8 +217,9 @@ export const LIMB_TO_PAW_MODE: Readonly<Record<LimbMode, PawMode | null>> = {
  *  - `params`：Brain 拥有的连续量快照，在本帧 update 结束时（`Brain2D.publish`）写入，
  *    与 render 时读到的 Brain 状态一致。
  *  - `state`：主行为状态（优先级同 getStateSummary）。
- *  - `intents` / `limbs`：B4a 恒为空。离散边沿（音效、FX、弹簧冲量）仍在 Brain 里按原顺序直接调用宿主，
- *    肢体分配仍在引擎的 onKeyDown/updatePaw 里；B4b 拆爪子逻辑时开始填 limbs，之后改发 intents。
+ *  - `limbs`：B4b 起由 Brain 填（Brain 选模式，Avatar 做 IK）。
+ *  - `intents`：B4c 起记录 Brain 当场执行的副作用（弹簧冲量、FX、帧率唤醒、大肥鱼、音效、回调），
+ *    见 src/brain/port2d.ts 与 notes/p1-intent-protocol.md §8。
  * 时间单位：毫秒（Clock.now()）。
  */
 export interface BrainFrame {
@@ -226,7 +232,8 @@ export interface BrainFrame {
   params: ContinuousParams;
   /** 输入状态快照（Scene 画鼠标按键、Avatar 判定“正在用鼠标”用） */
   input: BrainInputState;
-  /** 本帧新产生的离散事件（B4a 恒为 []） */
+  /** 本帧的离散事件（P1/B4c 起）：上一帧 publish 之后到本帧 publish 之前 Brain 当场执行过的 ImmediateIntent，
+   *  按发出顺序记录；只读记录，不要重放。 */
   intents: Intent[];
   /** 肢体指令（B4a 恒为 {}，B4b 起由 Brain 填） */
   limbs: Partial<Record<LimbId, LimbCommand>>;
