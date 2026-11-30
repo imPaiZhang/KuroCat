@@ -32,12 +32,12 @@ git merge upstream/main   # 冲突通常只出现在品牌字符串、端口、u
 - 更新源：`https://github.com/imPaiZhang/KuroCat/releases/latest/download/latest.json`，失败时回退到 `https://api.github.com/repos/imPaiZhang/KuroCat/releases/latest`。仓库以后改名，GitHub 会自动重定向旧地址；改名后也可以把 `src-tauri/src/updater.rs` 顶部三个常量改成新名字。
 - `latest.json` 由 CI 的 `publish-update-manifest` 任务生成并挂到同一个 Release，格式与 GitHub Release API 相同（`tag_name`、`html_url`、`body`、`assets[].name / browser_download_url / size / digest`）。客户端下载后先比对 `digest` 里的 SHA-256，再安装。
 - `/releases/latest` 只认**已发布**的正式版。CI 只建草稿（draft），在 GitHub 网页上把草稿点"Publish release"之后，客户端才会看到新版本。
-- 版本号：客户端用 `src-tauri/Cargo.toml` 的 `version`（当前沿用上游 `5.1.7`）和 tag 比大小，只有更大的 tag 才算新版本。fork 自己的版本号如果要从小号重新开始（例如 `0.1.0`），需要同时改 `package.json`、`src-tauri/Cargo.toml`、`src-tauri/tauri.conf.json`、`android/app/build.gradle.kts`，并且之后的 tag 一直往上涨。
+- 版本号：客户端用 `src-tauri/Cargo.toml` 的 `version`（fork 从 `0.1.0` 起，排长 2026-11-30 定）和 tag 比大小，只有更大的 tag 才算新版本。fork 自己的版本号如果要从小号重新开始（例如 `0.1.0`），需要同时改 `package.json`、`src-tauri/Cargo.toml`、`src-tauri/tauri.conf.json`、`android/app/build.gradle.kts`，并且之后的 tag 一直往上涨。
 
 ## 发版步骤
 
 1. 确认版本号（见上），提交到 `main`。
-2. 打 tag 并推送：`git tag v5.1.8 && git push origin v5.1.8`（或在 Actions 里手动 `workflow_dispatch` 只出构建产物、不发布）。
+2. 打 tag 并推送：`git tag v0.1.0 && git push origin v0.1.0`（或在 Actions 里手动 `workflow_dispatch` 只出构建产物、不发布）。
 3. 等 `Build Cross-Platform Release` 跑完，到 Releases 页检查草稿里的安装包和 `latest.json`。
 4. 点 **Publish release**。
 

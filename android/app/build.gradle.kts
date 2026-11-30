@@ -13,8 +13,8 @@ android {
         applicationId = "com.cyborgpet.pet"
         minSdk = 26
         targetSdk = 35
-        versionCode = 50107
-        versionName = "5.1.7"
+        versionCode = 100
+        versionName = "0.1.0"
     }
 
     val signingPropsFile = File("${System.getProperty("user.home")}/.kurocat-android/signing.properties")
