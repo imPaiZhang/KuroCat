@@ -12,7 +12,7 @@ import { BUILTIN_WEB_CATS } from '../../../website/src/builtinCats';
 import { SCENARIOS, scenarioById, type Scenario, type Step } from './scenarios';
 import { captureState, discreteFields, fnv1a64, readPath } from './state';
 
-export const HARNESS_VERSION = 1;
+export const HARNESS_VERSION = 2;
 
 // ---------------------------------------------------------------------------------------
 // Unit matrix
@@ -468,6 +468,7 @@ async function runUnit(unit: string): Promise<UnitResult> {
       timers: timerStats(),
       userAgent: navigator.userAgent,
       webgl: is3d ? glInfo(engine) : null,
+      fonts: fontFingerprint(),
     },
     profileMs: { engine: Math.round(prof.engine), capture: Math.round(prof.capture) },
     hashes,
@@ -478,6 +479,21 @@ async function runUnit(unit: string): Promise<UnitResult> {
     sheet: contactSheet(thumbs),
     stateKeys,
   };
+}
+
+/** Environment fingerprint: text metrics of the glyph runs the engines draw (CJK, emoji, Latin). */
+function fontFingerprint(): string {
+  const c = document.createElement('canvas').getContext('2d')!;
+  const probes: Array<[string, string]> = [
+    ['bold 34px "Segoe UI", "PingFang SC", sans-serif', '🔒 密码防偷窥 · 已隐藏按键'],
+    ['700 20px "Segoe UI", system-ui, sans-serif', 'Kuro 小黑 朵朵 Esc ⌘⌥⌃'],
+    ['12px sans-serif', 'The quick brown fox 0123456789'],
+  ];
+  return fnv1a64(probes.map(([font, text]) => {
+    c.font = font;
+    const m = c.measureText(text);
+    return `${m.width.toFixed(3)}|${m.actualBoundingBoxAscent.toFixed(3)}|${m.actualBoundingBoxDescent.toFixed(3)}`;
+  }).join(';'));
 }
 
 function glInfo(engine: any): string | null {

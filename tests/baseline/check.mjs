@@ -4,6 +4,7 @@
 //   node tests/baseline/check.mjs --compare-only DIR      # compare an existing run dir, no browser
 //
 // Pass criteria (B0 / "搬家" batches):
+//   * meta identical (scenario, stage, RNG call count, timers, Chromium/WebGL, font fingerprint)
 //   * state hash chain (every frame, every scalar engine field) identical
 //   * event timeline + 10 Hz samples identical
 //   * 2D checkpoints: pixel SHA-256 identical
@@ -83,6 +84,12 @@ function compareUnit(unit) {
   let fail = false;
   let tolerated = false;
 
+  for (const k of new Set([...Object.keys(A.meta), ...Object.keys(B.meta)])) {
+    if (JSON.stringify(A.meta[k]) !== JSON.stringify(B.meta[k])) {
+      fail = true;
+      notes.push(`meta.${k} differs: ${JSON.stringify(A.meta[k])} → ${JSON.stringify(B.meta[k])}${k === 'fonts' ? ' (installed fonts changed — see README)' : ''}`);
+    }
+  }
   if (A.finalHash !== B.finalHash) {
     fail = true;
     const i = firstDiff(A.hashes, B.hashes);
