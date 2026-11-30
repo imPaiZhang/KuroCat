@@ -27,6 +27,7 @@
  */
 import { sampleTailYowlMouth } from '../audio';
 import { CURIOUS_DEFAULT_MS, MOUSE_BUSY_MS, peekParamAmount, sleepAfterMs as sleepAfterMsFor } from './tuning';
+import { WAG_DEFAULT_MS, WagState } from './wag';
 import type { PetTapZone } from '../petInteraction';
 import type { TreatFlavor, TreatPhase, TreatStatusSnapshot } from '../treatTypes';
 import { DEFAULT_TAIL_KEY_IDS, type TailKeyMode } from '../tailKeyTypes';
@@ -1074,6 +1075,17 @@ export class Brain2D extends PetRuntimeHost {
     this.petEnergy = Math.max(this.petEnergy, Math.min(3.5, 0.8 + durationMs / 1000));
   }
 
+  /** 拍板 11 (P1/B5): happy tail wag (AI companion / MCP action `wag`); tail-less avatars sway the body. */
+  readonly wag = new WagState();
+  public triggerWagDemo(durationMs = WAG_DEFAULT_MS): void {
+    // 大肥鱼 (sprite avatar) is replicated as-is in P1: `wag` stays a no-op for it (its tail look is P2/B6).
+    if (this.privacyMode || this.port.isSprite()) return;
+    const now = this.clock.now();
+    this.wakeCat(now, 'gentle');
+    this.wakeAt = -10000;
+    this.wag.start(now, durationMs);
+  }
+
   /** AI Companion trigger: gently wakes up the cat from sleep and clears transient expressions. */
   public triggerWakeDemo(): void {
     const now = this.clock.now();
@@ -1478,6 +1490,8 @@ export class Brain2D extends PetRuntimeHost {
   /** Typing energy, §1 mood state machine (peek, scruff, dizzy, boop, chin, tail glance/yowl, treat, sleep,
    *  curious, annoy→cross, hearty-pet knead, idle vignettes) and the vignette envelopes (was update §1). */
   step(dt: number, now: number): BrainFrame {
+    if (this.privacyMode) this.wag.stop();
+    this.wag.step(now);
     while (this.recentKeyTimes.length > 0 && now - this.recentKeyTimes[0] > 950) {
       this.recentKeyTimes.shift();
     }
@@ -2133,6 +2147,7 @@ export class Brain2D extends PetRuntimeHost {
       },
       privacy: { active: this.privacyMode, close: this.privacyClose, typingAt: this.privacyTypingAt },
       tailGlance: this.tailGlanceAmount,
+      wag: this.wag.amount,
       tailYowl: { open: this.tailYowlAmount, width: this.tailYowlWidth },
       vignette: {
         dozeLid: this.dozeLidClose,

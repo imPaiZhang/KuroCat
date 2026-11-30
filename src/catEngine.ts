@@ -1,4 +1,5 @@
 import { MOUSE_BUSY_MS } from './brain/tuning';
+import { WAG_RATE } from './brain/wag';
 import {
   KEYBOARD_LAYOUTS,
   getKeyboardLayout,
@@ -2940,6 +2941,9 @@ export class KuroCatEngine extends PetRuntimeHost {
     const act = this.brain.idleAct;
     const actU = act ? Math.max(0, Math.min(1, (now - act.t0) / act.dur)) : 0;
     const tailFlick = act && act.kind === 'tail' ? Math.sin(actU * Math.PI * 2) * 7.5 : 0;
+    // 拍板 11 (P1/B5): happy wag — fast side-to-side swish of the tail tip (the procedural cat always has a tail).
+    const wagAmt = this.brain.wag.amount;
+    const wagSwish = wagAmt > 0 ? Math.sin(this.elapsed * WAG_RATE) * 16 * wagAmt : 0;
     const curiousTwitch =
       this.brain.curiousAmount > 0.05
         ? Math.sin(this.elapsed * 14.5) * 4.2 * Math.min(1, this.brain.curiousAmount)
@@ -2954,8 +2958,8 @@ export class KuroCatEngine extends PetRuntimeHost {
     let restCp1Y = startY + 4 + gentleDrift * 0.25;
     let restCp2X = startX + 38;
     let restCp2Y = startY - 34 + gentleDrift * 0.45;
-    let restEndX = startX + 70 + gentleDrift * 0.35 + tailFlick * 0.4;
-    let restEndY = startY - 35 + gentleDrift + tailFlick + curiousTwitch;
+    let restEndX = startX + 70 + gentleDrift * 0.35 + tailFlick * 0.4 + wagSwish;
+    let restEndY = startY - 35 + gentleDrift + tailFlick + curiousTwitch - Math.abs(wagSwish) * 0.35;
 
     // Sleepy cozy curl: tucks low and forward beside the cat's hip
     if (this.brain.sleepAmount > 0.01) {
@@ -6317,6 +6321,9 @@ export class KuroCatEngine extends PetRuntimeHost {
   }
   public triggerSleepDemo(...a: Parameters<Brain2D['triggerSleepDemo']>): ReturnType<Brain2D['triggerSleepDemo']> {
     return this.brain.triggerSleepDemo(...a);
+  }
+  public triggerWagDemo(...a: Parameters<Brain2D['triggerWagDemo']>): ReturnType<Brain2D['triggerWagDemo']> {
+    return this.brain.triggerWagDemo(...a);
   }
   public triggerHappyDemo(...a: Parameters<Brain2D['triggerHappyDemo']>): ReturnType<Brain2D['triggerHappyDemo']> {
     return this.brain.triggerHappyDemo(...a);

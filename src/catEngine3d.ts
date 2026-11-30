@@ -15,6 +15,7 @@ import { catAudio, sampleTailYowlMouth } from './audio';
 import { CURIOUS_DEFAULT_MS, MOUSE_BUSY_MS, peekParamAmount, sleepAfterMs } from './brain/tuning';
 import { assignKeyLimb, keySplitCol, shouldUseTailForKey, SpacePawAlternation } from './brain/limbs2d';
 import { TypingMeter } from './brain/typingMeter';
+import { WAG_DEFAULT_MS, WAG_RATE, WagState } from './brain/wag';
 import { CastHandover } from './siameseHandover';
 import { castContact, isCastSkin } from './handoverLite/cast';
 import siameseYowl from './handoverLite/yowl.json';
@@ -3669,6 +3670,15 @@ export class KuroCatEngine3D extends PetRuntimeHost {
     }, 180);
   }
 
+  /** 拍板 11 (P1/B5): happy tail wag. Not a plain field → not hashed. Duration in seconds (engine unit). */
+  private readonly wag = new WagState();
+  public triggerWagDemo(durSec = WAG_DEFAULT_MS / 1000): void {
+    if (this.privacyMode) return;
+    this.wake('gentle');
+    this.wakeAt = -100;
+    this.wag.start(this.elapsed * 1000, durSec * 1000);
+  }
+
   public triggerHappyDemo(durSec = 2.6): void {
     if (this.privacyMode) return;
     this.wake('gentle');
@@ -5339,6 +5349,8 @@ export class KuroCatEngine3D extends PetRuntimeHost {
     // 2) Emotional state machine (including doze, yawn, stretch, groom, knead + scruff, boop, chin scratch, tail poke!)
     this.strokes = this.strokes.filter((s) => t - s < 1.0);
     this.typingMeter.step(dt, t * 1000);
+    if (this.privacyMode) this.wag.stop();
+    const wagAmt = this.wag.step(t * 1000);
     const cps = this.strokes.length;
     this.excite += (Math.min(1, cps / 7.5) - this.excite) * approach(7.5, dt);
 
@@ -6231,6 +6243,8 @@ export class KuroCatEngine3D extends PetRuntimeHost {
     const tailSway =
       (1 - 0.7 * this.sleepAmt) * (1 + 0.42 * curious + (this.treatActive ? 0.55 : 0)) +
       (act && act.kind === 'tail' ? 1.35 * actEnv : 0);
+    // 拍板 11 (P1/B5): wag swish layered on top of the sway (zero unless a wag is running).
+    const wagSwish = wagAmt > 0 ? Math.sin(t * WAG_RATE) * 1.6 * wagAmt : 0;
 
     const attached = this.tmpTailAttached;
     const loose = this.tmpTailLoose;
@@ -6261,6 +6275,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
       }
       pt.x += Math.sin(this.tailPhase * 1.5 + i * 0.68) * 0.045 * w * tailSway;
       pt.y += Math.sin(this.tailPhase * 1.25 + i * 0.85) * 0.05 * w * w * tailSway;
+      if (wagSwish !== 0) pt.x += wagSwish * 0.07 * w * w;
       this.attachLocal(pt, attached);
       loose.copy(pt).add(this.catRoot.position);
       pt.lerpVectors(attached, loose, smoothstep(0.1, 0.7, w));
