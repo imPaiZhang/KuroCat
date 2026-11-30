@@ -6,6 +6,8 @@
  * (`Engine2DBrainPort` in src/catEngine.ts).
  *
  * Rule: **immediate intents（意图当场执行）** — see notes/p1-intent-protocol.md §8.
+ * v3 (P1/B5b): FX intents are semantic (`fx` + FxCue, e.g. 头部打喷嚏 / 下巴冒爱心); the port turns them
+ * into particles in its own coordinates (and draws the jitter randoms there, at the same moment).
  *  1. Every side effect the Brain has on the Avatar / Scene / Host (spring impulse, FX particle,
  *     render-pacing wake, sprite-avatar cue, sound cue, callback) is an `ImmediateIntent`.
  *  2. The Brain emits it at exactly the spot where the old direct call was. `Brain2D.fx()` first appends
@@ -20,53 +22,11 @@
  *     handlers between frames) up to frame N's `publish()`. Nobody consumes it yet; a consumer must
  *     NOT re-apply them (they already happened) — it is a record for later batches (B5 3D, B7 Avatar).
  */
-import type { CatFxParticle, CatHitZone, Vec2 } from '../catEngine';
-import type { PetInteractionEvent } from '../petInteraction';
-import type { TreatStatusSnapshot } from '../treatTypes';
-import type { Ms } from '../pet/runtime';
+import type { CatHitZone, Vec2 } from '../catEngine';
 
-/** Avatar springs the Brain kicks on state edges (2D cat rig). */
-export type AvatarSpring2D = 'squash' | 'earPerk' | 'headTilt' | 'deskHop';
-
-/** One-shot sound cues (catAudio.play*). */
-export type SfxCue =
-  | { cue: 'treatLick' }
-  | { cue: 'treatFinish' }
-  | { cue: 'treatSwat' }
-  | { cue: 'softLand' }
-  | { cue: 'dizzy' }
-  | { cue: 'boopSneeze' }
-  | { cue: 'tailFlick'; escalated: boolean; onYowlStart?: () => void };
-
-/** Side effects the Brain performs right away (applied synchronously, also logged in BrainFrame.intents). */
-export type ImmediateIntent =
-  /** Avatar spring impulse (was host.<spring>Spring.kick(impulse)). */
-  | { type: 'springKick'; spring: AvatarSpring2D; impulse: number }
-  /** Ear twitch envelope set to `amount` (was host.earTwitchLeft/Right = amount). */
-  | { type: 'earTwitch'; side: 'left' | 'right'; amount: number }
-  /** FX particle (hearts, stars, dust, sneeze, sparkle …) (was host.fxParticles.push). */
-  | { type: 'fxSpawn'; particle: CatFxParticle }
-  /** Render pacing wake (was host.wakeAction(at) / host.wakeAmbient(at)); `at` undefined = clock now. */
-  | { type: 'pace'; level: 'action' | 'ambient'; at?: Ms }
-  /** Sound cue (was catAudio.play*). */
-  | ({ type: 'sfx' } & SfxCue)
-  /** Sprite avatar (大肥鱼) cue (was host.dafeiyu.onPrivacyModeChanged / onPrivacyTyping). */
-  | { type: 'spriteCue'; cue: 'privacyModeChanged'; active: boolean }
-  | { type: 'spriteCue'; cue: 'privacyTyping' }
-  /** Name tag glint + swing (was host.nameTag2d.triggerGlint(); kick(kick)). */
-  | { type: 'nameTagGlint'; kick: number }
-  /** Grumpy desk-thump animation restarts (was host.thumpPhase = 0). */
-  | { type: 'tailThumpStart' }
-  /** Next Zzz particle time (was host.nextZAt = at). */
-  | { type: 'zzzAt'; at: Ms }
-  /** Scene: clear key bubbles + all key-cap press animations (privacy on). */
-  | { type: 'keyVisualsReset' }
-  /** Scene: un-press one key cap (lost KeyUp fallback). */
-  | { type: 'keyVisualRelease'; specId: string }
-  /** Host callback onTreatUpdate(status). */
-  | { type: 'treatStatus'; status: TreatStatusSnapshot }
-  /** Host callback onInteractionSync(event). */
-  | { type: 'interactionSync'; event: PetInteractionEvent };
+// Intent types live in ./intents (v3, renderer-agnostic, shared with port3d). Re-exported for old imports.
+export type { AvatarSpring2D, FxCue, FxSide, ImmediateIntent, SfxCue } from './intents';
+import type { ImmediateIntent } from './intents';
 
 /** Scene geometry the Brain reads (live view of Scene2D; read-only). */
 export interface SceneGeometry2D {

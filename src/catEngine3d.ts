@@ -17,6 +17,9 @@ import { assignKeyLimb, keySplitCol, shouldUseTailForKey, SpacePawAlternation } 
 import { TypingMeter } from './brain/typingMeter';
 import { WAG_DEFAULT_MS, WAG_RATE, WagState } from './brain/wag';
 import { PetRub } from './brain/petRub';
+import type { FxCue, ImmediateIntent } from './brain/intents';
+import { applyIntent3D, type Port3DTarget } from './brain/port3d';
+import { moodTiming, stepCross, stepCurious, stepIdleScheduler, stepSleep, type MoodCtx, type MoodState } from './brain/mood';
 import { CastHandover } from './siameseHandover';
 import { castContact, isCastSkin } from './handoverLite/cast';
 import siameseYowl from './handoverLite/yowl.json';
@@ -3339,25 +3342,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
     this.sSquash.kick(0.45);
     this.nameTag3d.triggerGlint();
     this.nameTag3d.kickTag(1.15);
-    const hx = this.catRoot.position.x + this.headMount.position.x;
-    const hy = this.catRoot.position.y + this.headMount.position.y;
-    const hz = this.catRoot.position.z + this.headMount.position.z;
-    for (let i = 0; i < 2; i++) {
-      this.spawnFx(
-        'heart',
-        new THREE.Vector3(hx + (i === 0 ? -0.34 : 0.34), hy + 0.44 + i * 0.08, hz + 0.25),
-        new THREE.Vector3((i === 0 ? -0.14 : 0.14), 0.52 + i * 0.12, 0.04),
-        0.22,
-        1.15 + i * 0.18,
-      );
-      this.spawnFx(
-        'sparkle',
-        new THREE.Vector3(hx + (i === 0 ? 0.44 : -0.44), hy + 0.22 + i * 0.14, hz + 0.30),
-        new THREE.Vector3((i === 0 ? 0.08 : -0.08), 0.28, 0.02),
-        0.19,
-        0.78 + i * 0.14,
-      );
-    }
+    this.fx3D({ fx: 'nameCalled' });
     this.wakeRendering();
   }
 
@@ -3946,15 +3931,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
     this.sSquash.kick(1.45);
     this.sDeskHop.kick(0.46);
     catAudio.playSoftLand();
-    for (const side of [-1, 1] as const) {
-      this.spawnFx(
-        'dust',
-        new THREE.Vector3(this.homePos.x + side * 0.52, 0.10, this.homePos.z + 0.22),
-        new THREE.Vector3(side * 0.48, 0.26, 0.14),
-        0.15,
-        0.42,
-      );
-    }
+    this.fx3D({ fx: 'landDust' });
   }
 
   public triggerBoopDemo(): void {
@@ -4020,14 +3997,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
     this.tailGlanceUntil = this.elapsed + 1.55;
     this.sSquash.kick(-0.35);
     this.sYaw.kick(1.2);
-    const tip = this.tailCurve.points[this.tailCurve.points.length - 1];
-    this.spawnFx(
-      'sparkle',
-      new THREE.Vector3(tip.x, tip.y + 0.14, tip.z + 0.05),
-      new THREE.Vector3(0.14, 0.34, 0.04),
-      0.22,
-      0.44,
-    );
+    this.fx3D({ fx: 'tailPokeSparkle' });
     if (this.tailPokeTimes.length >= 3) {
       this.tailPokeTimes = [];
       this.tailYowlStartAt = this.elapsed;
@@ -4866,12 +4836,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
       if (t >= this.treatNextHeartAt) {
         this.treatNextHeartAt = t + 0.36 + this.rng.next() * 0.20;
         const side = this.rng.next() < 0.5 ? -1 : 1;
-        const hPos = new THREE.Vector3(
-          this.treatMouthWorld.x + side * (0.34 + this.rng.next() * 0.16),
-          this.treatMouthWorld.y + 0.18 + this.rng.next() * 0.12,
-          this.treatMouthWorld.z + 0.14,
-        );
-        this.spawnFx('heart', hPos, new THREE.Vector3(side * 0.10, 0.46, 0.02), 0.22, 1.35);
+        this.fx3D({ fx: 'treatHeart', side });
       }
 
       if (this.treatAmount <= 0.001) {
@@ -4881,19 +4846,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
         this.treatFedCount += 1;
         catAudio.playTreatFinish();
         this.sSquash.kick(-0.36);
-        for (const side of [-1, 0, 1] as const) {
-          this.spawnFx(
-            side === 0 ? 'sparkle' : 'heart',
-            new THREE.Vector3(
-              this.treatMouthWorld.x + side * 0.34,
-              this.treatMouthWorld.y + 0.24 + (side === 0 ? 0.14 : 0),
-              this.treatMouthWorld.z + 0.16,
-            ),
-            new THREE.Vector3(side * 0.24, 0.54, 0.05),
-            side === 0 ? 0.26 : 0.24,
-            1.45,
-          );
-        }
+        this.fx3D({ fx: 'treatFinish' });
         this.emitTreatStatus(true);
       }
     } else if (nearMouth) {
@@ -4905,13 +4858,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
         this.treatNearTime = 1.2;
         catAudio.playTreatSwat();
         this.sSquash.kick(0.28);
-        this.spawnFx(
-          'sparkle',
-          new THREE.Vector3(this.treatPos.x, this.treatPos.y + 0.12, this.treatPos.z + 0.06),
-          new THREE.Vector3(this.treatSwatSide * 0.2, 0.28, 0.04),
-          0.19,
-          0.55,
-        );
+        this.fx3D({ fx: 'treatSwatSparkle', side: this.treatSwatSide });
       }
       this.treatPhase = t < this.treatSwatUntil ? 'impatient' : 'approach';
     } else {
@@ -5116,6 +5063,226 @@ export class KuroCatEngine3D extends PetRuntimeHost {
     }
   }
 
+  // ───────────── P1/B5b: intent protocol v3 — 3D port (src/brain/port3d.ts) ─────────────
+
+  /**
+   * The shared mood core's state (2D field names) as a view onto this engine's own fields — built per call
+   * from accessors, so the engine gains no field and the 3D legacy state hash keeps its keys and values.
+   */
+  private moodState3D(): MoodState {
+    const e = this;
+    return {
+      get asleep() { return e.asleep; },
+      set asleep(v) { e.asleep = v; },
+      get sleepAmount() { return e.sleepAmt; },
+      set sleepAmount(v) { e.sleepAmt = v; },
+      get isCross() { return e.isCross; },
+      set isCross(v) { e.isCross = v; },
+      get annoy() { return e.annoy; },
+      set annoy(v) { e.annoy = v; },
+      get lastPokeAt() { return e.lastPoke; },
+      set lastPokeAt(v) { e.lastPoke = v; },
+      get crossSince() { return e.crossSince; },
+      set crossSince(v) { e.crossSince = v; },
+      get crossHuffDir() { return e.crossHuffDir; },
+      set crossHuffDir(v) { e.crossHuffDir = v; },
+      get curiousUntil() { return e.curiousUntil; },
+      set curiousUntil(v) { e.curiousUntil = v; },
+      get idleAct() { return e.idleAct; },
+      set idleAct(v) { e.idleAct = v; },
+      get nextIdleActAt() { return e.nextIdleAct; },
+      set nextIdleActAt(v) { e.nextIdleAct = v; },
+      get dozeDoneThisIdle() { return e.dozeDoneThisIdle; },
+      set dozeDoneThisIdle(v) { e.dozeDoneThisIdle = v; },
+      get yawnDoneThisIdle() { return e.yawnDoneThisIdle; },
+      set yawnDoneThisIdle(v) { e.yawnDoneThisIdle = v; },
+      get dozeJoltFired() { return e.dozeJoltFired; },
+      set dozeJoltFired(v) { e.dozeJoltFired = v; },
+      get groomSparkleSpawned() { return e.groomSparkleFired; },
+      set groomSparkleSpawned(v) { e.groomSparkleFired = v; },
+      get kneadPhase() { return e.kneadPhase; },
+      set kneadPhase(v) { e.kneadPhase = v; },
+      get lastInputAt() { return e.lastInput; },
+      set lastInputAt(v) { e.lastInput = v; },
+      get lastAnyKeyAt() { return e.lastKey; },
+      set lastAnyKeyAt(v) { e.lastKey = v; },
+      get pointerSamples() { return e.pointerSamples; },
+      set pointerSamples(v) { e.pointerSamples = v; },
+    };
+  }
+
+  /** Emit one semantic FX through the 3D port (same path Brain2D's intents will take). */
+  private fx3D(cue: FxCue): void {
+    this.applyIntent3D({ type: 'fx', cue, at: this.clock.now() });
+  }
+
+  /** Apply one v3 immediate intent to this 3D pet, synchronously. */
+  private applyIntent3D(intent: ImmediateIntent): void {
+    applyIntent3D(this.intentTarget3D(), intent);
+  }
+
+  /** The 3D port target. Built per call from closures, so the engine gains no field (state hash unchanged). */
+  private intentTarget3D(): Port3DTarget {
+    const e = this;
+    return {
+      kickSpring: (spring, impulse) => e[spring].kick(impulse),
+      spawnFx: (cue) => e.spawnFx3D(cue),
+      wakeRendering: () => e.wakeRendering(),
+      playSfx: (cue) => {
+        switch (cue.cue) {
+          case 'treatLick': catAudio.playTreatLick(); return;
+          case 'treatFinish': catAudio.playTreatFinish(); return;
+          case 'treatSwat': catAudio.playTreatSwat(); return;
+          case 'softLand': catAudio.playSoftLand(); return;
+          case 'dizzy': catAudio.playDizzy(); return;
+          case 'boopSneeze': catAudio.playBoopSneeze(); return;
+          case 'tailFlick':
+            if (cue.onYowlStart) catAudio.playTailFlick(cue.escalated, cue.onYowlStart);
+            else catAudio.playTailFlick(cue.escalated);
+            return;
+        }
+      },
+      nameTagGlint: (kick) => {
+        e.nameTag3d.triggerGlint();
+        e.nameTag3d.kickTag(kick);
+      },
+      restartThump: () => {
+        e.thumpPhase = 0;
+      },
+      setNextZzzAt: (at) => {
+        // 3D brain time is still `elapsed` seconds (B5b-6): the mood core emits zzzAt on that clock.
+        e.nextZ = at;
+      },
+      releaseAllKeyVisuals: () => e.desk.releaseAllKeys(),
+      treatStatus: (status) => e.onTreatUpdate?.(status),
+      interactionSync: (event) => e.onInteractionSync?.(event),
+    };
+  }
+
+  /**
+   * Semantic FX → 3D sprites at the 3D rig's anchors. Bodies are the 3D engine's own v2 literals moved
+   * verbatim (same anchors, same jitter random draws in the same order), so 3D is bit-for-bit unchanged.
+   */
+  private spawnFx3D(cue: FxCue): void {
+    switch (cue.fx) {
+      case 'treatHeart': {
+        const side = cue.side;
+        const hPos = new THREE.Vector3(
+          this.treatMouthWorld.x + side * (0.34 + this.rng.next() * 0.16),
+          this.treatMouthWorld.y + 0.18 + this.rng.next() * 0.12,
+          this.treatMouthWorld.z + 0.14,
+        );
+        // B5b-3: 4 jitter draws like 2D (x, y, rise speed, size); 3D drew 2.
+        this.spawnFx('heart', hPos, new THREE.Vector3(side * 0.10, 0.46 + this.rng.next() * 0.15, 0.02), 0.22 + this.rng.next() * 0.05, 1.35);
+        return;
+      }
+      case 'treatFinish':
+        for (const side of [-1, 0, 1] as const) {
+          this.spawnFx(
+            side === 0 ? 'sparkle' : 'heart',
+            new THREE.Vector3(
+              this.treatMouthWorld.x + side * 0.34,
+              this.treatMouthWorld.y + 0.24 + (side === 0 ? 0.14 : 0),
+              this.treatMouthWorld.z + 0.16,
+            ),
+            new THREE.Vector3(side * 0.24, 0.54, 0.05),
+            side === 0 ? 0.26 : 0.24,
+            1.45,
+          );
+        }
+        return;
+      case 'treatSwatSparkle':
+        this.spawnFx(
+          'sparkle',
+          new THREE.Vector3(this.treatPos.x, this.treatPos.y + 0.12, this.treatPos.z + 0.06),
+          new THREE.Vector3(cue.side * 0.2, 0.28, 0.04),
+          0.19,
+          0.55,
+        );
+        return;
+      case 'nameCalled': {
+        const hx = this.catRoot.position.x + this.headMount.position.x;
+        const hy = this.catRoot.position.y + this.headMount.position.y;
+        const hz = this.catRoot.position.z + this.headMount.position.z;
+        for (let i = 0; i < 2; i++) {
+          this.spawnFx(
+            'heart',
+            new THREE.Vector3(hx + (i === 0 ? -0.34 : 0.34), hy + 0.44 + i * 0.08, hz + 0.25),
+            new THREE.Vector3((i === 0 ? -0.14 : 0.14), 0.52 + i * 0.12, 0.04),
+            0.22,
+            1.15 + i * 0.18,
+          );
+          this.spawnFx(
+            'sparkle',
+            new THREE.Vector3(hx + (i === 0 ? 0.44 : -0.44), hy + 0.22 + i * 0.14, hz + 0.30),
+            new THREE.Vector3((i === 0 ? 0.08 : -0.08), 0.28, 0.02),
+            0.19,
+            0.78 + i * 0.14,
+          );
+        }
+        return;
+      }
+      case 'landDust':
+        for (const side of [-1, 1] as const) {
+          this.spawnFx(
+            'dust',
+            new THREE.Vector3(this.homePos.x + side * 0.52, 0.10, this.homePos.z + 0.22),
+            // B5b-3: 1 jitter draw per puff like 2D (rise speed); 3D drew none.
+            new THREE.Vector3(side * 0.48, 0.26 + this.rng.next() * 0.16, 0.14),
+            0.15,
+            0.42,
+          );
+        }
+        return;
+      case 'tailPokeSparkle': {
+        const tip = this.tailCurve.points[this.tailCurve.points.length - 1];
+        this.spawnFx(
+          'sparkle',
+          new THREE.Vector3(tip.x, tip.y + 0.14, tip.z + 0.05),
+          new THREE.Vector3(0.14, 0.34, 0.04),
+          0.22,
+          0.44,
+        );
+        return;
+      }
+      case 'sneeze':
+        this.headMount.updateMatrixWorld(false);
+        for (const s of [-1, 0, 1] as const) {
+          const spPos = this.tmpFxPos.set(s * 0.08, -0.05, 0.56).applyMatrix4(this.headMount.matrixWorld).clone();
+          this.spawnFx(
+            'sneeze',
+            spPos,
+            // B5b-3: 2 jitter draws per droplet like 2D (sideways, then vertical speed); 3D drew 1.
+            new THREE.Vector3(s * 0.45 + (this.rng.next() - 0.5) * 0.14, -0.10 + this.rng.next() * 0.12, 0.42),
+            0.16 - Math.abs(s) * 0.03,
+            0.38,
+          );
+        }
+        return;
+      case 'chinHeart': {
+        this.headMount.updateMatrixWorld(false);
+        const side = cue.side;
+        const hPos = this.tmpFxPos
+          .set(side * (0.42 + this.rng.next() * 0.14), 0.06 + this.rng.next() * 0.12, 0.26)
+          .applyMatrix4(this.headMount.matrixWorld)
+          .clone();
+        // B5b-3: 4 jitter draws like 2D (x, y, rise speed, size); 3D drew 2.
+        this.spawnFx('heart', hPos, new THREE.Vector3(side * 0.08, 0.44 + this.rng.next() * 0.16, 0.02), 0.22 + this.rng.next() * 0.05, 1.45);
+        return;
+      }
+      case 'groomSparkle':
+        this.headMount.updateMatrixWorld(false);
+        for (const k of [0, 1]) {
+          const sPos = this.tmpFxPos
+            .set(cue.side * (0.44 + k * 0.14), 0.16 - k * 0.16, 0.32)
+            .applyMatrix4(this.headMount.matrixWorld)
+            .clone();
+          this.spawnFx('sparkle', sPos, new THREE.Vector3(cue.side * 0.12, 0.26, 0.04), 0.22 - k * 0.04, 0.65);
+        }
+        return;
+    }
+  }
+
   private spawnFx(
     kind: 'bang' | 'dust' | 'z' | 'heart' | 'sparkle' | 'sneeze' | 'clash' | 'sweat',
     pos: THREE.Vector3,
@@ -5304,17 +5471,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
       this.boopSneezeFired = true;
       this.sSquash.kick(0.85);
       this.sPitch.kick(1.2);
-      this.headMount.updateMatrixWorld(false);
-      for (const s of [-1, 0, 1] as const) {
-        const spPos = this.tmpFxPos.set(s * 0.08, -0.05, 0.56).applyMatrix4(this.headMount.matrixWorld).clone();
-        this.spawnFx(
-          'sneeze',
-          spPos,
-          new THREE.Vector3(s * 0.45, -0.10 + this.rng.next() * 0.12, 0.42),
-          0.16 - Math.abs(s) * 0.03,
-          0.38,
-        );
-      }
+      this.fx3D({ fx: 'sneeze' });
     }
     this.boopShake =
       boopActive && boopElapsed >= 0.42 && boopElapsed < 0.84
@@ -5329,13 +5486,8 @@ export class KuroCatEngine3D extends PetRuntimeHost {
     if (this.chinAmt < 0.004 && !chinActive) this.chinAmt = 0;
     if (chinActive && this.chinAmt > 0.42 && t >= this.nextHeartAt) {
       this.nextHeartAt = t + 0.44 + this.rng.next() * 0.24;
-      this.headMount.updateMatrixWorld(false);
       const side = this.rng.next() < 0.5 ? -1 : 1;
-      const hPos = this.tmpFxPos
-        .set(side * (0.42 + this.rng.next() * 0.14), 0.06 + this.rng.next() * 0.12, 0.26)
-        .applyMatrix4(this.headMount.matrixWorld)
-        .clone();
-      this.spawnFx('heart', hPos, new THREE.Vector3(side * 0.08, 0.44, 0.02), 0.22, 1.45);
+      this.fx3D({ fx: 'chinHeart', side });
     }
 
     // Tail poke recoil + suspicious side glance + synced "老吴~" angry yowl mouth envelope
@@ -5355,138 +5507,62 @@ export class KuroCatEngine3D extends PetRuntimeHost {
     this.updateTreatState3D(dt, t);
 
     const sleepAfterSec = sleepAfterMs(this.embedded) / 1000;
-    const idleSec = t - this.lastInput;
-    const blockingSleep =
-      scruffWanted ||
-      dizzyActive ||
-      peekWanted ||
-      boopActive ||
-      chinActive ||
-      this.treatActive ||
-      this.petRub.petBlocksSleep ||
-      (this.desk.pad.enabled && this.desk.pad.points.length > 0) ||
-      (this.idleAct !== null && ['doze', 'yawn', 'stretch', 'groom', 'knead'].includes(this.idleAct.kind));
-    if (!this.asleep && !this.privacyMode && !blockingSleep && idleSec > sleepAfterSec) {
-      this.asleep = true;
-      this.isCross = false;
-      this.idleAct = null;
-      this.nextZ = t + 0.9;
-    }
-    const wantSleep = this.asleep && !this.privacyMode && !scruffWanted && !dizzyActive ? 1 : 0;
-    this.sleepAmt += (wantSleep - this.sleepAmt) * approach(wantSleep ? 1.5 : 6.5, dt);
-    if (this.sleepAmt < 0.002 && !wantSleep) this.sleepAmt = 0;
+    // P1/B5b: the shared mood core (src/brain/mood.ts, same code as Brain2D) on this engine's fields.
+    const moodState = this.moodState3D();
+    const mood: MoodCtx = {
+      now: t,
+      dt,
+      T: moodTiming('s'),
+      rng: this.rng,
+      wallHour: () => this.clock.wallHour(),
+      isCatMode: true,
+      privacyMode: this.privacyMode,
+      embedded: this.embedded,
+      sleepAfter: sleepAfterSec,
+      scruffWanted,
+      peekWanted,
+      dizzyActive,
+      boopActive,
+      chinActive,
+      treatActive: this.treatActive,
+      treatTracking: this.treatPhase === 'tracking' || this.treatPhase === 'approach',
+      petBlocks: this.petRub.petBlocksSleep,
+      trackpadTouching: this.desk.pad.enabled && this.desk.pad.points.length > 0,
+      recentKeyCount: this.typingMeter.recentKeyTimes.length,
+      cursorOnRight: this.cursorNdc.x >= 0,
+      emit: (intent) => this.applyIntent3D(intent),
+      pokeAnnoy: (amount) => this.pokeAnnoy(amount),
+      takeHeartyKnead: () => {
+        if (this.petRub.hadHeartyPet && t * 1000 - this.petRub.petEndedAt > 1200 && t * 1000 - this.petRub.petEndedAt < 6000) {
+          this.petRub.hadHeartyPet = false;
+          return true;
+        }
+        return false;
+      },
+    };
+    stepSleep(moodState, mood);
 
     this.privacyClose += ((this.privacyMode ? 1 : 0) - this.privacyClose) * approach(14, dt);
 
-    // 拍板 9 (P1/B5): 2D pet energy (decay as Brain2D.stepComfort) replaces the petting/petUntil timer.
-    this.petRub.decayPet(dt, this.cursorOverCat);
-    this.petRub.markHeartyEnd(t * 1000);
-    const petActive = this.petRub.petSquint && !this.privacyMode && !this.isCross && !scruffWanted && !boopActive && !dizzyActive;
-
-    // Curious trigger from swift cursor sweep
-    this.pointerSamples = this.pointerSamples.filter((s) => t - s.t <= 0.22);
-    const pointerSpeed = this.pointerSamples.reduce((a, s) => a + s.dist, 0) / 0.22;
-    const canCurious =
-      !this.asleep && !this.privacyMode && !this.isCross && !scruffWanted && !boopActive && !dizzyActive && !chinActive && t - this.lastKey > 0.9;
-    if (canCurious && this.pointerSamples.length >= 4 && pointerSpeed > 0.92) {
-      this.curiousUntil = Math.max(this.curiousUntil, t + 2.2);
-    }
-    const curiousNow =
-      !this.asleep &&
-      !this.privacyMode &&
-      !this.isCross &&
-      !scruffWanted &&
-      !boopActive &&
-      !dizzyActive &&
-      (t < this.curiousUntil || (this.treatActive && (this.treatPhase === 'tracking' || this.treatPhase === 'approach')));
+    // Curious trigger from swift cursor sweep — shared mood core (B5b-2: 2D gates, no "not dizzy")
+    const curiousNow = stepCurious(moodState, mood);
     const curious = clamp(this.sCurious.step(curiousNow ? 1 : 0, dt), 0, 1);
 
-    // Grumpy annoyance state
-    if (!this.privacyMode && !this.asleep && !scruffWanted) {
-      if (cps > 8.5) {
-        this.pokeAnnoy((cps - 8.5) * 0.055 * dt);
-      } else if (this.isCross && t - this.lastKey < 0.9 && cps >= 4) {
-        this.lastPoke = t;
-      }
-      if (t - this.lastPoke > 2.2) {
-        this.annoy = Math.max(0, this.annoy - 0.15 * dt);
-      }
-      if (!this.isCross && this.annoy >= 0.62) {
-        this.isCross = true;
-        this.crossSince = t;
-        this.crossHuffDir = this.cursorNdc.x >= 0 ? -1 : 1;
-        this.thumpPhase = 0;
-        this.curiousUntil = -100;
-        this.idleAct = null;
-      } else if (this.isCross && this.annoy < 0.26 && t - this.crossSince > 3.2) {
-        this.isCross = false;
-      }
-    } else {
-      this.isCross = false;
-      this.annoy = Math.max(0, this.annoy - 0.35 * dt);
-    }
+    // Grumpy annoyance state — shared mood core (B5b-9: 2D typing rate, keys in 950 ms / 0.95)
+    stepCross(moodState, mood);
     const cross = clamp(this.sCross.step(this.isCross ? 1 : 0, dt), 0, 1);
 
-    // Calm idle fidgets & feline life vignettes (doze, yawn, stretch, groom, knead!)
-    if (this.idleAct && t > this.idleAct.t0 + this.idleAct.dur) this.idleAct = null;
-    if (
-      !this.idleAct &&
-      !this.asleep &&
-      !this.privacyMode &&
-      !scruffWanted &&
-      !peekWanted &&
-      !boopActive &&
-      !dizzyActive &&
-      !chinActive &&
-      !this.petRub.petBlocksSleep &&
-      !this.treatActive &&
-      !this.isCross &&
-      !curiousNow
-    ) {
-      const hour = this.clock.wallHour();
-      const isLateNight = hour >= 23 || hour < 5;
-      const dozeStartSec = this.embedded ? 13.5 : isLateNight ? 16.0 : 20.5;
-      const yawnStartSec = this.embedded ? 10.0 : isLateNight ? 11.5 : 14.5;
+    // Hearty petting faded → mark its end (feeds the knead reward); same spot as Brain2D.step (B5b-12).
+    this.petRub.markHeartyEnd(t * 1000);
 
-      if (this.petRub.hadHeartyPet && t * 1000 - this.petRub.petEndedAt > 1200 && t * 1000 - this.petRub.petEndedAt < 6000) {
-        this.petRub.hadHeartyPet = false;
-        this.kneadPhase = 0;
-        this.idleAct = { kind: 'knead', t0: t, dur: 3.8, side: 1 };
-        this.nextIdleAct = t + 5.6;
-      } else if (!this.dozeDoneThisIdle && idleSec > dozeStartSec && idleSec < sleepAfterSec - 1.5) {
-        this.dozeDoneThisIdle = true;
-        this.dozeJoltFired = false;
-        this.idleAct = { kind: 'doze', t0: t, dur: 3.5, side: this.rng.next() < 0.5 ? -1 : 1 };
-        this.nextIdleAct = t + 4.8;
-      } else if (!this.yawnDoneThisIdle && idleSec > yawnStartSec && idleSec < dozeStartSec) {
-        this.yawnDoneThisIdle = true;
-        this.idleAct = { kind: 'yawn', t0: t, dur: 2.5, side: this.rng.next() < 0.5 ? -1 : 1 };
-        this.nextIdleAct = t + 4.2;
-      } else if (t >= this.nextIdleAct && idleSec > 2.6) {
-        const pool: IdleAct3D['kind'][] =
-          idleSec > 7.5
-            ? ['tilt', 'ear', 'slowBlink', 'look', 'tail', 'groom', 'groom', 'stretch', 'knead', 'yawn']
-            : ['tilt', 'tilt', 'ear', 'slowBlink', 'look', 'tail'];
-        const kind = pool[Math.floor(this.rng.next() * pool.length)];
-        const durMap: Record<IdleAct3D['kind'], number> = {
-          tilt: 1.9,
-          ear: 0.46,
-          slowBlink: 1.45,
-          look: 2.1,
-          tail: 1.1,
-          doze: 3.5,
-          yawn: 2.5,
-          stretch: 2.7,
-          groom: 3.4,
-          knead: 3.8,
-        };
-        this.dozeJoltFired = false;
-        this.groomSparkleFired = false;
-        this.kneadPhase = 0;
-        this.idleAct = { kind, t0: t, dur: durMap[kind], side: this.rng.next() < 0.5 ? -1 : 1 };
-        this.nextIdleAct = t + durMap[kind] + 3.2 + this.rng.next() * 4.2;
-      }
-    }
+    // Calm idle fidgets & feline life vignettes (doze, yawn, stretch, groom, knead!) — shared mood core
+    // (B5b-1: gap 3.2 + rng·4.4 s like 2D; B5b-10: no "not dizzy" gate; B5b-11: vignette start wakes rendering)
+    stepIdleScheduler(moodState, mood, curiousNow);
+
+    // 拍板 9 (P1/B5) + B5b-12: pet energy decays after the mood step, like Brain2D.stepComfort (3D decayed it
+    // between sleep and curious, so sleep and idle fidgets saw different energies in one frame).
+    this.petRub.decayPet(dt, this.cursorOverCat);
+    const petActive = this.petRub.petSquint && !this.privacyMode && !this.isCross && !scruffWanted && !boopActive && !dizzyActive;
     const act = this.idleAct;
     const actU = act ? clamp((t - act.t0) / act.dur, 0, 1) : 0;
     const actEnv = act ? smoothstep(0, 0.25, actU) * (1 - smoothstep(0.7, 1, actU)) : 0;
@@ -5548,14 +5624,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
         groomRoll = act.side * (-0.12 + Math.sin(frac * Math.PI) * 0.18);
       } else if (actU >= 0.84 && !this.groomSparkleFired) {
         this.groomSparkleFired = true;
-        this.headMount.updateMatrixWorld(false);
-        for (const k of [0, 1]) {
-          const sPos = this.tmpFxPos
-            .set(act.side * (0.44 + k * 0.14), 0.16 - k * 0.16, 0.32)
-            .applyMatrix4(this.headMount.matrixWorld)
-            .clone();
-          this.spawnFx('sparkle', sPos, new THREE.Vector3(act.side * 0.12, 0.26, 0.04), 0.22 - k * 0.04, 0.65);
-        }
+        this.fx3D({ fx: 'groomSparkle', side: act.side });
       }
     } else if (act && act.kind === 'knead') {
       targetKnead = smoothstep(0.0, 0.14, actU) * (1 - smoothstep(0.84, 1.0, actU));
