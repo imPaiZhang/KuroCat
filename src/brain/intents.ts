@@ -59,6 +59,23 @@ export type FxCue =
   /** 理毛结束：头侧两颗星（side = 理毛那侧）。 */
   | { fx: 'groomSparkle'; side: FxSide };
 
+/**
+ * Jitter randoms a port draws for each FX cue (B5b-3). The port shares the Brain's seeded RNG, so every
+ * port must draw exactly this many — otherwise the Brain's later decisions (next idle fidget, heart timing …)
+ * see a different random sequence on each renderer. Values = the 2D port (reference, 拍板 18).
+ */
+export const FX_JITTER_DRAWS: Readonly<Record<FxCue['fx'], number>> = {
+  treatHeart: 4,
+  treatFinish: 0,
+  treatSwatSparkle: 0,
+  nameCalled: 0,
+  landDust: 2,
+  tailPokeSparkle: 0,
+  sneeze: 6,
+  chinHeart: 4,
+  groomSparkle: 0,
+};
+
 /** Side effects the Brain performs right away (applied synchronously, also logged in BrainFrame.intents). */
 export type ImmediateIntent =
   /** Avatar spring impulse. */

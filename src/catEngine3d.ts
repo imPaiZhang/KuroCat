@@ -5172,7 +5172,8 @@ export class KuroCatEngine3D extends PetRuntimeHost {
           this.treatMouthWorld.y + 0.18 + this.rng.next() * 0.12,
           this.treatMouthWorld.z + 0.14,
         );
-        this.spawnFx('heart', hPos, new THREE.Vector3(side * 0.10, 0.46, 0.02), 0.22, 1.35);
+        // B5b-3: 4 jitter draws like 2D (x, y, rise speed, size); 3D drew 2.
+        this.spawnFx('heart', hPos, new THREE.Vector3(side * 0.10, 0.46 + this.rng.next() * 0.15, 0.02), 0.22 + this.rng.next() * 0.05, 1.35);
         return;
       }
       case 'treatFinish':
@@ -5226,7 +5227,8 @@ export class KuroCatEngine3D extends PetRuntimeHost {
           this.spawnFx(
             'dust',
             new THREE.Vector3(this.homePos.x + side * 0.52, 0.10, this.homePos.z + 0.22),
-            new THREE.Vector3(side * 0.48, 0.26, 0.14),
+            // B5b-3: 1 jitter draw per puff like 2D (rise speed); 3D drew none.
+            new THREE.Vector3(side * 0.48, 0.26 + this.rng.next() * 0.16, 0.14),
             0.15,
             0.42,
           );
@@ -5250,7 +5252,8 @@ export class KuroCatEngine3D extends PetRuntimeHost {
           this.spawnFx(
             'sneeze',
             spPos,
-            new THREE.Vector3(s * 0.45, -0.10 + this.rng.next() * 0.12, 0.42),
+            // B5b-3: 2 jitter draws per droplet like 2D (sideways, then vertical speed); 3D drew 1.
+            new THREE.Vector3(s * 0.45 + (this.rng.next() - 0.5) * 0.14, -0.10 + this.rng.next() * 0.12, 0.42),
             0.16 - Math.abs(s) * 0.03,
             0.38,
           );
@@ -5263,7 +5266,8 @@ export class KuroCatEngine3D extends PetRuntimeHost {
           .set(side * (0.42 + this.rng.next() * 0.14), 0.06 + this.rng.next() * 0.12, 0.26)
           .applyMatrix4(this.headMount.matrixWorld)
           .clone();
-        this.spawnFx('heart', hPos, new THREE.Vector3(side * 0.08, 0.44, 0.02), 0.22, 1.45);
+        // B5b-3: 4 jitter draws like 2D (x, y, rise speed, size); 3D drew 2.
+        this.spawnFx('heart', hPos, new THREE.Vector3(side * 0.08, 0.44 + this.rng.next() * 0.16, 0.02), 0.22 + this.rng.next() * 0.05, 1.45);
         return;
       }
       case 'groomSparkle':
