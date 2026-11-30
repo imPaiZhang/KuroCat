@@ -550,7 +550,7 @@ fn open_context_menu_with_anchor(
         let init_script = state.bridge.build_init_script("menu");
         let res = state.win_mgr.create_window(WindowCreateOptions {
             label: "menu".to_string(),
-            title: "KuroCat Menu".to_string(),
+            title: "CyborgPet Menu".to_string(),
             url,
             init_script,
             icon_path: state.icon_path.clone(),
@@ -644,7 +644,7 @@ pub fn sync_live_capture_window(app: &AppHandle, enabled: bool, layout: &str) {
     let init_script = state.bridge.build_init_script("live");
     let _ = state.win_mgr.create_window(WindowCreateOptions {
         label: "live".to_string(),
-        title: "KuroCat Live".to_string(),
+        title: "CyborgPet Live".to_string(),
         url,
         init_script,
         icon_path: state.icon_path.clone(),
@@ -730,10 +730,10 @@ pub fn update_settings(app: &AppHandle, mut patch: AppSettings) -> AppSettings {
         "black".to_string()
     };
     if patch.mcp_port == 0 {
-        patch.mcp_port = 27420;
+        patch.mcp_port = 31420;
     }
     if patch.obs_port == 0 {
-        patch.obs_port = 27421;
+        patch.obs_port = 31421;
     }
     if !patch.obs_enabled {
         patch.obs_hide_pet = false;
@@ -1178,10 +1178,10 @@ fn save_window_pos(app: &AppHandle) {
 fn get_mcp_config() -> String {
     let exe = std::env::current_exe()
         .map(|p| p.to_string_lossy().to_string())
-        .unwrap_or_else(|_| "/usr/bin/KuroCat".to_string());
+        .unwrap_or_else(|_| "/usr/bin/CyborgPet".to_string());
     serde_json::to_string_pretty(&json!({
         "mcpServers": {
-            "kurocat": {
+            "cyborgpet": {
                 "command": exe,
                 "args": ["--mcp"]
             }
@@ -1194,15 +1194,15 @@ fn get_agent_hooks_config(app: &AppHandle) -> String {
     let state = app.state::<AppState>();
     let (port, lang) = {
         let s = state.settings.lock().unwrap();
-        (if s.mcp_port == 0 { 27420 } else { s.mcp_port }, s.language.clone())
+        (if s.mcp_port == 0 { 31420 } else { s.mcp_port }, s.language.clone())
     };
     let exe = std::env::current_exe()
         .map(|p| p.to_string_lossy().to_string())
-        .unwrap_or_else(|_| "/usr/bin/KuroCat".to_string());
+        .unwrap_or_else(|_| "/usr/bin/CyborgPet".to_string());
     let claude_cmd = format!("\"{}\" --hook --source Claude", exe);
     let config_json = serde_json::to_string_pretty(&json!({
         "mcpServers": {
-            "kurocat": {
+            "cyborgpet": {
                 "command": exe,
                 "args": ["--mcp"]
             }
@@ -1228,13 +1228,13 @@ fn get_agent_hooks_config(app: &AppHandle) -> String {
     let upgrade = crate::companion_hooks::upgrade_instructions(chinese);
     if chinese {
         format!(
-            "请帮我将 KuroCat 桌面宠物的任务状态联动接入当前 AI 客户端（优先使用原生 hooks，或通过 HTTP POST `http://127.0.0.1:{port}/hook` 发送 `working / waiting / error / done`）。\n\
+            "请帮我将 AI 小灵宠 桌面宠物的任务状态联动接入当前 AI 客户端（优先使用原生 hooks，或通过 HTTP POST `http://127.0.0.1:{port}/hook` 发送 `working / waiting / error / done`）。\n\
              只配置当前客户端。用对应模板的 `target_file` 定位文件，只合并模板中的配置字段，保留已有项。\n\
              {upgrade}\n配置完成后发一条 `done` 通知验收。\n\n```json\n{config_json}\n```"
         )
     } else {
         format!(
-            "Please configure live task-status sync for the KuroCat desktop pet in the current AI client using native hooks or POST `http://127.0.0.1:{port}/hook` with `working / waiting / error / done`.\n\
+            "Please configure live task-status sync for the CyborgPet desktop pet in the current AI client using native hooks or POST `http://127.0.0.1:{port}/hook` with `working / waiting / error / done`.\n\
              Configure only the current client. Use its template's `target_file` to locate the file and merge only the configuration fields, preserving existing entries.\n\
              {upgrade}\nThen send a `done` test notification.\n\n```json\n{config_json}\n```"
         )
@@ -2110,7 +2110,7 @@ pub fn run_kylin_app() -> Result<(), String> {
     win_mgr
         .create_window(WindowCreateOptions {
             label: "main".to_string(),
-            title: "KuroCat".to_string(),
+            title: "CyborgPet".to_string(),
             url: bridge.page_url("index.html"),
             init_script: bridge.build_init_script("main"),
             icon_path,
@@ -2154,7 +2154,7 @@ pub fn run_kylin_app() -> Result<(), String> {
     let http_handle = app.clone();
     let agent_handle = app.clone();
     let mcp_port = if initial_settings.mcp_port == 0 {
-        27420
+        31420
     } else {
         initial_settings.mcp_port
     };

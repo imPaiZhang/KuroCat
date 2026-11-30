@@ -192,7 +192,7 @@ let settings: AppSettings = {
   catBreed: 'black',
   laoWuHandover: true,
   mcpEnabled: true,
-  mcpPort: 27420,
+  mcpPort: 31420,
   keyboardLayout: isMacPlatform() ? 'macbook' : '65',
   trackpadEnabled: false,
   whiteKeyboard: false,
@@ -201,7 +201,7 @@ let settings: AppSettings = {
   tailKeyMode: 'smart',
   tailKeyIds: [...DEFAULT_TAIL_KEY_IDS],
   obsEnabled: false,
-  obsPort: 27421,
+  obsPort: 31421,
   obsHidePet: false,
   liveCaptureEnabled: false,
   liveChromaColor: 'blue',
@@ -224,7 +224,7 @@ let resolvedBackendLocale: string | null = null;
 let sliderDragging = false;
 let opacitySliderDragging = false;
 let volumeSliderDragging = false;
-let currentAppVersion = '5.1.7';
+let currentAppVersion = '0.1.0';
 let cachedUpdateInfo: UpdateInfo | null = null;
 let updateBusy = false;
 let activeTab: MenuTabId = 'appearance';
@@ -409,7 +409,7 @@ function formatHeaderCatName(cat: CatSkinConfig): string {
     cat.emoji && displayName.startsWith(cat.emoji)
       ? displayName.slice(cat.emoji.length).trimStart()
       : displayName;
-  return `${emoji} KuroCat · ${bareName}`;
+  return `${emoji} ${t('tray.tooltip')} · ${bareName}`;
 }
 
 function switchTab(nextTab: MenuTabId): void {
@@ -770,7 +770,7 @@ function syncUI(): void {
     obsCardBodyEl.classList.toggle('hidden', !settings.obsEnabled);
   }
   if (obsPortPillEl) {
-    obsPortPillEl.textContent = `:${settings.obsPort || 27421}`;
+    obsPortPillEl.textContent = `:${settings.obsPort || 31421}`;
     obsPortPillEl.classList.toggle('hidden', !settings.obsEnabled);
   }
   if (liveCardBodyEl) {

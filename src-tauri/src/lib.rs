@@ -778,7 +778,7 @@ pub fn sync_live_capture_window(app: &AppHandle, enabled: bool, layout: &str) {
             "live",
             tauri::WebviewUrl::App("obs.html?live=1".into()),
         )
-        .title("KuroCat Live")
+        .title("CyborgPet Live")
         .inner_size(lw, lh)
         .min_inner_size(240.0, 170.0)
         .decorations(false)
@@ -1117,12 +1117,12 @@ fn get_gamepad_active() -> bool {
 fn get_mcp_config() -> String {
     let exe = std::env::current_exe()
         .map(|p| p.to_string_lossy().to_string())
-        .unwrap_or_else(|_| "KuroCat.exe".to_string());
+        .unwrap_or_else(|_| "CyborgPet.exe".to_string());
     // Pure, conflict-free Stdio MCP config (compatible with Antigravity, Claude Desktop/Code,
     // Cursor, Codex, WorkBuddy, Windsurf, Trae; HTTP Streamable endpoint is also live on /mcp).
     serde_json::to_string_pretty(&serde_json::json!({
         "mcpServers": {
-            "kurocat": {
+            "cyborgpet": {
                 "command": exe,
                 "args": ["--mcp"]
             }
@@ -1135,12 +1135,12 @@ fn get_mcp_config() -> String {
 fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
     let (port, lang) = {
         let s = state.settings.lock().unwrap();
-        (if s.mcp_port == 0 { 27420 } else { s.mcp_port }, s.language.clone())
+        (if s.mcp_port == 0 { 31420 } else { s.mcp_port }, s.language.clone())
     };
     let exe = std::env::current_exe()
         .map(|p| p.to_string_lossy().to_string())
-        .unwrap_or_else(|_| "KuroCat.exe".to_string());
-    let exe_json = serde_json::to_string(&exe).unwrap_or_else(|_| "\"KuroCat.exe\"".to_string());
+        .unwrap_or_else(|_| "CyborgPet.exe".to_string());
+    let exe_json = serde_json::to_string(&exe).unwrap_or_else(|_| "\"CyborgPet.exe\"".to_string());
     let claude_cmd = format!("\"{}\" --hook --source Claude", exe);
     let windsurf_cmd = format!("\"{}\" --hook --source Windsurf", exe);
     let wb_cmd = format!("\"{}\" --hook --source WorkBuddy", exe);
@@ -1151,15 +1151,15 @@ fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
     let dsh_plugin_dir = mcp::ensure_dsh_bridge_plugin(port)
         .unwrap_or_else(|| config::app_data_dir().join("dsh-plugin"));
     let dsh_plugin_dir_slash = dsh_plugin_dir.to_string_lossy().replace('\\', "/");
-    let dsh_tgz_path = dsh_plugin_dir.join("dsh-kurocat.tgz").to_string_lossy().to_string();
+    let dsh_tgz_path = dsh_plugin_dir.join("dsh-cyborgpet.tgz").to_string_lossy().to_string();
     let opencode_plugin_path = mcp::ensure_opencode_bridge_plugin(port)
-        .unwrap_or_else(|| config::app_data_dir().join("opencode-plugin").join("kurocat.js"))
+        .unwrap_or_else(|| config::app_data_dir().join("opencode-plugin").join("cyborgpet.js"))
         .to_string_lossy()
         .to_string();
 
     let config_json = serde_json::to_string_pretty(&serde_json::json!({
         "mcpServers": {
-            "kurocat": {
+            "cyborgpet": {
                 "command": exe,
                 "args": ["--mcp"]
             }
@@ -1189,7 +1189,7 @@ fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
             "install_desktop_command": format!("dsh plugin --profile desktop add \"{}\"", dsh_tgz_path),
             "install_web_command": format!("dsh plugin --profile web add \"link:{}\"", dsh_plugin_dir_slash),
             "install_cli_command": format!("dsh plugin add \"link:{}\"", dsh_plugin_dir_slash),
-            "cordis_patch_snippet": "- insert:\n    - id: dsh-kurocat\n      name: 'dsh-kurocat'\n",
+            "cordis_patch_snippet": "- insert:\n    - id: dsh-cyborgpet\n      name: 'dsh-cyborgpet'\n",
             "restart_note": "官方桌面端可直接在左侧「插件 → 添加插件」粘贴 desktop_ui_tgz_path 安装并启用；WebUI/CLI 运行对应命令后重启 dsh，即可全程实时跟进每个任务进度。"
         },
         "deepseek_harness_hooks_claude_bridge": {
@@ -1240,7 +1240,7 @@ fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
             }
         },
         "codex_config_toml": format!(
-            "notify = [{}, \"--hook\", \"--source\", \"Codex\"]\n\n[features]\ncodex_hooks = true\n\n[mcp_servers.kurocat]\ncommand = {}\nargs = [\"--mcp\"]",
+            "notify = [{}, \"--hook\", \"--source\", \"Codex\"]\n\n[features]\ncodex_hooks = true\n\n[mcp_servers.cyborgpet]\ncommand = {}\nargs = [\"--mcp\"]",
             exe_json, exe_json
         ),
         "workbuddy_hooks": {
@@ -1271,20 +1271,20 @@ fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
         "gemini_cli_hooks": {
             "target_file": "~/.gemini/settings.json",
             "hooks": {
-                "BeforeAgent": [{ "matcher": ".*", "hooks": [{ "name": "kurocat", "type": "command", "command": gemini_cmd, "timeout": 3000 }] }],
-                "BeforeTool": [{ "matcher": ".*", "hooks": [{ "name": "kurocat", "type": "command", "command": gemini_cmd, "timeout": 3000 }] }],
-                "AfterTool": [{ "matcher": ".*", "hooks": [{ "name": "kurocat", "type": "command", "command": gemini_cmd, "timeout": 3000 }] }],
-                "AfterAgent": [{ "matcher": ".*", "hooks": [{ "name": "kurocat", "type": "command", "command": gemini_cmd, "timeout": 3000 }] }],
-                "Notification": [{ "matcher": ".*", "hooks": [{ "name": "kurocat", "type": "command", "command": gemini_cmd, "timeout": 3000 }] }],
-                "SessionEnd": [{ "matcher": ".*", "hooks": [{ "name": "kurocat", "type": "command", "command": gemini_cmd, "timeout": 3000 }] }]
+                "BeforeAgent": [{ "matcher": ".*", "hooks": [{ "name": "cyborgpet", "type": "command", "command": gemini_cmd, "timeout": 3000 }] }],
+                "BeforeTool": [{ "matcher": ".*", "hooks": [{ "name": "cyborgpet", "type": "command", "command": gemini_cmd, "timeout": 3000 }] }],
+                "AfterTool": [{ "matcher": ".*", "hooks": [{ "name": "cyborgpet", "type": "command", "command": gemini_cmd, "timeout": 3000 }] }],
+                "AfterAgent": [{ "matcher": ".*", "hooks": [{ "name": "cyborgpet", "type": "command", "command": gemini_cmd, "timeout": 3000 }] }],
+                "Notification": [{ "matcher": ".*", "hooks": [{ "name": "cyborgpet", "type": "command", "command": gemini_cmd, "timeout": 3000 }] }],
+                "SessionEnd": [{ "matcher": ".*", "hooks": [{ "name": "cyborgpet", "type": "command", "command": gemini_cmd, "timeout": 3000 }] }]
             }
         },
         "copilot_hooks_json": companion_hooks::copilot_config(&exe),
         "opencode_plugin": {
             "mode": "native_opencode_plugin (tracks tool.execute.before/after, session.status, session.idle, session.error, permission.asked — zero token cost)",
             "source_file": opencode_plugin_path,
-            "target_file": "~/.config/opencode/plugins/kurocat.js",
-            "install_note": "将 source_file 复制到 ~/.config/opencode/plugins/kurocat.js（无需修改 opencode.json），重启 OpenCode 即可自动加载并全程实时同步状态。"
+            "target_file": "~/.config/opencode/plugins/cyborgpet.js",
+            "install_note": "将 source_file 复制到 ~/.config/opencode/plugins/cyborgpet.js（无需修改 opencode.json），重启 OpenCode 即可自动加载并全程实时同步状态。"
         }
     }))
     .unwrap_or_default();
@@ -1294,45 +1294,45 @@ fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
     let upgrade = companion_hooks::upgrade_instructions(chinese);
     if chinese {
         format!(
-            "请帮我把桌面宠物 KuroCat 的**任务状态联动**接入你当前运行的客户端（请自动判断你是 DeepSeek Harness (`dsh`) / OpenCode / Cursor / Windsurf / Claude Code / Codex / Antigravity / Gemini CLI / VS Code Copilot / WorkBuddy / 千问 / 豆包工作版 / Trae 等，目标是干活时桌宠自动敲键盘，思考/待确认/出错/任务完成时实时气泡提醒）：\n\
+            "请帮我把桌面宠物 AI 小灵宠 的**任务状态联动**接入你当前运行的客户端（请自动判断你是 DeepSeek Harness (`dsh`) / OpenCode / Cursor / Windsurf / Claude Code / Codex / Antigravity / Gemini CLI / VS Code Copilot / WorkBuddy / 千问 / 豆包工作版 / Trae 等，目标是干活时桌宠自动敲键盘，思考/待确认/出错/任务完成时实时气泡提醒）：\n\
             1. **情况 A — 无本地 hooks 配置文件的客户端（如豆包工作版、未开放 hooks 的桌面 Agent）**：\n\
                - **不要修改别的客户端配置，也不要在项目/桌面目录创建临时 `.ps1` 或 `.json` 脚本文件**；\n\
                - 请直接把下方 `doubao_work_setup.memory_rule` **保存为你的跨会话长期偏好/记忆**，统一通过 UTF-8 JSON 调用本地 `POST http://127.0.0.1:{}/hook` 同步 `working / waiting / error / done`。\n\
             2. **情况 B — 支持原生插件或本地 hooks 的客户端**：只合并当前客户端的配置，保留用户自定义项。{upgrade}\n\
-               - **DeepSeek Harness (`dsh`)**：**不要只配 MCP 让模型手动汇报！**KuroCat 已自动生成零依赖原生 Cordis 插件 `dsh-kurocat`：若你是 DSH 官方桌面端，请提醒我直接在左侧「插件 → 添加插件」粘贴 `deepseek_harness_plugin.desktop_ui_tgz_path`（或执行 `install_desktop_command`）；若你是 WebUI/CLI，请执行 `install_web_command` / `install_cli_command` 并提醒重启 `dsh`（同时保留 `mcpServers.kurocat`），零 Token 实时同步思考、每步工具、Todo 进度、审批与完成！\n\
-               - **OpenCode**：**不要只配 MCP！**请把 `opencode_plugin.source_file` 复制到 `~/.config/opencode/plugins/kurocat.js` 并提醒重启 OpenCode（零 Token 实时监听工具、会话与权限）\n\
-               - **Cursor**：在 `~/.cursor/hooks.json` 合并写入 `cursor_hooks_json` 的 `version` 与 `hooks`（扁平结构，不要套用 Claude Code 嵌套结构），并保留 `mcpServers.kurocat`\n\
+               - **DeepSeek Harness (`dsh`)**：**不要只配 MCP 让模型手动汇报！**AI 小灵宠 已自动生成零依赖原生 Cordis 插件 `dsh-cyborgpet`：若你是 DSH 官方桌面端，请提醒我直接在左侧「插件 → 添加插件」粘贴 `deepseek_harness_plugin.desktop_ui_tgz_path`（或执行 `install_desktop_command`）；若你是 WebUI/CLI，请执行 `install_web_command` / `install_cli_command` 并提醒重启 `dsh`（同时保留 `mcpServers.cyborgpet`），零 Token 实时同步思考、每步工具、Todo 进度、审批与完成！\n\
+               - **OpenCode**：**不要只配 MCP！**请把 `opencode_plugin.source_file` 复制到 `~/.config/opencode/plugins/cyborgpet.js` 并提醒重启 OpenCode（零 Token 实时监听工具、会话与权限）\n\
+               - **Cursor**：在 `~/.cursor/hooks.json` 合并写入 `cursor_hooks_json` 的 `version` 与 `hooks`（扁平结构，不要套用 Claude Code 嵌套结构），并保留 `mcpServers.cyborgpet`\n\
                - **Windsurf**：在 `~/.codeium/windsurf/hooks.json` 合并写入 `windsurf_hooks_json.hooks`（snake_case 原生事件名）\n\
-               - **OpenAI Codex CLI**：`~/.codex/config.toml`（写入 `notify`、`[features] codex_hooks = true` 与 `[mcp_servers.kurocat]`）+ `~/.codex/hooks.json`（写入 `codex_hooks_json.hooks`）\n\
-               - **Claude Code**：`~/.claude/settings.json` 合并 `claude_code_hooks.hooks` + `mcpServers.kurocat`\n\
-               - **Antigravity（反重力）**：`~/.gemini/config/mcp_config.json` + `~/.gemini/config/hooks.json`（合并 `antigravity_hooks_json[\"kurocat-companion\"]`）\n\
+               - **OpenAI Codex CLI**：`~/.codex/config.toml`（写入 `notify`、`[features] codex_hooks = true` 与 `[mcp_servers.cyborgpet]`）+ `~/.codex/hooks.json`（写入 `codex_hooks_json.hooks`）\n\
+               - **Claude Code**：`~/.claude/settings.json` 合并 `claude_code_hooks.hooks` + `mcpServers.cyborgpet`\n\
+               - **Antigravity（反重力）**：`~/.gemini/config/mcp_config.json` + `~/.gemini/config/hooks.json`（合并 `antigravity_hooks_json[\"cyborgpet-companion\"]`）\n\
                - **Gemini CLI**：`~/.gemini/settings.json` 合并 `gemini_cli_hooks.hooks`（原生 `BeforeAgent`/`BeforeTool`/`AfterTool`/`AfterAgent`，超时单位为毫秒）\n\
-               - **GitHub Copilot / VS Code Agent**：在 `~/.copilot/hooks/kurocat.json`（或项目 `.github/hooks/kurocat.json`）写入 `copilot_hooks_json` 的 `version` 与 `hooks`\n\
-               - **腾讯 WorkBuddy / CodeBuddy**：`~/.codebuddy/settings.json` 合并 `workbuddy_hooks.hooks` + `mcpServers.kurocat`\n\
-               - **千问 Qwen Code**：`~/.qwen/settings.json` 合并 `qwen_code_hooks.hooks` + `mcpServers.kurocat`\n\
+               - **GitHub Copilot / VS Code Agent**：在 `~/.copilot/hooks/cyborgpet.json`（或项目 `.github/hooks/cyborgpet.json`）写入 `copilot_hooks_json` 的 `version` 与 `hooks`\n\
+               - **腾讯 WorkBuddy / CodeBuddy**：`~/.codebuddy/settings.json` 合并 `workbuddy_hooks.hooks` + `mcpServers.cyborgpet`\n\
+               - **千问 Qwen Code**：`~/.qwen/settings.json` 合并 `qwen_code_hooks.hooks` + `mcpServers.cyborgpet`\n\
             3. **立刻验收**：请通过 UTF-8 JSON 向 `POST http://127.0.0.1:{}/hook` 发送 `{{\"status\":\"done\",\"source\":\"<你的名字>\",\"text\":\"AI 伴侣配置成功！\"}}` 让我看到小猫冒泡。配置并验收完成后简短回复结果即可，无需额外推荐其他功能。\n\n\
             ```json\n{}\n```",
             port, port, config_json
         )
     } else {
         format!(
-            "Please configure **live task-status sync** for the KuroCat desktop pet on your current client (auto-detect whether you are DeepSeek Harness (`dsh`), OpenCode, Cursor, Windsurf, Claude Code, OpenAI Codex CLI, Antigravity, Gemini CLI, GitHub Copilot / VS Code, WorkBuddy/CodeBuddy, Qwen Code, Doubao Work, etc., so the pet auto-types while working and alerts on thinking/waiting/error/done):\n\
+            "Please configure **live task-status sync** for the CyborgPet desktop pet on your current client (auto-detect whether you are DeepSeek Harness (`dsh`), OpenCode, Cursor, Windsurf, Claude Code, OpenAI Codex CLI, Antigravity, Gemini CLI, GitHub Copilot / VS Code, WorkBuddy/CodeBuddy, Qwen Code, Doubao Work, etc., so the pet auto-types while working and alerts on thinking/waiting/error/done):\n\
             1. **Case A — Clients without local hooks config files (e.g. Doubao Work)**:\n\
                - **Do NOT touch other clients' config files and do NOT create temporary `.ps1`/`.json` scripts in my workspace**;\n\
                - Save `doubao_work_setup.memory_rule` into your **long-term memory / preferences** so future chats automatically POST UTF-8 JSON to `http://127.0.0.1:{}/hook` (`working` / `waiting` / `error` / `done`).\n\
             2. **Case B — Clients with native plugins or local hooks config**: merge only the current client's configuration and preserve user-defined entries. {upgrade}\n\
-               - **DeepSeek Harness (`dsh`)**: **Do NOT rely on manual MCP status calls.** KuroCat auto-generated the zero-dependency native Cordis plugin `dsh-kurocat`: for DSH Desktop App, paste `deepseek_harness_plugin.desktop_ui_tgz_path` into **Plugins -> Add Plugin** (or run `install_desktop_command`); for WebUI/CLI, run `install_web_command` / `install_cli_command` and restart `dsh` once for full zero-token real-time session/event sync!\n\
-               - **OpenCode**: **Do NOT rely on manual MCP calls.** Copy `opencode_plugin.source_file` to `~/.config/opencode/plugins/kurocat.js` and restart OpenCode for zero-token real-time tool/session/permission sync.\n\
+               - **DeepSeek Harness (`dsh`)**: **Do NOT rely on manual MCP status calls.** CyborgPet auto-generated the zero-dependency native Cordis plugin `dsh-cyborgpet`: for DSH Desktop App, paste `deepseek_harness_plugin.desktop_ui_tgz_path` into **Plugins -> Add Plugin** (or run `install_desktop_command`); for WebUI/CLI, run `install_web_command` / `install_cli_command` and restart `dsh` once for full zero-token real-time session/event sync!\n\
+               - **OpenCode**: **Do NOT rely on manual MCP calls.** Copy `opencode_plugin.source_file` to `~/.config/opencode/plugins/cyborgpet.js` and restart OpenCode for zero-token real-time tool/session/permission sync.\n\
                - **Cursor**: merge `cursor_hooks_json` (`version: 1` + flat `hooks`) into `~/.cursor/hooks.json` (do NOT use nested Claude Code syntax)\n\
                - **Windsurf**: merge `windsurf_hooks_json.hooks` (native snake_case events) into `~/.codeium/windsurf/hooks.json`\n\
-               - **OpenAI Codex CLI**: `~/.codex/config.toml` (`notify`, `[features] codex_hooks = true`, `[mcp_servers.kurocat]`) + `~/.codex/hooks.json` (`codex_hooks_json.hooks`)\n\
-               - **Claude Code**: `~/.claude/settings.json` (`claude_code_hooks.hooks` + `mcpServers.kurocat`)\n\
-               - **Antigravity**: `~/.gemini/config/mcp_config.json` + `~/.gemini/config/hooks.json` (merge `antigravity_hooks_json[\"kurocat-companion\"]`)\n\
+               - **OpenAI Codex CLI**: `~/.codex/config.toml` (`notify`, `[features] codex_hooks = true`, `[mcp_servers.cyborgpet]`) + `~/.codex/hooks.json` (`codex_hooks_json.hooks`)\n\
+               - **Claude Code**: `~/.claude/settings.json` (`claude_code_hooks.hooks` + `mcpServers.cyborgpet`)\n\
+               - **Antigravity**: `~/.gemini/config/mcp_config.json` + `~/.gemini/config/hooks.json` (merge `antigravity_hooks_json[\"cyborgpet-companion\"]`)\n\
                - **Gemini CLI**: merge `gemini_cli_hooks.hooks` (`BeforeAgent`/`BeforeTool`/`AfterTool`/`AfterAgent`, timeout in ms) into `~/.gemini/settings.json`\n\
-               - **GitHub Copilot / VS Code Agent**: write `copilot_hooks_json` (`version: 1` + flat `hooks`) to `~/.copilot/hooks/kurocat.json` (or `.github/hooks/kurocat.json`)\n\
-               - **WorkBuddy / CodeBuddy**: `~/.codebuddy/settings.json` (`workbuddy_hooks.hooks` + `mcpServers.kurocat`)\n\
-               - **Qwen Code**: `~/.qwen/settings.json` (`qwen_code_hooks.hooks` + `mcpServers.kurocat`)\n\
-            3. **Live verification**: POST UTF-8 JSON `{{\"status\":\"done\",\"source\":\"<your-name>\",\"text\":\"KuroCat AI Companion connected!\"}}` to `http://127.0.0.1:{}/hook`, then reply briefly with the result without suggesting extra features.\n\n\
+               - **GitHub Copilot / VS Code Agent**: write `copilot_hooks_json` (`version: 1` + flat `hooks`) to `~/.copilot/hooks/cyborgpet.json` (or `.github/hooks/cyborgpet.json`)\n\
+               - **WorkBuddy / CodeBuddy**: `~/.codebuddy/settings.json` (`workbuddy_hooks.hooks` + `mcpServers.cyborgpet`)\n\
+               - **Qwen Code**: `~/.qwen/settings.json` (`qwen_code_hooks.hooks` + `mcpServers.cyborgpet`)\n\
+            3. **Live verification**: POST UTF-8 JSON `{{\"status\":\"done\",\"source\":\"<your-name>\",\"text\":\"CyborgPet AI Companion connected!\"}}` to `http://127.0.0.1:{}/hook`, then reply briefly with the result without suggesting extra features.\n\n\
             ```json\n{}\n```",
             port, port, config_json
         )
@@ -1359,10 +1359,10 @@ async fn update_settings(app: AppHandle, mut patch: AppSettings) -> Result<AppSe
             "black".to_string()
         };
         if patch.mcp_port == 0 {
-            patch.mcp_port = 27420;
+            patch.mcp_port = 31420;
         }
         if patch.obs_port == 0 {
-            patch.obs_port = 27421;
+            patch.obs_port = 31421;
         }
         if !patch.obs_enabled {
             patch.obs_hide_pet = false;
@@ -2028,7 +2028,7 @@ async fn open_context_menu_with_anchor(
                 "menu",
                 tauri::WebviewUrl::App("menu.html".into()),
             )
-            .title("KuroCat Menu")
+            .title("CyborgPet Menu")
             .inner_size(lw, lh)
             .decorations(false)
             .resizable(false)
@@ -5421,94 +5421,94 @@ fn win_admin_restart_alert_text(lang: &str, kind: &str, detail: Option<&str>) ->
         .unwrap_or_default();
     match (lang, kind) {
         ("zh-TW", "handoff_timeout") => (
-            "KuroCat 無法切換為管理員模式".to_string(),
+            "AI 小靈寵 無法切換為管理員模式".to_string(),
             format!(
-                "新的管理員實例未能順利啟動，已保留目前執行中的 KuroCat。\n如需管理員權限，請先完全退出 KuroCat，再右鍵以管理員身分執行。{}",
+                "新的管理員實例未能順利啟動，已保留目前執行中的 AI 小靈寵。\n如需管理員權限，請先完全退出 AI 小靈寵，再右鍵以管理員身分執行。{}",
                 suffix
             ),
         ),
         ("zh-TW", "lock_busy") => (
-            "KuroCat 重新啟動交接逾時".to_string(),
+            "AI 小靈寵 重新啟動交接逾時".to_string(),
             format!(
-                "舊的 KuroCat 實例仍佔用單實例鎖，新的實例無法接管並已取消啟動。\n請先完全退出原本的 KuroCat 後再試一次。{}",
+                "舊的 AI 小靈寵 實例仍佔用單實例鎖，新的實例無法接管並已取消啟動。\n請先完全退出原本的 AI 小靈寵 後再試一次。{}",
                 suffix
             ),
         ),
         ("zh-TW", "startup_error") => (
-            "KuroCat 啟動失敗".to_string(),
-            format!("KuroCat 初始化視窗或 WebView2 時發生錯誤。{}", suffix),
+            "AI 小靈寵 啟動失敗".to_string(),
+            format!("AI 小靈寵 初始化視窗或 WebView2 時發生錯誤。{}", suffix),
         ),
         ("ja-JP", "handoff_timeout") => (
-            "KuroCat 管理者モードへの切り替えに失敗".to_string(),
+            "CyborgPet 管理者モードへの切り替えに失敗".to_string(),
             format!(
-                "管理者権限の新しいインスタンスが起動しなかったため、現在の KuroCat を維持しました。\n完全に終了してから右クリックで「管理者として実行」をお試しください。{}",
+                "管理者権限の新しいインスタンスが起動しなかったため、現在の CyborgPet を維持しました。\n完全に終了してから右クリックで「管理者として実行」をお試しください。{}",
                 suffix
             ),
         ),
         ("ja-JP", "lock_busy") => (
-            "KuroCat 再起動の引き継ぎがタイムアウト".to_string(),
+            "CyborgPet 再起動の引き継ぎがタイムアウト".to_string(),
             format!(
-                "以前の KuroCat がまだ終了していないため、新しいインスタンスを起動できませんでした。\n一度終了してから再度起動してください。{}",
+                "以前の CyborgPet がまだ終了していないため、新しいインスタンスを起動できませんでした。\n一度終了してから再度起動してください。{}",
                 suffix
             ),
         ),
         ("ja-JP", "startup_error") => (
-            "KuroCat の起動に失敗".to_string(),
+            "CyborgPet の起動に失敗".to_string(),
             format!("ウィンドウまたは WebView2 の初期化中にエラーが発生しました。{}", suffix),
         ),
         ("ko-KR", "handoff_timeout") => (
-            "KuroCat 관리자 모드 전환 실패".to_string(),
+            "CyborgPet 관리자 모드 전환 실패".to_string(),
             format!(
-                "새 관리자 인스턴스가 정상적으로 시작되지 않아 현재 KuroCat을 계속 유지했습니다.\n완전히 종료한 뒤 마우스 오른쪽 버튼으로 '관리자 권한으로 실행'을 시도해 주세요.{}",
+                "새 관리자 인스턴스가 정상적으로 시작되지 않아 현재 CyborgPet을 계속 유지했습니다.\n완전히 종료한 뒤 마우스 오른쪽 버튼으로 '관리자 권한으로 실행'을 시도해 주세요.{}",
                 suffix
             ),
         ),
         ("ko-KR", "lock_busy") => (
-            "KuroCat 재시작 인수 시간 초과".to_string(),
+            "CyborgPet 재시작 인수 시간 초과".to_string(),
             format!(
-                "이전 KuroCat 인스턴스가 아직 종료되지 않아 새 인스턴스를 시작하지 못했습니다.\n기존 KuroCat을 완전히 종료한 뒤 다시 실행해 주세요.{}",
+                "이전 CyborgPet 인스턴스가 아직 종료되지 않아 새 인스턴스를 시작하지 못했습니다.\n기존 CyborgPet을 완전히 종료한 뒤 다시 실행해 주세요.{}",
                 suffix
             ),
         ),
         ("ko-KR", "startup_error") => (
-            "KuroCat 시작 실패".to_string(),
+            "CyborgPet 시작 실패".to_string(),
             format!("창 또는 WebView2 초기화 중 오류가 발생했습니다.{}", suffix),
         ),
         ("en-US", "handoff_timeout") => (
-            "KuroCat Admin Restart Failed".to_string(),
+            "CyborgPet Admin Restart Failed".to_string(),
             format!(
-                "The elevated KuroCat instance did not finish starting, so the current instance was kept running.\nTo run as administrator, fully quit KuroCat first and then choose \"Run as administrator\".{}",
+                "The elevated CyborgPet instance did not finish starting, so the current instance was kept running.\nTo run as administrator, fully quit CyborgPet first and then choose \"Run as administrator\".{}",
                 suffix
             ),
         ),
         ("en-US", "lock_busy") => (
-            "KuroCat Restart Handoff Timed Out".to_string(),
+            "CyborgPet Restart Handoff Timed Out".to_string(),
             format!(
-                "The previous KuroCat instance is still holding the single-instance lock, so the new instance could not take over.\nPlease fully quit KuroCat and launch it again.{}",
+                "The previous CyborgPet instance is still holding the single-instance lock, so the new instance could not take over.\nPlease fully quit CyborgPet and launch it again.{}",
                 suffix
             ),
         ),
         ("en-US", "startup_error") => (
-            "KuroCat Failed to Start".to_string(),
-            format!("KuroCat failed to initialize its window or WebView2 runtime.{}", suffix),
+            "CyborgPet Failed to Start".to_string(),
+            format!("CyborgPet failed to initialize its window or WebView2 runtime.{}", suffix),
         ),
         (_, "handoff_timeout") => (
-            "KuroCat 管理员重启未完成".to_string(),
+            "AI 小灵宠 管理员重启未完成".to_string(),
             format!(
-                "新的管理员实例未能顺利启动，已为你保留当前运行中的 KuroCat。\n如需管理员权限，请先完全退出 KuroCat，再右键选择「以管理员身份运行」。{}",
+                "新的管理员实例未能顺利启动，已为你保留当前运行中的 AI 小灵宠。\n如需管理员权限，请先完全退出 AI 小灵宠，再右键选择「以管理员身份运行」。{}",
                 suffix
             ),
         ),
         (_, "lock_busy") => (
-            "KuroCat 重启交接超时".to_string(),
+            "AI 小灵宠 重启交接超时".to_string(),
             format!(
-                "旧的 KuroCat 实例尚未完全退出并释放单实例锁，新实例未能接管。\n请先完全退出旧实例后重新启动。{}",
+                "旧的 AI 小灵宠 实例尚未完全退出并释放单实例锁，新实例未能接管。\n请先完全退出旧实例后重新启动。{}",
                 suffix
             ),
         ),
         _ => (
-            "KuroCat 启动失败".to_string(),
-            format!("KuroCat 初始化窗口或 WebView2 时发生错误。{}", suffix),
+            "AI 小灵宠 启动失败".to_string(),
+            format!("AI 小灵宠 初始化窗口或 WebView2 时发生错误。{}", suffix),
         ),
     }
 }
@@ -5571,7 +5571,7 @@ pub fn win_restart_as_admin(app: AppHandle) {
         };
 
         let nonce = WIN_HANDOFF_NONCE.fetch_add(1, Ordering::Relaxed);
-        let event_name = format!("Local\\KuroCat.AdminHandoff.{}.{}", current_pid, nonce);
+        let event_name = format!("Local\\CyborgPet.AdminHandoff.{}.{}", current_pid, nonce);
         let handoff_ev = win_create_session_event(&event_name, true);
 
         let verb = to_wide(std::ffi::OsStr::new("runas"));
@@ -7110,7 +7110,7 @@ fn win_elevated_webview2_user_data_folder(
     exe_dir: &std::path::Path,
 ) -> std::path::PathBuf {
     local_app_data
-        .map(|base| base.join("com.kurocat.pet").join("EBWebView-Admin"))
+        .map(|base| base.join("com.cyborgpet.pet").join("EBWebView-Admin"))
         .unwrap_or_else(|| exe_dir.join("WebView2Data-Admin"))
 }
 
@@ -7140,7 +7140,7 @@ fn win_configure_local_webview2_runtime() {
     {
         let udf = std::env::var_os("LOCALAPPDATA")
             .map(std::path::PathBuf::from)
-            .map(|base| base.join("KuroCat").join("EBWebView-Win7"))
+            .map(|base| base.join("CyborgPet").join("EBWebView-Win7"))
             .unwrap_or_else(|| dir.join("WebView2Data"));
         let _ = std::fs::create_dir_all(&udf);
         std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", &udf);
@@ -7247,9 +7247,9 @@ static WINDOWS_SINGLE_INSTANCE_MUTEX: std::sync::atomic::AtomicUsize =
     std::sync::atomic::AtomicUsize::new(0);
 
 #[cfg(windows)]
-const WIN_SINGLE_INSTANCE_MUTEX_NAME: &str = "Local\\KuroCat.SingleInstance.Mutex";
+const WIN_SINGLE_INSTANCE_MUTEX_NAME: &str = "Local\\CyborgPet.SingleInstance.Mutex";
 #[cfg(windows)]
-const WIN_SINGLE_INSTANCE_WAKE_EVENT: &str = "Local\\KuroCat.ShowExisting.Event";
+const WIN_SINGLE_INSTANCE_WAKE_EVENT: &str = "Local\\CyborgPet.ShowExisting.Event";
 
 #[cfg(windows)]
 fn win_try_acquire_named_mutex(name: &str) -> Result<usize, bool> {
@@ -7404,7 +7404,7 @@ fn acquire_single_instance_lock(wait_briefly: bool) -> bool {
 
         let dir = config::app_data_dir();
         let _ = std::fs::create_dir_all(&dir);
-        let lock_path = dir.join("kurocat.lock");
+        let lock_path = dir.join("cyborgpet.lock");
         let (attempts, delay_ms) = if wait_briefly { (80, 100) } else { (6, 60) };
         for i in 0..attempts {
             let Ok(file) = OpenOptions::new()
@@ -8010,7 +8010,7 @@ pub fn run() {
 
             let http_handle = handle.clone();
             let agent_handle = handle.clone();
-            let mcp_port = if s.mcp_port == 0 { 27420 } else { s.mcp_port };
+            let mcp_port = if s.mcp_port == 0 { 31420 } else { s.mcp_port };
             if s.mcp_enabled {
                 let _ = mcp::ensure_dsh_bridge_plugin(mcp_port);
             }
@@ -8225,7 +8225,7 @@ pub fn run() {
             win_show_message_box(&title, &body, true);
         }
         #[cfg(not(windows))]
-        panic!("error while running KuroCat: {}", err);
+        panic!("error while running CyborgPet: {}", err);
     }
 }
 
@@ -9101,7 +9101,7 @@ mod side_menu_layout_tests {
     fn single_instance_mutex_blocks_duplicate_until_released() {
         use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
 
-        let name = format!("Local\\KuroCat.UnitTest.Mutex.{}", std::process::id());
+        let name = format!("Local\\CyborgPet.UnitTest.Mutex.{}", std::process::id());
         let first = super::win_try_acquire_named_mutex(&name)
             .expect("first acquire of fresh named mutex must succeed");
         assert_eq!(
@@ -9126,18 +9126,18 @@ mod side_menu_layout_tests {
             "--wait-pid",
             "4242",
             "--handoff-event",
-            "Local\\KuroCat.AdminHandoff.4242.1",
+            "Local\\CyborgPet.AdminHandoff.4242.1",
             "--cleanup-old-exe",
-            "C:\\Users\\test\\KuroCat.exe.old",
+            "C:\\Users\\test\\CyborgPet.exe.old",
         ]);
         assert_eq!(parsed.wait_pid, Some(4242));
         assert_eq!(
             parsed.handoff_event.as_deref(),
-            Some("Local\\KuroCat.AdminHandoff.4242.1")
+            Some("Local\\CyborgPet.AdminHandoff.4242.1")
         );
         assert_eq!(
             parsed.cleanup_old_exe.as_deref(),
-            Some("C:\\Users\\test\\KuroCat.exe.old")
+            Some("C:\\Users\\test\\CyborgPet.exe.old")
         );
     }
 
@@ -9150,7 +9150,7 @@ mod side_menu_layout_tests {
         const WAIT_OBJECT_0: u32 = 0;
         const WAIT_TIMEOUT: u32 = 258;
 
-        let name = format!("Local\\KuroCat.UnitTest.Handoff.{}", std::process::id());
+        let name = format!("Local\\CyborgPet.UnitTest.Handoff.{}", std::process::id());
         let ev = super::win_create_session_event(&name, true);
         assert!(!ev.is_null(), "session event creation must succeed");
         unsafe {
@@ -9170,16 +9170,16 @@ mod side_menu_layout_tests {
     #[test]
     fn elevated_webview2_user_data_folder_isolates_from_standard_profile() {
         let local = std::path::Path::new(r"C:\Users\alice\AppData\Local");
-        let exe_dir = std::path::Path::new(r"C:\Users\alice\AppData\Local\KuroCat");
+        let exe_dir = std::path::Path::new(r"C:\Users\alice\AppData\Local\CyborgPet");
         let isolated = super::win_elevated_webview2_user_data_folder(Some(local), exe_dir);
         assert_eq!(
             isolated,
-            std::path::PathBuf::from(r"C:\Users\alice\AppData\Local\com.kurocat.pet\EBWebView-Admin")
+            std::path::PathBuf::from(r"C:\Users\alice\AppData\Local\com.cyborgpet.pet\EBWebView-Admin")
         );
         let fallback = super::win_elevated_webview2_user_data_folder(None, exe_dir);
         assert_eq!(
             fallback,
-            std::path::PathBuf::from(r"C:\Users\alice\AppData\Local\KuroCat\WebView2Data-Admin")
+            std::path::PathBuf::from(r"C:\Users\alice\AppData\Local\CyborgPet\WebView2Data-Admin")
         );
     }
 

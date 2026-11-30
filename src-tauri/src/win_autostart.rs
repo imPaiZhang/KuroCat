@@ -7,7 +7,7 @@
 //!   every subsequent Windows logon launches KuroCat silently with Administrator privileges.
 //! - The two channels are strictly mutually exclusive so Windows never double-launches normal + admin copies.
 
-pub const ADMIN_TASK_FOLDER_NAME: &str = "KuroCat";
+pub const ADMIN_TASK_FOLDER_NAME: &str = "CyborgPet";
 pub const ADMIN_TASK_NAME: &str = "AutoStartAdmin";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -144,8 +144,8 @@ pub fn build_admin_autostart_task_xml(exe_path: &str, working_dir: &str, user_id
         "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n\
 <Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n\
   <RegistrationInfo>\r\n\
-    <Author>KuroCat</Author>\r\n\
-    <Description>KuroCat desktop companion elevated autostart</Description>\r\n\
+    <Author>CyborgPet</Author>\r\n\
+    <Description>CyborgPet desktop companion elevated autostart</Description>\r\n\
   </RegistrationInfo>\r\n\
   <Triggers>\r\n\
     <LogonTrigger>\r\n\
@@ -451,7 +451,7 @@ mod win_impl {
     /// Queries the existing `HKCU\...\Run\KuroCat` string value, if present.
     pub fn query_windows_run_autostart() -> Option<String> {
         let subkey = to_wide(OsStr::new("Software\\Microsoft\\Windows\\CurrentVersion\\Run"));
-        let value_name = to_wide(OsStr::new("KuroCat"));
+        let value_name = to_wide(OsStr::new("CyborgPet"));
         unsafe {
             let mut hkey: HKEY = std::ptr::null_mut();
             if RegOpenKeyExW(HKEY_CURRENT_USER, subkey.as_ptr(), 0, KEY_QUERY_VALUE, &mut hkey) != 0
@@ -741,12 +741,12 @@ mod tests {
     #[test]
     fn parses_admin_autostart_cli_args_safely() {
         assert_eq!(
-            parse_admin_autostart_cli_action(["KuroCat.exe", "--admin-autostart", "enable"]),
+            parse_admin_autostart_cli_action(["CyborgPet.exe", "--admin-autostart", "enable"]),
             Some(AdminAutostartCliAction::Enable { user_sid: None })
         );
         assert_eq!(
             parse_admin_autostart_cli_action([
-                "KuroCat.exe",
+                "CyborgPet.exe",
                 "--admin-autostart",
                 "enable",
                 "--user-sid",
@@ -759,7 +759,7 @@ mod tests {
         // Invalid SID must be ignored rather than injected into XML
         assert_eq!(
             parse_admin_autostart_cli_action([
-                "KuroCat.exe",
+                "CyborgPet.exe",
                 "--admin-autostart",
                 "enable",
                 "--user-sid",
@@ -768,19 +768,19 @@ mod tests {
             Some(AdminAutostartCliAction::Enable { user_sid: None })
         );
         assert_eq!(
-            parse_admin_autostart_cli_action(["KuroCat.exe", "--admin-autostart", "disable"]),
+            parse_admin_autostart_cli_action(["CyborgPet.exe", "--admin-autostart", "disable"]),
             Some(AdminAutostartCliAction::Disable)
         );
         assert_eq!(
-            parse_admin_autostart_cli_action(["KuroCat.exe", "--admin-autostart", "bogus"]),
+            parse_admin_autostart_cli_action(["CyborgPet.exe", "--admin-autostart", "bogus"]),
             None
         );
-        assert_eq!(parse_admin_autostart_cli_action(["KuroCat.exe"]), None);
+        assert_eq!(parse_admin_autostart_cli_action(["CyborgPet.exe"]), None);
     }
 
     #[test]
     fn builds_safe_task_xml_with_laptop_and_unlimited_runtime_flags() {
-        let exe = r"D:\My Apps & Cats\小黑猫\KuroCat.exe";
+        let exe = r"D:\My Apps & Cats\小黑猫\CyborgPet.exe";
         let dir = r"D:\My Apps & Cats\小黑猫";
         let sid = "S-1-5-21-111-222-333-1001";
         let xml = build_admin_autostart_task_xml(exe, dir, sid);
@@ -801,8 +801,8 @@ mod tests {
 
     #[test]
     fn reconciles_autostart_channels_and_detects_moved_exe() {
-        let exe = r"D:\Tools\KuroCat.exe";
-        let old = r"C:\Downloads\KuroCat.exe";
+        let exe = r"D:\Tools\CyborgPet.exe";
+        let old = r"C:\Downloads\CyborgPet.exe";
 
         // Admin task present + stale path + stray HKCU\Run entry -> heal both when elevated
         let (a, adm, fix_run, fix_task) = reconcile_windows_autostart_state(

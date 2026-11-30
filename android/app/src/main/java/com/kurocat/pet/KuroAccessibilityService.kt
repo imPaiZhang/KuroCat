@@ -135,6 +135,7 @@ class KuroAccessibilityService : AccessibilityService(), KuroPetListener {
             "swiftkey",
             "wetype",
             "qqpinyin",
+            "com.cyborgpet.pet",
             "com.kurocat.pet",
         )
 

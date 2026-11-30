@@ -5,7 +5,7 @@
 # requirement. An ad hoc signature pins that requirement to the binary hash, so every release
 # looks like a different app and users have to grant the permissions again. Signing every
 # release with the same certificate (a self-signed one is enough) keeps the requirement at
-# identifier "com.kurocat.pet" and certificate leaf = H"...", which later releases satisfy.
+# identifier "com.cyborgpet.pet" and certificate leaf = H"...", which later releases satisfy.
 #
 # 'sign' picks the identity in this order:
 #   1. MACOS_SIGNING_CERT_P12_BASE64 + MACOS_SIGNING_CERT_PASSWORD (CI secrets), imported into
@@ -16,7 +16,7 @@
 #      users have to grant the permissions again after updating. The release still succeeds.
 set -euo pipefail
 
-CERT_NAME="${MACOS_SIGNING_CERT_NAME:-KuroCat Code Signing}"
+CERT_NAME="${MACOS_SIGNING_CERT_NAME:-CyborgPet Code Signing}"
 SECRET_HINT="Fix the secrets, or delete both of them to fall back to ad hoc signing."
 RCODESIGN_VERSION="0.29.0"
 RCODESIGN_URL="https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign/${RCODESIGN_VERSION}/apple-codesign-${RCODESIGN_VERSION}-macos-universal.tar.gz"
@@ -28,9 +28,9 @@ usage() {
   cat <<'EOF'
 Usage:
   scripts/macos-codesign.sh create-cert <output-dir>
-  scripts/macos-codesign.sh sign <KuroCat.app>
-  scripts/macos-codesign.sh requirement <KuroCat.app>
-  scripts/macos-codesign.sh verify <KuroCat.app> [designated-requirement]
+  scripts/macos-codesign.sh sign <CyborgPet.app>
+  scripts/macos-codesign.sh requirement <CyborgPet.app>
+  scripts/macos-codesign.sh verify <CyborgPet.app> [designated-requirement]
   scripts/macos-codesign.sh verify-artifact <file.dmg|file.app.tar.gz> <designated-requirement>
 EOF
   exit "${1:-2}"
@@ -177,7 +177,7 @@ sign_app() {
   requirement="$(print_requirement "$app")"
   echo "Designated requirement: $requirement"
   if [[ "$requirement" == *cdhash* ]]; then
-    warn "KuroCat is signed ad hoc, so users have to grant Accessibility and Input Monitoring again after every update. Set MACOS_SIGNING_CERT_P12_BASE64 and MACOS_SIGNING_CERT_PASSWORD to keep the grants."
+    warn "CyborgPet is signed ad hoc, so users have to grant Accessibility and Input Monitoring again after every update. Set MACOS_SIGNING_CERT_P12_BASE64 and MACOS_SIGNING_CERT_PASSWORD to keep the grants."
     step_summary "macOS signing: ad hoc. Users have to grant Accessibility and Input Monitoring again after updating."
   else
     step_summary "macOS signing: $requirement"
@@ -272,7 +272,7 @@ Add it to the repository's GitHub Actions secrets:
   gh secret set MACOS_SIGNING_CERT_PASSWORD < "$out/kurocat-signing.password"
 
 Back up kurocat-signing.p12 and its password, and sign every release with this certificate.
-With a different certificate macOS treats KuroCat as a new app, and users have to grant
+With a different certificate macOS treats CyborgPet as a new app, and users have to grant
 the permissions again.
 EOF
 }

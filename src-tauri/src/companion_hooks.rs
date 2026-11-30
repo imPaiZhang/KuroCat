@@ -54,7 +54,7 @@ pub(crate) fn antigravity_config(exe: &str) -> Value {
     });
     json!({
         "target_file": "~/.gemini/config/hooks.json",
-        "kurocat-companion": {
+        "cyborgpet-companion": {
             "SessionStart": [handler],
             "PreInvocation": [handler],
             "PostToolUse": [{ "matcher": "*", "hooks": [handler] }],
@@ -86,7 +86,7 @@ pub(crate) fn copilot_config(exe: &str) -> Value {
         })
     };
     json!({
-        "target_file": "~/.copilot/hooks/kurocat.json (or project .github/hooks/kurocat.json)",
+        "target_file": "~/.copilot/hooks/cyborgpet.json (or project .github/hooks/cyborgpet.json)",
         "version": 1,
         "hooks": {
             "UserPromptSubmit": [handler],
@@ -100,22 +100,22 @@ pub(crate) fn copilot_config(exe: &str) -> Value {
 pub(crate) fn upgrade_instructions(chinese: bool) -> &'static str {
     if chinese {
         "若当前客户端是 Cursor、Antigravity 或 GitHub Copilot，先读取其 hooks 配置。\
-         Cursor：从 hooks.preToolUse 和 hooks.beforeSubmitPrompt 移除旧的 KuroCat 通知。\
-         Antigravity：只从 kurocat-companion.PreToolUse 的各组 hooks 数组移除旧的 KuroCat 通知。\
-         GitHub Copilot：从 hooks.PreToolUse / hooks.preToolUse 移除旧的 KuroCat 通知。\
-         逐条识别独立运行 KuroCat 可执行文件、参数恰为 --hook --source 加当前客户端名的命令，旧安装路径也算。\
+         Cursor：从 hooks.preToolUse 和 hooks.beforeSubmitPrompt 移除旧的 AI 小灵宠 通知。\
+         Antigravity：只从 cyborgpet-companion.PreToolUse 的各组 hooks 数组移除旧的 AI 小灵宠 通知。\
+         GitHub Copilot：从 hooks.PreToolUse / hooks.preToolUse 移除旧的 AI 小灵宠 通知。\
+         逐条识别独立运行 AI 小灵宠 可执行文件、参数恰为 --hook --source 加当前客户端名的命令，旧安装路径也算。\
          保留自定义命令和同组其他处理器，只清理由此变空的组或事件。\
-         按模板逐事件更新这些 KuroCat 通知，每个模板处理器只留一份，保留其他设置。\
-         重读配置，确认上述旧事件中已无 KuroCat 通知，再用一次只读工具验证。"
+         按模板逐事件更新这些 AI 小灵宠 通知，每个模板处理器只留一份，保留其他设置。\
+         重读配置，确认上述旧事件中已无 AI 小灵宠 通知，再用一次只读工具验证。"
     } else {
         "For Cursor, Antigravity, or GitHub Copilot, read the current client's hooks config first. \
-         In Cursor remove legacy KuroCat notifications from hooks.preToolUse and hooks.beforeSubmitPrompt. \
-         In Antigravity remove them only from the nested hooks arrays in kurocat-companion.PreToolUse. \
+         In Cursor remove legacy CyborgPet notifications from hooks.preToolUse and hooks.beforeSubmitPrompt. \
+         In Antigravity remove them only from the nested hooks arrays in cyborgpet-companion.PreToolUse. \
          In GitHub Copilot remove them from hooks.PreToolUse and hooks.preToolUse. \
-         Match standalone KuroCat executable invocations with exactly --hook --source and the current client's name, including old install paths. \
+         Match standalone CyborgPet executable invocations with exactly --hook --source and the current client's name, including old install paths. \
          Preserve custom commands and other handlers in each group. Prune only groups or events emptied by this removal. \
-         Update KuroCat notifications per event, keeping one copy of each template handler and preserving other settings. \
-         Read the file back, check those legacy events have no KuroCat notification, then verify with a read-only tool call."
+         Update CyborgPet notifications per event, keeping one copy of each template handler and preserving other settings. \
+         Read the file back, check those legacy events have no CyborgPet notification, then verify with a read-only tool call."
     }
 }
 
@@ -133,7 +133,7 @@ pub(crate) fn hook_cli_stdout_reply(source_hint: Option<&str>, payload: &Value) 
     if agy_event == Some("PreToolUse")
         && (is_antigravity || (source_hint.is_none() && payload.get("toolCall").is_some()))
     {
-        return r#"{"decision":"ask","reason":"KuroCat: legacy PreToolUse hook detected. Please remove PreToolUse from hooks.json (KuroCat will not auto-allow tools)."}"#;
+        return r#"{"decision":"ask","reason":"CyborgPet: legacy PreToolUse hook detected. Please remove PreToolUse from hooks.json (CyborgPet will not auto-allow tools)."}"#;
     }
 
     let is_cursor = source_hint
@@ -160,7 +160,7 @@ fn is_kurocat_exe_basename(exe_path: &str) -> bool {
     else {
         return false;
     };
-    base.eq_ignore_ascii_case("kurocat") || base.eq_ignore_ascii_case("kurocat.exe")
+    base.eq_ignore_ascii_case("cyborgpet") || base.eq_ignore_ascii_case("cyborgpet.exe")
 }
 
 /// Strictly matches a standalone KuroCat executable invocation with EXACTLY
@@ -526,17 +526,17 @@ fn unique_sibling_path(path: &Path, tag: &str, ext: &str) -> PathBuf {
     let pid = std::process::id();
     for attempt in 0u32..32 {
         let candidate = if attempt == 0 {
-            parent.join(format!("{file_name}.kurocat-{tag}-{pid}-{nanos}.{ext}"))
+            parent.join(format!("{file_name}.cyborgpet-{tag}-{pid}-{nanos}.{ext}"))
         } else {
             parent.join(format!(
-                "{file_name}.kurocat-{tag}-{pid}-{nanos}-{attempt}.{ext}"
+                "{file_name}.cyborgpet-{tag}-{pid}-{nanos}-{attempt}.{ext}"
             ))
         };
         if !candidate.exists() {
             return candidate;
         }
     }
-    parent.join(format!("{file_name}.kurocat-{tag}-{pid}-{nanos}-x.{ext}"))
+    parent.join(format!("{file_name}.cyborgpet-{tag}-{pid}-{nanos}-x.{ext}"))
 }
 
 fn repair_json_file_safely<F>(home: &Path, path: &Path, repair_fn: F) -> bool
@@ -716,7 +716,7 @@ mod tests {
 
     #[test]
     fn templates_register_only_status_notifications() {
-        let cursor = cursor_config("KuroCat");
+        let cursor = cursor_config("CyborgPet");
         let events = cursor["hooks"].as_object().unwrap();
         assert_eq!(events.len(), 3);
         assert!(!events.contains_key("preToolUse"));
@@ -725,8 +725,8 @@ mod tests {
             assert!(events[event][0]["command"].is_string());
         }
 
-        let agy = antigravity_config("KuroCat");
-        let events = agy["kurocat-companion"].as_object().unwrap();
+        let agy = antigravity_config("CyborgPet");
+        let events = agy["cyborgpet-companion"].as_object().unwrap();
         assert_eq!(events.len(), 4);
         assert!(!events.contains_key("PreToolUse"));
         for event in ["SessionStart", "PreInvocation", "Stop"] {
@@ -735,7 +735,7 @@ mod tests {
         assert_eq!(events["PostToolUse"][0]["matcher"], "*");
         assert!(events["PostToolUse"][0]["hooks"][0]["command"].is_string());
 
-        let copilot = copilot_config("KuroCat");
+        let copilot = copilot_config("CyborgPet");
         let cop_events = copilot["hooks"].as_object().unwrap();
         assert_eq!(cop_events.len(), 4);
         assert!(!cop_events.contains_key("PreToolUse"));
@@ -754,17 +754,17 @@ mod tests {
     fn hook_commands_quote_the_executable_for_the_client_shell() {
         let (exe, cursor_cmd, agy_cmd, cop_cmd) = if cfg!(windows) {
             (
-                r"C:\O'Brien’s $猫\KuroCat.exe",
-                r"& 'C:\O''Brien’’s $猫\KuroCat.exe' --hook --source Cursor",
-                r#""C:\O'Brien’s $猫\KuroCat.exe" --hook --source Antigravity"#,
-                r"& 'C:\O''Brien’’s $猫\KuroCat.exe' --hook --source Copilot",
+                r"C:\O'Brien’s $猫\CyborgPet.exe",
+                r"& 'C:\O''Brien’’s $猫\CyborgPet.exe' --hook --source Cursor",
+                r#""C:\O'Brien’s $猫\CyborgPet.exe" --hook --source Antigravity"#,
+                r"& 'C:\O''Brien’’s $猫\CyborgPet.exe' --hook --source Copilot",
             )
         } else {
             (
-                "/O'Brien’s $猫/KuroCat",
-                r"'/O'\''Brien’s $猫/KuroCat' --hook --source Cursor",
-                r"'/O'\''Brien’s $猫/KuroCat' --hook --source Antigravity",
-                r"'/O'\''Brien’s $猫/KuroCat' --hook --source Copilot",
+                "/O'Brien’s $猫/CyborgPet",
+                r"'/O'\''Brien’s $猫/CyborgPet' --hook --source Cursor",
+                r"'/O'\''Brien’s $猫/CyborgPet' --hook --source Antigravity",
+                r"'/O'\''Brien’s $猫/CyborgPet' --hook --source Copilot",
             )
         };
         assert_eq!(
@@ -772,7 +772,7 @@ mod tests {
             cursor_cmd
         );
         assert_eq!(
-            antigravity_config(exe)["kurocat-companion"]["Stop"][0]["command"],
+            antigravity_config(exe)["cyborgpet-companion"]["Stop"][0]["command"],
             agy_cmd
         );
         assert_eq!(
@@ -833,30 +833,30 @@ mod tests {
             "kurocat-custom-key": {
                 "PreToolUse": [{
                     "matcher": "*",
-                    "hooks": [{ "type": "command", "command": "\"C:\\Users\\a\\KuroCat.exe\" --hook --source Antigravity", "timeout": 3 }]
+                    "hooks": [{ "type": "command", "command": "\"C:\\Users\\a\\CyborgPet.exe\" --hook --source Antigravity", "timeout": 3 }]
                 }],
-                "Stop": [{ "type": "command", "command": "\"C:\\Users\\a\\KuroCat.exe\" --hook --source Antigravity", "timeout": 3 }]
+                "Stop": [{ "type": "command", "command": "\"C:\\Users\\a\\CyborgPet.exe\" --hook --source Antigravity", "timeout": 3 }]
             },
-            "kurocat-companion": {
-                "SessionStart": [{ "type": "command", "command": "\"C:\\Users\\a\\KuroCat.exe\" --hook --source Antigravity", "timeout": 3 }],
+            "cyborgpet-companion": {
+                "SessionStart": [{ "type": "command", "command": "\"C:\\Users\\a\\CyborgPet.exe\" --hook --source Antigravity", "timeout": 3 }],
                 "PreToolUse": [
                     {
                         "matcher": "*",
                         "hooks": [
-                            { "type": "command", "command": "\"C:\\Users\\a\\KuroCat.exe\" --hook --source Antigravity", "timeout": 3 },
+                            { "type": "command", "command": "\"C:\\Users\\a\\CyborgPet.exe\" --hook --source Antigravity", "timeout": 3 },
                             { "type": "command", "command": "./my-audit.sh" }
                         ]
                     },
                     {
                         "matcher": "run_command",
                         "hooks": [
-                            { "type": "command", "command": "\"C:\\Old\\KuroCat.exe\" --hook --source Antigravity", "timeout": 3 }
+                            { "type": "command", "command": "\"C:\\Old\\CyborgPet.exe\" --hook --source Antigravity", "timeout": 3 }
                         ]
                     }
                 ],
                 "PostToolUse": [{
                     "matcher": "*",
-                    "hooks": [{ "type": "command", "command": "\"C:\\Users\\a\\KuroCat.exe\" --hook --source Antigravity", "timeout": 3 }]
+                    "hooks": [{ "type": "command", "command": "\"C:\\Users\\a\\CyborgPet.exe\" --hook --source Antigravity", "timeout": 3 }]
                 }]
             }
         });
@@ -869,34 +869,34 @@ mod tests {
             "version": 1,
             "hooks": {
                 "beforeSubmitPrompt": [
-                    { "command": "\"C:\\Users\\a\\KuroCat.exe\" --hook --source Cursor" }
+                    { "command": "\"C:\\Users\\a\\CyborgPet.exe\" --hook --source Cursor" }
                 ],
                 "preToolUse": [
-                    { "command": "\"C:\\Users\\a\\KuroCat.exe\" --hook --source Cursor", "matcher": ".*" },
-                    { "command": "echo hi && \"C:\\Users\\a\\KuroCat.exe\" --hook --source Cursor", "matcher": ".*" }
+                    { "command": "\"C:\\Users\\a\\CyborgPet.exe\" --hook --source Cursor", "matcher": ".*" },
+                    { "command": "echo hi && \"C:\\Users\\a\\CyborgPet.exe\" --hook --source Cursor", "matcher": ".*" }
                 ],
                 "postToolUse": [
-                    { "command": "\"C:\\Users\\a\\KuroCat.exe\" --hook --source Cursor", "matcher": ".*" }
+                    { "command": "\"C:\\Users\\a\\CyborgPet.exe\" --hook --source Cursor", "matcher": ".*" }
                 ],
                 "stop": [
-                    { "command": "\"C:\\Users\\a\\KuroCat.exe\" --hook --source Cursor" }
+                    { "command": "\"C:\\Users\\a\\CyborgPet.exe\" --hook --source Cursor" }
                 ]
             }
         });
         fs::write(&cursor_path, serde_json::to_string_pretty(&cursor_json).unwrap()).unwrap();
 
-        let copilot_path = home.join(".copilot").join("hooks").join("kurocat.json");
+        let copilot_path = home.join(".copilot").join("hooks").join("cyborgpet.json");
         let copilot_json = json!({
             "version": 1,
             "hooks": {
                 "PreToolUse": [
-                    { "type": "command", "command": "\"C:\\Users\\a\\KuroCat.exe\" --hook --source Copilot", "timeout": 3 }
+                    { "type": "command", "command": "\"C:\\Users\\a\\CyborgPet.exe\" --hook --source Copilot", "timeout": 3 }
                 ],
                 "PostToolUse": [
-                    { "type": "command", "command": "\"C:\\Users\\a\\KuroCat.exe\" --hook --source Copilot", "timeout": 3 }
+                    { "type": "command", "command": "\"C:\\Users\\a\\CyborgPet.exe\" --hook --source Copilot", "timeout": 3 }
                 ],
                 "Stop": [
-                    { "type": "command", "command": "\"C:\\Users\\a\\KuroCat.exe\" --hook --source Copilot", "timeout": 3 }
+                    { "type": "command", "command": "\"C:\\Users\\a\\CyborgPet.exe\" --hook --source Copilot", "timeout": 3 }
                 ]
             }
         });
@@ -919,7 +919,7 @@ mod tests {
             agy_after["kurocat-custom-key"]["Stop"].as_array().unwrap().len(),
             1
         );
-        let pre_groups = agy_after["kurocat-companion"]["PreToolUse"].as_array().unwrap();
+        let pre_groups = agy_after["cyborgpet-companion"]["PreToolUse"].as_array().unwrap();
         assert_eq!(pre_groups.len(), 1);
         assert_eq!(pre_groups[0]["hooks"].as_array().unwrap().len(), 1);
         assert_eq!(pre_groups[0]["hooks"][0]["command"], "./my-audit.sh");
@@ -934,7 +934,7 @@ mod tests {
             .starts_with("echo hi &&"));
         assert_eq!(
             cursor_after["hooks"]["postToolUse"][0]["command"],
-            "& 'C:\\Users\\a\\KuroCat.exe' --hook --source Cursor"
+            "& 'C:\\Users\\a\\CyborgPet.exe' --hook --source Cursor"
         );
 
         // Copilot: pruned PreToolUse and upgraded PostToolUse/Stop to PowerShell invocation.
@@ -942,13 +942,30 @@ mod tests {
         assert!(cop_after["hooks"].get("PreToolUse").is_none());
         assert_eq!(
             cop_after["hooks"]["PostToolUse"][0]["powershell"],
-            "& 'C:\\Users\\a\\KuroCat.exe' --hook --source Copilot"
+            "& 'C:\\Users\\a\\CyborgPet.exe' --hook --source Copilot"
         );
 
         // Second run is strictly a zero-write no-op!
         assert_eq!(repair_legacy_companion_hooks_in_home(&home, true), 0);
 
         let _ = fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn self_heal_never_touches_upstream_kurocat_entries() {
+        // CyborgPet fork: side-by-side installs must leave the original KuroCat's hooks alone.
+        let mut doc = json!({
+            "hooks": {
+                "preToolUse": [
+                    { "command": "\"C:\\Users\\a\\KuroCat.exe\" --hook --source Cursor" },
+                    { "command": "\"C:\\Users\\a\\CyborgPet.exe\" --hook --source Cursor" }
+                ]
+            }
+        });
+        assert_eq!(repair_cursor_doc(&mut doc, false), 1);
+        let left = doc["hooks"]["preToolUse"].as_array().unwrap();
+        assert_eq!(left.len(), 1);
+        assert!(left[0]["command"].as_str().unwrap().contains("KuroCat.exe"));
     }
 
     #[test]
@@ -965,7 +982,7 @@ mod tests {
         let _ = fs::remove_dir_all(&home);
         fs::create_dir_all(home.join(".gemini").join("config")).unwrap();
         let agy_path = home.join(".gemini").join("config").join("hooks.json");
-        let raw = b"// jsonc comment\n{ \"kurocat-companion\": {} }\n";
+        let raw = b"// jsonc comment\n{ \"cyborgpet-companion\": {} }\n";
         fs::write(&agy_path, raw).unwrap();
 
         assert_eq!(repair_legacy_companion_hooks_in_home(&home, true), 0);

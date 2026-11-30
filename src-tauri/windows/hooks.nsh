@@ -48,6 +48,6 @@
 !macro NSIS_HOOK_POSTINSTALL
   ; Clean up any renamed-aside previous executable if unlocked now
   Delete "$INSTDIR\${MAINBINARYNAME}.exe.old"
-  ; Remove legacy <=v4.2 autostart registry value if present
-  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "KuroCatPet"
+  ; CyborgPet fork: do not touch upstream KuroCat's legacy <=v4.2 Run value ("KuroCatPet"),
+  ; so both apps can be installed side by side.
 !macroend

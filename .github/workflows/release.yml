@@ -1,5 +1,9 @@
 name: Build Cross-Platform Release
 
+# CyborgPet fork (AI 小灵宠): every "Publish ... to GitHub Release" step uploads with this
+# repository's GITHUB_TOKEN, so releases land on this fork (imPaiZhang/KuroCat), always as drafts.
+# Nothing runs on branch pushes or pull requests — only on a pushed v* tag or a manual dispatch.
+
 on:
   push:
     tags:
@@ -57,15 +61,15 @@ jobs:
           $ver = $tag.TrimStart('v')
           $nsis = Get-ChildItem "src-tauri/target/release/bundle/nsis/*-setup.exe" | Select-Object -First 1
           if ($nsis) {
-            Copy-Item $nsis.FullName "KuroCat-$ver-x64-setup.exe"
+            Copy-Item $nsis.FullName "CyborgPet-$ver-x64-setup.exe"
           }
 
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: kurocat-windows-x64
+          name: cyborgpet-windows-x64
           path: |
-            KuroCat-*-x64-setup.exe
+            CyborgPet-*-x64-setup.exe
 
       - name: Publish Windows assets to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -73,7 +77,7 @@ jobs:
         with:
           draft: true
           files: |
-            KuroCat-*-x64-setup.exe
+            CyborgPet-*-x64-setup.exe
 
   build-macos:
     if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.linux_only) }}
@@ -120,33 +124,33 @@ jobs:
               TAG="v$(node -p "require('./package.json').version")"
             fi
           fi
-          APP_PATH="src-tauri/target/universal-apple-darwin/release/bundle/macos/KuroCat.app"
+          APP_PATH="src-tauri/target/universal-apple-darwin/release/bundle/macos/CyborgPet.app"
           test -d "$APP_PATH"
           echo "=== Verify macOS minimum version & Universal slices ==="
           plutil -p "$APP_PATH/Contents/Info.plist" | grep -i MinimumSystemVersion || true
-          lipo -info "$APP_PATH/Contents/MacOS/KuroCat"
-          otool -arch x86_64 -l "$APP_PATH/Contents/MacOS/KuroCat" | grep -A4 -E "LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX" || true
-          otool -arch arm64 -l "$APP_PATH/Contents/MacOS/KuroCat" | grep -A4 -E "LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX" || true
+          lipo -info "$APP_PATH/Contents/MacOS/CyborgPet"
+          otool -arch x86_64 -l "$APP_PATH/Contents/MacOS/CyborgPet" | grep -A4 -E "LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX" || true
+          otool -arch arm64 -l "$APP_PATH/Contents/MacOS/CyborgPet" | grep -A4 -E "LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX" || true
           echo "=== Sign every architecture with a stable identity ==="
           scripts/macos-codesign.sh sign "$APP_PATH"
           REQUIREMENT="$(scripts/macos-codesign.sh requirement "$APP_PATH")"
           mkdir -p dmg_staging
           cp -R "$APP_PATH" dmg_staging/
           ln -s /Applications dmg_staging/Applications
-          hdiutil create -volname "KuroCat" -srcfolder dmg_staging -ov -format UDZO "KuroCat-${TAG}-macos-universal.dmg"
-          tar -czf "KuroCat-${TAG}-macos-universal.app.tar.gz" -C "src-tauri/target/universal-apple-darwin/release/bundle/macos" "KuroCat.app"
-          ls -lh "KuroCat-${TAG}-macos-universal.dmg" "KuroCat-${TAG}-macos-universal.app.tar.gz"
+          hdiutil create -volname "CyborgPet" -srcfolder dmg_staging -ov -format UDZO "CyborgPet-${TAG}-macos-universal.dmg"
+          tar -czf "CyborgPet-${TAG}-macos-universal.app.tar.gz" -C "src-tauri/target/universal-apple-darwin/release/bundle/macos" "CyborgPet.app"
+          ls -lh "CyborgPet-${TAG}-macos-universal.dmg" "CyborgPet-${TAG}-macos-universal.app.tar.gz"
           echo "=== Verify the app inside each release artifact ==="
-          scripts/macos-codesign.sh verify-artifact "KuroCat-${TAG}-macos-universal.dmg" "$REQUIREMENT"
-          scripts/macos-codesign.sh verify-artifact "KuroCat-${TAG}-macos-universal.app.tar.gz" "$REQUIREMENT"
+          scripts/macos-codesign.sh verify-artifact "CyborgPet-${TAG}-macos-universal.dmg" "$REQUIREMENT"
+          scripts/macos-codesign.sh verify-artifact "CyborgPet-${TAG}-macos-universal.app.tar.gz" "$REQUIREMENT"
 
       - name: Upload macOS artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: kurocat-macos-universal
+          name: cyborgpet-macos-universal
           path: |
-            KuroCat-*-macos-universal.dmg
-            KuroCat-*-macos-universal.app.tar.gz
+            CyborgPet-*-macos-universal.dmg
+            CyborgPet-*-macos-universal.app.tar.gz
 
       - name: Publish macOS assets to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -154,8 +158,8 @@ jobs:
         with:
           draft: true
           files: |
-            KuroCat-*-macos-universal.dmg
-            KuroCat-*-macos-universal.app.tar.gz
+            CyborgPet-*-macos-universal.dmg
+            CyborgPet-*-macos-universal.app.tar.gz
 
   build-linux:
     if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.macos_only) }}
@@ -220,7 +224,7 @@ jobs:
 
       - name: Smoke-test Linux binary and inspect ELF / .deb metadata
         run: |
-          BIN="src-tauri/target/release/KuroCat"
+          BIN="src-tauri/target/release/CyborgPet"
           test -x "$BIN"
           echo "=== Dynamic libraries ==="
           ldd "$BIN"
@@ -229,7 +233,7 @@ jobs:
           echo "=== MCP stdio live smoke test ==="
           RESP=$(printf '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}\n' | "$BIN" --mcp)
           echo "$RESP"
-          echo "$RESP" | grep -q '"name":"kurocat"'
+          echo "$RESP" | grep -q '"name":"cyborgpet"'
           echo "=== DEB metadata ==="
           DEB=$(ls src-tauri/target/release/bundle/deb/*.deb | head -n 1)
           dpkg-deb -I "$DEB"
@@ -247,20 +251,20 @@ jobs:
           fi
           ARCH="${{ matrix.arch }}"
           DEB=$(ls src-tauri/target/release/bundle/deb/*.deb | head -n 1)
-          cp "$DEB" "KuroCat-${TAG}-linux-${ARCH}.deb"
+          cp "$DEB" "CyborgPet-${TAG}-linux-${ARCH}.deb"
           APPIMG=$(ls src-tauri/target/release/bundle/appimage/*.AppImage 2>/dev/null | head -n 1 || true)
           if [[ -n "$APPIMG" && -f "$APPIMG" ]]; then
-            cp "$APPIMG" "KuroCat-${TAG}-linux-${ARCH}.AppImage"
+            cp "$APPIMG" "CyborgPet-${TAG}-linux-${ARCH}.AppImage"
           fi
-          ls -lh KuroCat-${TAG}-linux-${ARCH}.*
+          ls -lh CyborgPet-${TAG}-linux-${ARCH}.*
 
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: kurocat-linux-${{ matrix.arch }}
+          name: cyborgpet-linux-${{ matrix.arch }}
           path: |
-            KuroCat-*-linux-${{ matrix.arch }}.deb
-            KuroCat-*-linux-${{ matrix.arch }}.AppImage
+            CyborgPet-*-linux-${{ matrix.arch }}.deb
+            CyborgPet-*-linux-${{ matrix.arch }}.AppImage
 
       - name: Publish Linux assets to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -268,8 +272,8 @@ jobs:
         with:
           draft: true
           files: |
-            KuroCat-*-linux-${{ matrix.arch }}.deb
-            KuroCat-*-linux-${{ matrix.arch }}.AppImage
+            CyborgPet-*-linux-${{ matrix.arch }}.deb
+            CyborgPet-*-linux-${{ matrix.arch }}.AppImage
 
   build-linux-kylin-v10:
     if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.macos_only) }}
@@ -353,7 +357,7 @@ jobs:
       - name: Headless Xvfb runtime smoke test
         run: |
           timeout 8 xvfb-run -a -s "-screen 0 1280x720x24" \
-            env KUROCAT_SOFTWARE_RENDER=1 ./src-kylin/target/release/KuroCat > /tmp/kylin-smoke.log 2>&1 || true
+            env KUROCAT_SOFTWARE_RENDER=1 ./src-kylin/target/release/CyborgPet > /tmp/kylin-smoke.log 2>&1 || true
           cat /tmp/kylin-smoke.log
           grep -q 'GTK3 + WebKitGTK-4.0 initialized' /tmp/kylin-smoke.log
           grep -q 'local bridge listening' /tmp/kylin-smoke.log
@@ -361,9 +365,9 @@ jobs:
       - name: Upload Kylin V10 artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: kurocat-kylin-v10-${{ matrix.arch }}
+          name: cyborgpet-kylin-v10-${{ matrix.arch }}
           path: |
-            KuroCat-*-kylin-v10-${{ matrix.arch }}.deb
+            CyborgPet-*-kylin-v10-${{ matrix.arch }}.deb
 
       - name: Publish Kylin V10 assets to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -371,4 +375,56 @@ jobs:
         with:
           draft: true
           files: |
-            KuroCat-*-kylin-v10-${{ matrix.arch }}.deb
+            CyborgPet-*-kylin-v10-${{ matrix.arch }}.deb
+
+  publish-update-manifest:
+    # Builds the in-app updater manifest consumed by src-tauri/src/updater.rs:
+    #   https://github.com/<this repo>/releases/latest/download/latest.json
+    # Same shape as the GitHub release API (tag_name / html_url / body / assets[].digest), so the
+    # app can verify SHA-256 before installing. Attached to the same draft release; it only becomes
+    # visible to clients after the draft is published manually.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-windows, build-macos, build-linux, build-linux-kylin-v10]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: cyborgpet-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate latest.json
+        env:
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib
+          tag, repo = os.environ["TAG"], os.environ["REPO"]
+          assets = []
+          for p in sorted(pathlib.Path("release-assets").rglob("*")):
+              if not p.is_file():
+                  continue
+              digest = hashlib.sha256(p.read_bytes()).hexdigest()
+              assets.append({
+                  "name": p.name,
+                  "browser_download_url": f"https://github.com/{repo}/releases/download/{tag}/{p.name}",
+                  "size": p.stat().st_size,
+                  "digest": f"sha256:{digest}",
+              })
+          manifest = {
+              "tag_name": tag,
+              "html_url": f"https://github.com/{repo}/releases/tag/{tag}",
+              "body": f"CyborgPet {tag}",
+              "assets": assets,
+          }
+          pathlib.Path("latest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2))
+          print(json.dumps(manifest, ensure_ascii=False, indent=2))
+          PY
+
+      - name: Attach latest.json to the draft GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          files: latest.json
