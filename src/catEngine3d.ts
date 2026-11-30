@@ -16,6 +16,7 @@ import { CURIOUS_DEFAULT_MS, MOUSE_BUSY_MS, peekParamAmount, sleepAfterMs } from
 import { assignKeyLimb, keySplitCol, shouldUseTailForKey, SpacePawAlternation } from './brain/limbs2d';
 import { TypingMeter } from './brain/typingMeter';
 import { WAG_DEFAULT_MS, WAG_RATE, WagState } from './brain/wag';
+import { PetRub } from './brain/petRub';
 import { CastHandover } from './siameseHandover';
 import { castContact, isCastSkin } from './handoverLite/cast';
 import siameseYowl from './handoverLite/yowl.json';
@@ -1225,17 +1226,8 @@ export class KuroCatEngine3D extends PetRuntimeHost {
   private lastSampleY: number | null = null;
   private lastSampleT = -100;
 
-  private petting = false;
-  private petUntil = -100;
   private petX = 0;
   private rub = 0;
-  private petStrokePrevX: number | null = null;
-  private petStrokePrevY: number | null = null;
-  private petStrokeDirX = 0;
-  private petStrokeDirY = 0;
-  private petStrokeTravel = 0;
-  private petStrokeCount = 0;
-  private petStrokeLastT = -100;
   private squintAmt = 0;
   private asleep = false;
   private sleepAmt = 0;
@@ -1247,6 +1239,8 @@ export class KuroCatEngine3D extends PetRuntimeHost {
   private strokes: number[] = [];
   /** 拍板 6 (P1/B5): 2D typing rhythm (ms) feeding the shared 2D tail rule. Not a plain field → not hashed. */
   private readonly typingMeter = new TypingMeter();
+  /** 拍板 9 (P1/B5): the 2D pet / chin-scratch recogniser + energies (ms, stage px). Not a plain field → not hashed. */
+  private readonly petRub = new PetRub();
   /** 拍板 8 (P1/B5): space-bar paw alternation (2D rule). Not a plain field → not hashed. */
   private readonly spaceAlt = new SpacePawAlternation();
   private excite = 0;
@@ -1277,8 +1271,6 @@ export class KuroCatEngine3D extends PetRuntimeHost {
   private groomSparkleFired = false;
   private kneadAmt = 0;
   private kneadPhase = 0;
-  private hadHeartyPet = false;
-  private petEndedAt = -100;
   private yawnDoneThisIdle = false;
   private dozeDoneThisIdle = false;
 
@@ -1306,7 +1298,6 @@ export class KuroCatEngine3D extends PetRuntimeHost {
   private boopCrossEye = 0;
   private boopSneezeFired = false;
   private boopShake = 0;
-  private chinUntil = -100;
   private chinAmt = 0;
   private nextHeartAt = 0;
   private tailRecoil = 0;
@@ -2910,7 +2901,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
       this.elapsed - this.lastInput < 3.0 ||
       this.elapsed - this.cursorActiveAt < 2.4 ||
       this.isCross ||
-      this.petting ||
+      this.petRub.petBlocksSleep ||
       this.idleAct !== null ||
       this.scruffAmt > 0.02 ||
       this.dizzyAmt > 0.02 ||
@@ -3631,9 +3622,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
     this.boopCrossEye = 0;
     this.dizzyUntil = -100;
     this.dizzyAmt = 0;
-    this.petting = false;
-    this.petUntil = -100;
-    this.chinUntil = -100;
+    this.petRub.clearEnergies();
     this.chinAmt = 0;
     this.squintAmt = 0;
     this.dozeLidClose = 0;
@@ -3686,8 +3675,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
     this.isCross = false;
     this.annoy = 0;
     this.curiousUntil = -100;
-    this.petting = true;
-    this.petUntil = Math.max(this.petUntil, this.elapsed + durSec);
+    this.petRub.happy(durSec * 1000);
     this.sSquash.kick(0.32);
     this.wakeRendering();
   }
@@ -3704,9 +3692,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
     this.boopCrossEye = 0;
     this.dizzyUntil = -100;
     this.dizzyAmt = 0;
-    this.petting = false;
-    this.petUntil = -100;
-    this.chinUntil = -100;
+    this.petRub.clearEnergies();
     this.chinAmt = 0;
     this.squintAmt = 0;
     this.dozeLidClose = 0;
@@ -3723,7 +3709,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
     this.annoy = 0;
     this.curiousUntil = -100;
     this.boopUntil = -100;
-    this.chinUntil = -100;
+    this.petRub.chinEnergy = 0;
     this.dozeJoltFired = false;
     this.groomSparkleFired = false;
     this.kneadPhase = 0;
@@ -3931,9 +3917,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
     this.boopUntil = -100;
     this.boopAmt = 0;
     this.boopCrossEye = 0;
-    this.petting = false;
-    this.petUntil = -100;
-    this.chinUntil = -100;
+    this.petRub.clearEnergies();
     this.chinAmt = 0;
     this.squintAmt = 0;
     this.dozeLidClose = 0;
@@ -3944,7 +3928,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
     this.stretchAmt = 0;
     this.groomAmt = 0;
     this.kneadAmt = 0;
-    this.resetPetRub();
+    this.petRub.resetStrokes();
     this.dizzyUntil = Math.max(this.dizzyUntil, this.elapsed + durSec);
     this.sRoll.kick((this.rng.next() < 0.5 ? -1 : 1) * 1.45);
     this.sEars.kick(-1.5);
@@ -3982,9 +3966,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
     this.idleAct = null;
     this.curiousUntil = -100;
     // Immediately clear petting / chin-scratch / squint / dizzy so cross-eyed boop NEVER gets hidden!
-    this.petting = false;
-    this.petUntil = -100;
-    this.chinUntil = -100;
+    this.petRub.clearEnergies();
     this.chinAmt = 0;
     this.squintAmt = 0;
     this.dozeLidClose = 0;
@@ -3997,7 +3979,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
     this.stretchAmt = 0;
     this.groomAmt = 0;
     this.kneadAmt = 0;
-    this.resetPetRub();
+    this.petRub.resetStrokes();
     this.boopStartAt = this.elapsed;
     this.boopUntil = this.elapsed + 1.65;
     this.boopSneezeFired = false;
@@ -4017,7 +3999,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
     this.annoy = 0;
     this.idleAct = null;
     this.curiousUntil = -100;
-    this.chinUntil = Math.max(this.chinUntil, this.elapsed + durSec);
+    this.petRub.chinDemo(durSec * 1000);
     this.nextHeartAt = Math.min(this.nextHeartAt, this.elapsed + 0.08);
     this.wakeRendering();
   }
@@ -4175,14 +4157,12 @@ export class KuroCatEngine3D extends PetRuntimeHost {
 
   public applyRemotePet(zone: 'head' | 'chin', petX = 0): void {
     if (this.privacyMode) return;
+    // 拍板 9 (P1/B5): 2D energies (was chinUntil +0.62 s / petting +0.55 s).
+    this.petRub.remotePet(zone);
     if (zone === 'chin') {
-      this.chinUntil = Math.max(this.chinUntil, this.elapsed + 0.62);
       this.nextHeartAt = Math.min(this.nextHeartAt, this.elapsed + 0.14);
     } else {
-      this.petting = true;
-      this.petUntil = Math.max(this.petUntil, this.elapsed + 0.55);
       this.petX = clamp(petX, -1, 1);
-      this.hadHeartyPet = true;
     }
     this.wake('gentle');
     this.wakeAt = -100;
@@ -4354,66 +4334,6 @@ export class KuroCatEngine3D extends PetRuntimeHost {
     this.paws.L.lastActive = this.elapsed;
   }
 
-  private resetPetRub(): void {
-    this.petStrokePrevX = null;
-    this.petStrokePrevY = null;
-    this.petStrokeDirX = 0;
-    this.petStrokeDirY = 0;
-    this.petStrokeTravel = 0;
-    this.petStrokeCount = 0;
-  }
-
-  /**
-   * Requires intentional back-and-forth rub (or sustained stroke) before squinting eyes for petting,
-   * so moving the mouse onto the face to click the nose for cross-eyes NEVER conflicts with petting!
-   */
-  private advancePetRub(x: number, y: number, minStroke: number, maxStep: number): boolean {
-    if (this.elapsed - this.petStrokeLastT > 0.45) {
-      this.resetPetRub();
-    }
-    this.petStrokeLastT = this.elapsed;
-    if (this.petStrokePrevX === null || this.petStrokePrevY === null) {
-      this.petStrokePrevX = x;
-      this.petStrokePrevY = y;
-      return false;
-    }
-    const dx = x - this.petStrokePrevX;
-    const dy = y - this.petStrokePrevY;
-    const dist = Math.hypot(dx, dy);
-    this.petStrokePrevX = x;
-    this.petStrokePrevY = y;
-    if (dist < minStroke * 0.08 || dist > maxStep) return this.petStrokeCount >= 1;
-
-    const ux = dx / dist;
-    const uy = dy / dist;
-    if (this.petStrokeDirX === 0 && this.petStrokeDirY === 0) {
-      this.petStrokeDirX = ux;
-      this.petStrokeDirY = uy;
-      this.petStrokeTravel = dist;
-    } else {
-      const dot = ux * this.petStrokeDirX + uy * this.petStrokeDirY;
-      if (dot > 0.25) {
-        this.petStrokeTravel += dist;
-        if (this.petStrokeTravel >= minStroke * 5.2) {
-          this.petStrokeCount += 1;
-          this.petStrokeTravel = minStroke;
-        }
-      } else {
-        if (this.petStrokeTravel >= minStroke) {
-          this.petStrokeCount += 1;
-          this.petStrokeDirX = ux;
-          this.petStrokeDirY = uy;
-          this.petStrokeTravel = dist;
-        } else {
-          this.petStrokeDirX = ux;
-          this.petStrokeDirY = uy;
-          this.petStrokeTravel = dist;
-        }
-      }
-    }
-    return this.petStrokeCount >= 1;
-  }
-
   public onWindowCursor(relX: number, relY: number, overCat: boolean): void {
     const delta = Math.hypot(relX - this.lastCursorRelX, relY - this.lastCursorRelY);
     this.lastCursorRelX = relX;
@@ -4429,36 +4349,32 @@ export class KuroCatEngine3D extends PetRuntimeHost {
       this.cursorActiveAt = this.elapsed;
       this.wakeRendering();
     }
-    if (
-      overCat &&
-      !this.privacyMode &&
-      !this.leftMouseDown &&
-      !this.rightMouseDown &&
-      this.elapsed >= this.boopUntil &&
-      delta > 0.004
-    ) {
-      if (this.advancePetRub(relX, relY, 0.032, 0.28)) {
-        // Lower face / upper chest rub triggers warm chin scratch; upper head rub triggers classic head petting!
-        const isChinZone = relY >= 0.44 && relY <= 0.62 && relX >= 0.36 && relX <= 0.64;
-        if (isChinZone) {
-          this.chinUntil = Math.max(this.chinUntil, this.elapsed + 0.52);
-          this.nextHeartAt = Math.min(this.nextHeartAt, this.elapsed + 0.14);
-          this.onInteractionSync?.({ kind: 'pet', zone: 'chin' });
-        } else {
-          this.petting = true;
-          this.petUntil = this.elapsed + 0.36;
-          this.petX = clamp(this.cursorNdc.x * 2.0, -1, 1);
-          this.hadHeartyPet = true;
-          this.onInteractionSync?.({ kind: 'pet', zone: 'head', petX: this.petX });
-        }
-        this.wake('gentle');
-        this.wakeAt = -100;
-        this.isCross = false;
-        this.annoy = 0;
-      }
-    } else if (!overCat) {
-      this.resetPetRub();
+    // 拍板 9 (P1/B5): the 2D rub recogniser (PetRub, stage px, ≥2 back-and-forth strokes); the 3D avatar
+    // only says which zone is under the cursor (hitTestCatZoneAtClientPoint). Same gates as Brain2D.
+    if (overCat && !this.leftMouseDown && !this.rightMouseDown && this.elapsed >= this.boopUntil) {
+      const rect = this.canvas.getBoundingClientRect();
+      const zone = this.petRub.feed(relX * rect.width, relY * rect.height, this.elapsed * 1000, (px, py) =>
+        this.hitTestCatZoneAtClientPoint(rect.left + px, rect.top + py) === 'chin' ? 'chin' : 'head',
+      );
+      if (zone) this.onPetRubHit(zone, 2.0);
+    } else {
+      this.petRub.resetStrokes();
     }
+  }
+
+  /** Effects of an established rub sample (2D Brain onWindowCursor), 3D avatar bits (petX head tilt) kept. */
+  private onPetRubHit(zone: 'head' | 'chin', petXGain: number): void {
+    if (zone === 'chin') {
+      this.nextHeartAt = Math.min(this.nextHeartAt, this.elapsed + 0.18);
+      this.onInteractionSync?.({ kind: 'pet', zone: 'chin' });
+    } else {
+      this.petX = clamp(this.cursorNdc.x * petXGain, -1, 1);
+      this.onInteractionSync?.({ kind: 'pet', zone: 'head', petX: this.petX });
+    }
+    this.wake('gentle');
+    this.wakeAt = -100;
+    this.isCross = false;
+    this.annoy = 0;
   }
 
   public onMouseDown(btn: string, point?: PadPoint): void {
@@ -4547,34 +4463,21 @@ export class KuroCatEngine3D extends PetRuntimeHost {
         if (inChin) {
           overInteractive = true;
           hitPettableHead = true;
-          if (this.elapsed >= this.boopUntil && this.advancePetRub(clientX, clientY, 12, 90)) {
-            this.chinUntil = Math.max(this.chinUntil, this.elapsed + 0.45);
-            this.nextHeartAt = Math.min(this.nextHeartAt, this.elapsed + 0.14);
-            this.wake('gentle');
-            this.wakeAt = -100;
-            this.isCross = false;
-            this.annoy = 0;
-            this.onInteractionSync?.({ kind: 'pet', zone: 'chin' });
+          // 拍板 9 (P1/B5): 2D rub recogniser fed with client px; the raycast only names the zone.
+          if (this.elapsed >= this.boopUntil && this.petRub.feed(clientX, clientY, this.elapsed * 1000, () => 'chin')) {
+            this.onPetRubHit('chin', 2.5);
           }
         } else if (this.peekParam > 0.35 || hits[0].point.y >= 1.15) {
           overInteractive = true;
           hitPettableHead = true;
-          if (this.elapsed >= this.boopUntil && this.advancePetRub(clientX, clientY, 12, 90)) {
-            this.petting = true;
-            this.petUntil = this.elapsed + 0.36;
-            this.petX = clamp(this.cursorNdc.x * 2.5, -1, 1);
-            this.hadHeartyPet = true;
-            this.wake('gentle');
-            this.wakeAt = -100;
-            this.isCross = false;
-            this.annoy = 0;
-            this.onInteractionSync?.({ kind: 'pet', zone: 'head', petX: this.petX });
+          if (this.elapsed >= this.boopUntil && this.petRub.feed(clientX, clientY, this.elapsed * 1000, () => 'head')) {
+            this.onPetRubHit('head', 2.5);
           }
         }
       }
     }
     if (!hitPettableHead) {
-      this.resetPetRub();
+      this.petRub.resetStrokes();
     }
     return overInteractive;
   }
@@ -4626,7 +4529,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
                               ? '键盘踩奶 🍞'
                               : this.elapsed < this.curiousUntil
                                 ? '好奇大圆瞳 ✨'
-                                : this.petting
+                                : this.petRub.petSquint
                                   ? '被摸头呼噜中 💛'
                                   : this.desk.isGamepadActive() && (this.gpInputLive || this.elapsed - this.lastGamepadInput < 3.5)
                                     ? '手柄开黑中 🎮'
@@ -5136,7 +5039,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
       this.wakeAt = t;
       this.sSquash.kick(-1.1);
     }
-    if (mode === 'abrupt' && recentlyWoken && !this.privacyMode && !this.petting && !this.isCross) {
+    if (mode === 'abrupt' && recentlyWoken && !this.privacyMode && !this.petRub.petBlocksSleep && !this.isCross) {
       // Grumpy wake-up ("起床气"): ~3.2s airplane ears + 3-beat tail desk-thump when rudely jolted from sleep!
       this.isCross = true;
       this.crossSince = t;
@@ -5351,6 +5254,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
     this.typingMeter.step(dt, t * 1000);
     if (this.privacyMode) this.wag.stop();
     const wagAmt = this.wag.step(t * 1000);
+    this.petRub.expire(t * 1000);
     const cps = this.strokes.length;
     this.excite += (Math.min(1, cps / 7.5) - this.excite) * approach(7.5, dt);
 
@@ -5360,7 +5264,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
     const peekGoal = previewWanted ? 0.90 : peekWanted ? 1.0 : 0.0;
     this.peekAmt = clamp(this.sPeek.step(peekGoal, dt), 0, 1.06);
     const peek = this.peekParam;
-    const peekHoverWanted = (peekWanted && (this.peekHoveredNow || this.petting || t < this.chinUntil)) || previewWanted ? 1 : 0;
+    const peekHoverWanted = (peekWanted && (this.peekHoveredNow || this.petRub.petBlocksSleep || this.petRub.chinActive)) || previewWanted ? 1 : 0;
     this.peekHover = clamp(this.sPeekHover.step(peekHoverWanted, dt), 0, 1);
     if (!this.isDragging && this.scruffDemoUntil > 0 && t >= this.scruffDemoUntil) {
       this.scruffDemoUntil = -100;
@@ -5418,7 +5322,9 @@ export class KuroCatEngine3D extends PetRuntimeHost {
         : 0;
 
     // Chin scratch bliss + rising warm hearts
-    const chinActive = !this.privacyMode && !this.isCross && !scruffWanted && !boopActive && t < this.chinUntil;
+    // 拍板 9 (P1/B5): 2D chin-scratch energy (decays slower while the cursor stays on the pet), 2D gates.
+    this.petRub.decayChin(dt, this.cursorOverCat);
+    const chinActive = !this.privacyMode && !this.isCross && !scruffWanted && this.petRub.chinActive;
     this.chinAmt += ((chinActive ? 1 : 0) - this.chinAmt) * approach(10, dt);
     if (this.chinAmt < 0.004 && !chinActive) this.chinAmt = 0;
     if (chinActive && this.chinAmt > 0.42 && t >= this.nextHeartAt) {
@@ -5457,7 +5363,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
       boopActive ||
       chinActive ||
       this.treatActive ||
-      this.petting ||
+      this.petRub.petBlocksSleep ||
       (this.desk.pad.enabled && this.desk.pad.points.length > 0) ||
       (this.idleAct !== null && ['doze', 'yawn', 'stretch', 'groom', 'knead'].includes(this.idleAct.kind));
     if (!this.asleep && !this.privacyMode && !blockingSleep && idleSec > sleepAfterSec) {
@@ -5472,13 +5378,10 @@ export class KuroCatEngine3D extends PetRuntimeHost {
 
     this.privacyClose += ((this.privacyMode ? 1 : 0) - this.privacyClose) * approach(14, dt);
 
-    if (this.petting && t > this.petUntil) {
-      this.petting = false;
-      if (this.hadHeartyPet) {
-        this.petEndedAt = t;
-      }
-    }
-    const petActive = this.petting && !this.privacyMode && !this.isCross && !scruffWanted && !boopActive && !dizzyActive;
+    // 拍板 9 (P1/B5): 2D pet energy (decay as Brain2D.stepComfort) replaces the petting/petUntil timer.
+    this.petRub.decayPet(dt, this.cursorOverCat);
+    this.petRub.markHeartyEnd(t * 1000);
+    const petActive = this.petRub.petSquint && !this.privacyMode && !this.isCross && !scruffWanted && !boopActive && !dizzyActive;
 
     // Curious trigger from swift cursor sweep
     this.pointerSamples = this.pointerSamples.filter((s) => t - s.t <= 0.22);
@@ -5535,7 +5438,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
       !boopActive &&
       !dizzyActive &&
       !chinActive &&
-      !petActive &&
+      !this.petRub.petBlocksSleep &&
       !this.treatActive &&
       !this.isCross &&
       !curiousNow
@@ -5545,8 +5448,8 @@ export class KuroCatEngine3D extends PetRuntimeHost {
       const dozeStartSec = this.embedded ? 13.5 : isLateNight ? 16.0 : 20.5;
       const yawnStartSec = this.embedded ? 10.0 : isLateNight ? 11.5 : 14.5;
 
-      if (this.hadHeartyPet && t - this.petEndedAt > 1.2 && t - this.petEndedAt < 6.0) {
-        this.hadHeartyPet = false;
+      if (this.petRub.hadHeartyPet && t * 1000 - this.petRub.petEndedAt > 1200 && t * 1000 - this.petRub.petEndedAt < 6000) {
+        this.petRub.hadHeartyPet = false;
         this.kneadPhase = 0;
         this.idleAct = { kind: 'knead', t0: t, dur: 3.8, side: 1 };
         this.nextIdleAct = t + 5.6;
