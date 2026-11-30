@@ -1,12 +1,14 @@
 /**
  * port3d — the 3D side of the Brain → Avatar intent protocol (P1/B5b, protocol v3).
  *
- * Status: **skeleton + FX path live**.
- *  - Live now: KuroCatEngine3D emits its semantic FX through `applyIntent3D` (same cues as Brain2D:
- *    头部打喷嚏 `sneeze`, 下巴冒爱心 `chinHeart`, 猫条爱心 `treatHeart` …) and the 3D target turns them into
- *    its own sprites at its own anchors (head mount, mouth, tail tip). 3D baselines unchanged.
- *  - Not yet: Brain2D does not drive the 3D engine. When it does (rest of B5b), Brain2D's intents reach the
- *    3D Avatar through this same `applyIntent3D`; the mapping table below is the contract for that step.
+ * Status (end of B5b):
+ *  - FX: KuroCatEngine3D emits its semantic FX through `applyIntent3D` (same cues as Brain2D: 头部打喷嚏
+ *    `sneeze`, 下巴冒爱心 `chinHeart`, 猫条爱心 `treatHeart` …); the 3D target turns them into its own sprites at
+ *    its own anchors and draws the same number of jitter randoms as 2D (FX_JITTER_DRAWS, B5b-3).
+ *  - Mood core: the shared src/brain/mood.ts (sleep / curious / cross / idle scheduler) runs on the 3D engine
+ *    and its intents (zzzAt, tailThumpStart, pace) come through here.
+ *  - Not yet (B5c): scruff / dizzy / boop / chin / tail-poke / treat / peek / privacy and the input handlers
+ *    are still the 3D engine's own copy; Brain2D as a whole does not drive the 3D engine yet.
  *
  * Mapping (v3 intent → 3D):
  *  | intent                | 3D                                                     | note |
@@ -22,7 +24,7 @@
  *  | spriteCue             | (none: no sprite avatar in 3D)                         | |
  *  | nameTagGlint          | nameTag3d.triggerGlint(); kickTag(k)                   | |
  *  | tailThumpStart        | thumpPhase = 0                                         | |
- *  | zzzAt                 | nextZ = at (converted to the 3D seconds clock)         | time base → B5b-6 |
+ *  | zzzAt                 | nextZ = at (3D brain clock = elapsed seconds)          | time base → B5b-6 |
  *  | keyVisualsReset       | desk.releaseAllKeys()                                  | |
  *  | keyVisualRelease      | desk.releaseAllKeys() (3D has no per-key release yet)  | |
  *  | treatStatus           | onTreatUpdate(status)                                  | |
@@ -50,7 +52,7 @@ export interface Port3DTarget {
   playSfx(cue: SfxCue): void;
   nameTagGlint(kick: number): void;
   restartThump(): void;
-  /** Next Zzz time on the Brain clock (ms); the target converts to its own time base. */
+  /** Next Zzz time on the 3D brain clock (elapsed seconds until B5b-6 moves 3D to the ms clock). */
   setNextZzzAt(atMs: number): void;
   releaseAllKeyVisuals(): void;
   treatStatus(status: TreatStatusSnapshot): void;
