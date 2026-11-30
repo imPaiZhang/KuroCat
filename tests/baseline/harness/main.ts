@@ -12,7 +12,7 @@ import type { CatSkinConfig } from '../../../src/catSkins';
 import { BUILTIN_WEB_CATS } from '../../../website/src/builtinCats';
 import { SCENARIOS, scenarioById, type Scenario, type Step } from './scenarios';
 import { captureState, discreteFields, fnv1a64, readPath, type LegacyView } from './state';
-import { LEGACY_KEYS_2D } from './legacyKeys';
+import { LEGACY_KEYS_2D, LEGACY_KEYS_3D, RETIRED_KEYS_3D } from './legacyKeys';
 
 export const HARNESS_VERSION = 2;
 
@@ -262,13 +262,18 @@ async function runUnit(unit: string): Promise<UnitResult> {
   let cpIdx = 0;
   const sampleFields = is3d ? SAMPLE_3D : SAMPLE_2D;
   // P1/B3+: 2D state split into engine + Scene2D (B3) + Brain2D (B4a); hash the original engine field layout.
-  const legacyView: LegacyView | undefined = is3d ? undefined : { keys: LEGACY_KEYS_2D, parts: [engine.scene2d, engine.brain] };
+  // P1/B5: 3D uses a legacy view too (same key order as B4c), so 3D brain fields retired by 拍板 9 keep their slot.
+  const legacyView: LegacyView = is3d
+    ? { keys: LEGACY_KEYS_3D, parts: [], retired: RETIRED_KEYS_3D }
+    : { keys: LEGACY_KEYS_2D, parts: [engine.scene2d, engine.brain] };
   // Sample columns use legacy paths too ('asleep', 'idleAct.kind' …): resolve the root object the same way.
   const sampleRoot = (p: string): any => {
-    if (!legacyView) return engine;
     const k = p.split('.')[0];
     if (Object.prototype.hasOwnProperty.call(engine, k)) return engine;
-    return legacyView.parts.find((o) => o != null && Object.prototype.hasOwnProperty.call(o, k)) ?? engine;
+    const part = legacyView.parts.find((o) => o != null && Object.prototype.hasOwnProperty.call(o, k));
+    if (part) return part;
+    if (legacyView.retired && Object.prototype.hasOwnProperty.call(legacyView.retired, k)) return legacyView.retired;
+    return engine;
   };
 
   const hashes: string[] = [];
