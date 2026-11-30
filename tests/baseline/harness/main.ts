@@ -5,6 +5,7 @@ import { KuroCatEngine } from '../../../src/catEngine';
 import { KuroCatEngine3D } from '../../../src/catEngine3d';
 import { AgentCompanionController } from '../../../src/agentCompanion';
 import { applyPetInteraction } from '../../../src/petInteraction';
+import { PetHost2D, PetHost3D } from '../../../src/pet/host';
 import { buildNameTagConfigForCat } from '../../../src/catNameTag';
 import { DEFAULT_TAIL_KEY_IDS } from '../../../src/tailKeyTypes';
 import type { CatSkinConfig } from '../../../src/catSkins';
@@ -198,23 +199,28 @@ async function runUnit(unit: string): Promise<UnitResult> {
   await document.fonts.ready;
 
   const skin = skinFor(skinId);
+  // Raw engine: frame driving (private update/render) + state capture only.
+  // Every public call a real entry point makes goes through the PetHost Facade (P1 · B2).
   let engine: any;
+  let host: any;
   if (!is3d) {
     engine = new KuroCatEngine(canvas);
-    engine.setCatAppearance(skin.id, skin);
+    host = new PetHost2D(engine);
+    host.setCatAppearance(skin.id, skin);
     if (skin.id === 'dafeiyu') {
       const sprites = engine.dafeiyu.ensureSprites();
       await waitImages(Object.values(sprites));
     }
   } else {
     engine = new KuroCatEngine3D(canvas, { embedded: false });
-    engine.showKeyBubbles = true;
-    engine.setRenderStyle('3d');
-    engine.setCatSkin(skin);
-    engine.setCollar('none');
+    host = new PetHost3D(engine);
+    host.showKeyBubbles = true;
+    host.setRenderStyle('3d');
+    host.setCatSkin(skin);
+    host.setCollar('none');
   }
-  engine.setHeadphones(false);
-  engine.setNameTag(
+  host.setHeadphones(false);
+  host.setNameTag(
     buildNameTagConfigForCat({
       catId: skin.id,
       customCatName: skin.name,
@@ -224,26 +230,25 @@ async function runUnit(unit: string): Promise<UnitResult> {
       locale: 'zh-CN',
     }),
   );
-  engine.setTabletActive(false);
-  engine.setGamepadActive(false);
-  engine.setGameActive(false);
-  engine.setTrackpad(false);
-  engine.onTrackpad([]);
-  engine.setKeyboardConfig(layout, orient, false);
-  engine.setTailKeyConfig('smart', [...DEFAULT_TAIL_KEY_IDS]);
-  engine.setPrivacyMode(false);
-  engine.setEyeGazeMode('screen');
-  engine.setFpsCap(0);
-  engine.resize();
+  host.setTabletActive(false);
+  host.setGamepadActive(false);
+  host.setGameActive(false);
+  host.setTrackpad(false);
+  host.onTrackpad([]);
+  host.setKeyboardConfig(layout, orient, false);
+  host.setTailKeyConfig('smart', [...DEFAULT_TAIL_KEY_IDS]);
+  host.setPrivacyMode(false);
+  host.setEyeGazeMode('screen');
+  host.setFpsCap(0);
+  host.resize();
 
-  engine.onInteractionSync = (ev: any) => logEv('cb.interactionSync', ev);
-  engine.onTreatUpdate = (st: any) => logEv('cb.treatUpdate', { phase: st?.phase, fed: st?.fedCount, active: st?.active });
-  engine.onDeepSleep = () => logEv('cb.deepSleep');
+  host.onInteractionSync = (ev: any) => logEv('cb.interactionSync', ev);
+  host.onTreatUpdate = (st: any) => logEv('cb.treatUpdate', { phase: st?.phase, fed: st?.fedCount, active: st?.active });
+  host.onDeepSleep = () => logEv('cb.deepSleep');
 
   const agent = new AgentCompanionController({
     bubbleEl,
-    getTarget: () => engine,
-    is3DTarget: () => is3d,
+    getTarget: () => host,
     allowSound: () => true,
   });
 
@@ -284,56 +289,57 @@ async function runUnit(unit: string): Promise<UnitResult> {
   };
 
   const applyStep = (s: Step) => {
-    const has = (m: string) => typeof engine[m] === 'function';
+    const has = (m: string) => typeof host[m] === 'function';
     switch (s.op) {
       case 'kd':
-        engine.onKeyDown(s.vk, Boolean(s.repeat));
+        host.onKeyDown(s.vk, Boolean(s.repeat));
         agent.notifyRealUserInput();
         break;
       case 'ku':
-        engine.onKeyUp(s.vk);
+        host.onKeyUp(s.vk);
         break;
       case 'mm':
-        engine.onGlobalMouseMove(s.nx, s.ny);
+        host.onGlobalMouseMove(s.nx, s.ny);
         agent.notifyRealUserInput();
         break;
       case 'md':
-        engine.onMouseDown(s.button);
+        host.onMouseDown(s.button);
         agent.notifyRealUserInput();
         break;
       case 'mu':
-        engine.onMouseUp(s.button);
+        host.onMouseUp(s.button);
         break;
       case 'wheel':
-        engine.onMouseWheel(s.delta);
+        host.onMouseWheel(s.delta);
         break;
       case 'cursor':
-        engine.onWindowCursor(s.relX, s.relY, s.over);
+        host.onWindowCursor(s.relX, s.relY, s.over);
         break;
       case 'cursorZone': {
         const p = zonePoint(s.zone, s.dx, s.dy);
-        if (p) engine.onWindowCursor(p.relX, p.relY, true);
+        if (p) host.onWindowCursor(p.relX, p.relY, true);
         else logEv('harness.skip', { op: 'cursorZone', zone: s.zone });
         break;
       }
       case 'call':
-        if (has(s.m)) engine[s.m](...(s.args ?? []));
+        if (has(s.m)) host[s.m](...(s.args ?? []));
         else logEv('harness.skip', { op: 'call', m: s.m });
         break;
       case 'trigger':
         if (has(s.m)) {
-          if (s.durMs === undefined) engine[s.m]();
-          else engine[s.m](is3d ? s.durMs / 1000 : s.durMs);
+          // Facade unit is ms for both engines; PetHost3D converts to seconds.
+          if (s.durMs === undefined) host[s.m]();
+          else host[s.m](s.durMs);
         } else logEv('harness.skip', { op: 'trigger', m: s.m });
         break;
       case 'set':
-        engine[s.field] = s.value;
+        host[s.field] = s.value;
         break;
       case 'agent':
         agent.handleEvent(s.ev as any);
         break;
       case 'pet':
-        applyPetInteraction(engine, is3d, s.ev as any);
+        applyPetInteraction(host, s.ev as any);
         break;
     }
   };

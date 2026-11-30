@@ -1,5 +1,6 @@
 import './style.css';
 import type { PadPoint } from './trackpad';
+import { PetHost2D, PetHost3D, type PetHost } from './pet/host';
 import { syncDeskOptions } from './deskOptions';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
@@ -36,7 +37,7 @@ import {
   type KeyboardLayoutId,
   type KeySpec,
 } from './keyboardLayout';
-import type { CollarColorId, KuroCatEngine3D } from './catEngine3d';
+import type { CollarColorId } from './catEngine3d';
 import type { HandoverStageGeometry, HandoverStageHost } from './handoverStage';
 import { TREAT_FLAVORS, type TreatFlavor, type TreatStatusSnapshot } from './treatTypes';
 import {
@@ -270,7 +271,7 @@ const treatHudPillEl = document.getElementById('treat-hud-pill') as HTMLDivEleme
 const treatHudDotEl = document.getElementById('treat-hud-dot') as HTMLSpanElement | null;
 const treatHudTextEl = document.getElementById('treat-hud-text') as HTMLSpanElement | null;
 const treatHudBarFillEl = document.getElementById('treat-hud-bar-fill') as HTMLSpanElement | null;
-const engine = new KuroCatEngine(canvas);
+const engine = new PetHost2D(new KuroCatEngine(canvas));
 const isTauriRuntime = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 const stageHost: HandoverStageHost | undefined =
   isTauriRuntime && isWindowsPlatform()
@@ -327,7 +328,7 @@ function normalizeTreatFlavor(raw: string | undefined): TreatFlavor {
   return 'tuna';
 }
 
-function getActiveTreatEngine(): KuroCatEngine | KuroCatEngine3D {
+function getActiveTreatEngine(): PetHost {
   return active3d && engine3d ? engine3d : engine;
 }
 
@@ -454,7 +455,7 @@ function startTreatModeDesktop(flavor?: string): void {
 engine.onTreatUpdate = (st) => handleTreatEngineUpdate('2d', st);
 
 // Lazy-loaded Three.js 3D engine (NEVER imported when user stays in 2D mode -> +0 MB overhead!)
-let engine3d: KuroCatEngine3D | null = null;
+let engine3d: PetHost3D | null = null;
 let loading3dPromise: Promise<void> | null = null;
 let dispose3dTimer: number | null = null;
 const IDLE_3D_DISPOSE_MS = 8000;
@@ -761,7 +762,6 @@ function scheduleAgentBubbleLayout(immediate = false): void {
 const agentCompanion = new AgentCompanionController({
   bubbleEl: agentBubbleEl,
   getTarget: () => (active3d && engine3d ? engine3d : engine),
-  is3DTarget: () => Boolean(active3d && engine3d),
   allowSound: () =>
     settings.soundEnabled !== false &&
     !settings.soundMuted &&
@@ -1051,7 +1051,7 @@ function activateRenderEngine(): void {
         if (canvas3dDirty) {
           replaceCanvas3d();
         }
-        const created = new KuroCatEngine3D(canvas3d, { embedded: false, stageHost });
+        const created = new PetHost3D(new KuroCatEngine3D(canvas3d, { embedded: false, stageHost }));
         if (created.isContextLost()) {
           created.dispose();
           replaceCanvas3d();
@@ -2539,7 +2539,7 @@ async function bootstrap(): Promise<void> {
 
   await listen<PetInteractionEvent>('kuro-pet-interaction', (ev) => {
     if (!ev.payload || privacyActive) return;
-    applyPetInteraction(active3d && engine3d ? engine3d : engine, Boolean(active3d && engine3d), ev.payload);
+    applyPetInteraction(active3d && engine3d ? engine3d : engine, ev.payload);
   });
 
   await listen<string>('kuro-peek-edge', (ev) => {

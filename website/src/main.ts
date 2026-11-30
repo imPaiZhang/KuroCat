@@ -18,7 +18,8 @@ import {
   type VisitorOS,
 } from './i18n';
 import { keyboardEventToVk } from './webKeyMap';
-import type { CollarColorId, KuroCatEngine3D } from '../../src/catEngine3d';
+import type { CollarColorId } from '../../src/catEngine3d';
+import { PetHost2D, PetHost3D } from '../../src/pet/host';
 
 const LOCAL_MIRROR_VERSION = 'v5.1.3';
 const LOCAL_MIRROR_VER_NUM = '5.1.3';
@@ -454,8 +455,8 @@ function initPlayground(): void {
   const viewport = document.getElementById('canvas-viewport') as HTMLDivElement | null;
   if (!canvas || !viewport) return;
 
-  const engine = new KuroCatEngine(canvas, { embedded: true });
-  let engine3d: KuroCatEngine3D | null = null;
+  const engine = new PetHost2D(new KuroCatEngine(canvas, { embedded: true }));
+  let engine3d: PetHost3D | null = null;
   let loading3d: Promise<void> | null = null;
   let webgl3dBlocked = false;
   let active3d = false;
@@ -548,7 +549,7 @@ function initPlayground(): void {
     if (canvas3d && !loading3d) {
       loading3d = import('../../src/catEngine3d')
         .then(({ KuroCatEngine3D }) => {
-          engine3d = new KuroCatEngine3D(canvas3d, { embedded: true });
+          engine3d = new PetHost3D(new KuroCatEngine3D(canvas3d, { embedded: true }));
           sync3DState();
           syncRenderEngine();
         })
@@ -970,7 +971,7 @@ function initPlayground(): void {
   document.getElementById('btn-curious-demo')?.addEventListener('click', () => {
     ensureCatForEmotion();
     engine.triggerCuriousDemo(3600);
-    engine3d?.triggerCuriousDemo(3.6);
+    engine3d?.triggerCuriousDemo(3600);
   });
   document.getElementById('btn-cross-demo')?.addEventListener('click', () => {
     ensureCatForEmotion();

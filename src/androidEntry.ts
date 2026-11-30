@@ -1,5 +1,6 @@
 import { KuroCatEngine } from './catEngine';
-import type { CollarColorId, KuroCatEngine3D } from './catEngine3d';
+import type { CollarColorId } from './catEngine3d';
+import { PetHost2D, PetHost3D, type PetHost } from './pet/host';
 import { buildNameTagConfigForCat, type CatNameTagMap } from './catNameTag';
 import { getActiveLocale, setActiveLocale } from './i18n';
 import { DEFAULT_TAIL_KEY_IDS, type KeyboardOrientation, type TailKeyMode } from './tailKeyTypes';
@@ -47,11 +48,11 @@ interface AndroidSettingsPayload {
 
 const canvas = document.getElementById('pet-canvas') as HTMLCanvasElement;
 let canvas3d = document.getElementById('pet-canvas-3d') as HTMLCanvasElement;
-const engine = new KuroCatEngine(canvas, { embedded: true });
+const engine = new PetHost2D(new KuroCatEngine(canvas, { embedded: true }));
 engine.setRenderScale(1.0);
 engine.start();
 
-let engine3d: KuroCatEngine3D | null = null;
+let engine3d: PetHost3D | null = null;
 let loading3dPromise: Promise<void> | null = null;
 let webgl3dUnavailable = false;
 let active3d = false;
@@ -107,7 +108,7 @@ function normalizeRenderMode(raw: unknown): RenderMode {
   return raw === '3d' || raw === '3d-flat' ? raw : '2d';
 }
 
-function getActiveEngine(): KuroCatEngine | KuroCatEngine3D {
+function getActiveEngine(): PetHost {
   return active3d && engine3d ? engine3d : engine;
 }
 
@@ -242,7 +243,7 @@ function activateRenderEngine(prevSkinForHandover?: typeof currentSkin): void {
             loading3dPromise = null;
             if (webgl3dUnavailable) return;
             try {
-              engine3d = new Engine3DCtor(canvas3d, { embedded: true });
+              engine3d = new PetHost3D(new Engine3DCtor(canvas3d, { embedded: true }));
               engine3d.setRenderScale(1.0);
               engine3d.onTreatUpdate = (st) => handleTreatUpdate('3d', st);
               syncEngine3DState();
