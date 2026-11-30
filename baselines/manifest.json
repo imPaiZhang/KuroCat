@@ -1,11 +1,11 @@
 {
- "recordedFrom": "190dda25fbeaebee769118ef1c9fc4ea95f6bcc4",
- "engineSources": "src:fc22d1ed9a24 website/src:ac59f0c41633",
- "recordedAt": "2026-11-30T06:52:02.977Z",
+ "recordedFrom": "f922ad00896548507cf29e578dd9dfa27932eccd",
+ "engineSources": "src:edf7b35b68ca website/src:b6aefb782836",
+ "recordedAt": "2026-11-30T13:57:05.144Z",
  "chromium": "159.0.8154.6",
  "playwright": "1.65.1",
  "dpr": 1,
- "matrixSize": 224,
+ "matrixSize": 238,
  "scenarios": [
   {
    "id": "S01-idle-60s",
@@ -368,6 +368,30 @@
     34
    ],
    "durationMs": 6000,
+   "clock": "day",
+   "layout": "65",
+   "orientation": "cat"
+  },
+  {
+   "id": "S27-cross-tail-keys",
+   "title": "生气时按键：smart 双手占满按第三键 / 连打后 Enter / 鼠标+右手忙；custom、edge 也按 —— 拍板 13：生气一律不出尾巴",
+   "covers": [
+    2,
+    11
+   ],
+   "durationMs": 9000,
+   "clock": "day",
+   "layout": "65",
+   "orientation": "cat"
+  },
+  {
+   "id": "S28-sleep-status",
+   "title": "托管模式（embedded）入睡与 getSleepStatus 采样：20 s 入睡、上报阈值 20 s；按键唤醒后再采样 —— 拍板 10",
+   "covers": [
+    8,
+    9
+   ],
+   "durationMs": 26000,
    "clock": "day",
    "layout": "65",
    "orientation": "cat"
@@ -1343,7 +1367,7 @@
    "frames": 1440
   },
   "2d/black/S23-agent-actions": {
-   "finalHash": "352f509f85e395a1",
+   "finalHash": "00a66e3f61493998",
    "checkpoints": [
     [
      800,
@@ -1355,23 +1379,23 @@
     ],
     [
      7200,
-     "a68decbf837344aaf3e41a32c4e257fc2a973744d7cb8b93173cbe648554d989"
+     "96cd0a1202a75fd19c690cdde2695e6b185ba800f59eeee269afb071023c357f"
     ],
     [
      10400,
-     "937cd524471d08b148ecb97c9b545e23731522a79643785d20f6f6e5d72ff2f2"
+     "dbf22720dc236965446db6f3d500470f0b823e82070b260dfdb035195aec65a8"
     ],
     [
      13600,
-     "3f73258055e597a377cfc221069af375059976bad28073f88f6060b80a2a7822"
+     "ce9a83045a8efa880ca2394b26a16409e0d9fa98a0bc36dde99ede7e8c75caef"
     ],
     [
      16800,
-     "d3003a436fb1fca2678cbbe5054ca77c876553cd70cb86ac968b00cd09af8b0a"
+     "a1c875911c0243b1d8edadb98b1d87ca5c5ee778da1d96b8319e2fdaeb80a7c5"
     ],
     [
      20000,
-     "bab30223a12cc549ff4371ee8d991a7ad4fcf8c884a818ac8a0755813da48266"
+     "fa9f7ef1d98dc89a112d7bd2211dc0cb89511b16cbceb0ff75989e5d34e1095b"
     ],
     [
      23200,
@@ -1387,14 +1411,14 @@
     ],
     [
      32800,
-     "93a3ee5f84a960c83940fe2ead6712b5d5bc3d6d096c602c88e0e9a05f816ffb"
+     "71afee88caac7bda479a2ecb957ad7b7e7254a4704563a0abdb634bc0a13fa00"
     ],
     [
      35900,
      "3442bd2361778065f09f59895684639127d3af64ff50140207269bc4eec2fbe0"
     ]
    ],
-   "events": 204,
+   "events": 202,
    "frames": 2160
   },
   "2d/black/S24-emotions": {
@@ -1505,6 +1529,72 @@
    ],
    "events": 98,
    "frames": 360
+  },
+  "2d/black/S27-cross-tail-keys": {
+   "finalHash": "1ddbdcd698611a17",
+   "checkpoints": [
+    [
+     500,
+     "4e38d03108f5051a32e17bac2eaa33a65d898f16e97e4ee34c10f52595e72b45"
+    ],
+    [
+     800,
+     "988205ef1eada22c92551694ffb98c5dd9ac66452195c371a9638959849dbdea"
+    ],
+    [
+     1700,
+     "68c712be459aa8075c33755cb4bfc6246de75ea64ebf1b71262549f770c1c4e8"
+    ],
+    [
+     2600,
+     "a67120e0c8743e4a7fb5a3847d2b6cfbeffeb761b61501f930f73b6e7db68832"
+    ],
+    [
+     3400,
+     "d67f22ad4cd20e34143edb85a458c484901c2249aca1046b01e828e8e21512a3"
+    ],
+    [
+     3900,
+     "cc742a084270a57cd802fc20fea5250fbe855658fedc50b53e960c0f943fb239"
+    ],
+    [
+     5000,
+     "b67c1b78040b640b3e7d8f38204a288f3d2251203c052cc550ea0b2ab7c0176e"
+    ],
+    [
+     8900,
+     "e3b024d7693f58473e5f318791de60db824b8d9af04ce50504374316c60d457a"
+    ]
+   ],
+   "events": 193,
+   "frames": 540
+  },
+  "2d/black/S28-sleep-status": {
+   "finalHash": "9a8988f665bac1b3",
+   "checkpoints": [
+    [
+     1000,
+     "4d095f042692152a2bd5c6910de22fa6d3961e4cdcfdf64f126cf400bb0a1523"
+    ],
+    [
+     19500,
+     "e42ed90646af496a8a46740db90415d2841ce01c48e38d91ad3e3ff9ed5d3df2"
+    ],
+    [
+     21500,
+     "6c1543e97bc5be5cbbd1bcc02208d8bd1e8203f830b4e33e030c202ec5c6ee43"
+    ],
+    [
+     23100,
+     "c2aef82334852c3555c9e4d48b579dd09ebdb50ed899791d83f94b0a5715d672"
+    ],
+    [
+     25900,
+     "76cc5a7bba2cc0e709945e9c9b9cbc09c01cdd38b72826586503e310c34f0c26"
+    ]
+   ],
+   "events": 114,
+   "frames": 1560
   },
   "2d/dafeiyu/S01-idle-60s": {
    "finalHash": "579758bf7b3fae11",
@@ -2638,6 +2728,72 @@
    "events": 52,
    "frames": 360
   },
+  "2d/dafeiyu/S27-cross-tail-keys": {
+   "finalHash": "a16cc62f6e4cf974",
+   "checkpoints": [
+    [
+     500,
+     "eb1872b74e25da334302abc0bebd968dbd4d8350584f3ee49a1da50b296ce4ce"
+    ],
+    [
+     800,
+     "06df8ba2408185122532b515da12ef327ef05f66e6aee07420a207b07ef2a3f2"
+    ],
+    [
+     1700,
+     "d1306910fd46dec42a1c7dae6961bad421866ce6dcb2c3f52b3692106d1a3aa5"
+    ],
+    [
+     2600,
+     "350d62fe8aeed8e3f38db74d3b2ef611dd1ad97846104558edeb588df585b98a"
+    ],
+    [
+     3400,
+     "ea0055a08e5f476ad0bee89de33cf03ba42de5762279de30d10fe38013636c50"
+    ],
+    [
+     3900,
+     "9ac99ca1df400a528b79b6ae331b36c3d26b17c73f5eb67cb883f24aa59f57bc"
+    ],
+    [
+     5000,
+     "01a1f73f5dd1b16c6ca0c5562c5b52e27b6d39b14896e5a16a47b6986ee46d73"
+    ],
+    [
+     8900,
+     "da3cd5d940aa2c9e5707e9c1c036f811e08dd0b2030267b3e6b1adc1bade8c72"
+    ]
+   ],
+   "events": 101,
+   "frames": 540
+  },
+  "2d/dafeiyu/S28-sleep-status": {
+   "finalHash": "5872ec22e473929c",
+   "checkpoints": [
+    [
+     1000,
+     "98de3e414a2fe31e653901fe5d350fea8f9570ca766f8ee1ad91de3b7852f9c1"
+    ],
+    [
+     19500,
+     "3a3411f34118b0563875365fdf80692068df19c44785e3459c4cf801f522b856"
+    ],
+    [
+     21500,
+     "37242130efd9ff64cff0cd8925cfd5fc5ad492ba8e018ee75307a5a8a1979544"
+    ],
+    [
+     23100,
+     "028a094acf2ac1caa84b49cd8c94469d801e27e6b7f88017a446ed859e75d942"
+    ],
+    [
+     25900,
+     "069d5d2a49a8bb3e42dfebff48777929841040d41a28003051a476e08d2618c6"
+    ]
+   ],
+   "events": 54,
+   "frames": 1560
+  },
   "2d/orange-tabby/S01-idle-60s": {
    "finalHash": "ad4747296bbd54a3",
    "checkpoints": [
@@ -3607,7 +3763,7 @@
    "frames": 1440
   },
   "2d/orange-tabby/S23-agent-actions": {
-   "finalHash": "f1eb860738a0470e",
+   "finalHash": "053b099cb31746d2",
    "checkpoints": [
     [
      800,
@@ -3619,23 +3775,23 @@
     ],
     [
      7200,
-     "163b9fc4c53af49e9e425c2f071cb590d5810a971c1ad82a92f94b6701c906a2"
+     "850eacb8b3cddd222db3eee3b038c3ad5f813c1833a6736e946316a374ba00e1"
     ],
     [
      10400,
-     "d30414472f945e66f9d57759f9b6494a20f465d75854ff3e54c51885b1d61525"
+     "a95611066dd64a9183070b8b4176fb1d4b77391e6a9beaf13776f883c62105cf"
     ],
     [
      13600,
-     "d3309480e23900ab6196acb535fdfaa6e107140bb49cc4ac55b1589f5b6167f3"
+     "c8b4f34eddac80fb66e87934890167666d69b0c73aa40c27877bcb192bf646ef"
     ],
     [
      16800,
-     "ca11b833144132c47353ad09feb0ffeb12b4550bcc8acd0bef7b6fee29450227"
+     "f054b10f8373733ea9bf6380688c20d6d9f6a7584f9de7d0e18cbfae815e902f"
     ],
     [
      20000,
-     "29e21f9de9b24d2a2511e06ffd973790aa1a235684e80de12954c065f8225b6a"
+     "fa99ecd3994442ec4796c8cc6ea06ebaccbfab315aad9a65a40f3ecbadb54388"
     ],
     [
      23200,
@@ -3651,14 +3807,14 @@
     ],
     [
      32800,
-     "05fe05361f2894e3ac0fa964eddd907c840a7b11218478ed2f7bd5c0d9ced582"
+     "71ca63264016612b462bcc74ecd47852afd578f18fa736be1938b4f4d46336d8"
     ],
     [
      35900,
      "c82cdfb969e2867b4e2c82fccd4997f6a0a0484559075e5e3b5bdbed7d9371f8"
     ]
    ],
-   "events": 197,
+   "events": 200,
    "frames": 2160
   },
   "2d/orange-tabby/S24-emotions": {
@@ -3769,6 +3925,72 @@
    ],
    "events": 98,
    "frames": 360
+  },
+  "2d/orange-tabby/S27-cross-tail-keys": {
+   "finalHash": "ac5b727ff75ece96",
+   "checkpoints": [
+    [
+     500,
+     "396f17a6acd96e02c8dfea784f227d0524ee4f4b15b6471b933b6052809296e9"
+    ],
+    [
+     800,
+     "52ed6f21c52dcf87d6b4bee934e7b2093fa2dae2340440e7eb26be251e945139"
+    ],
+    [
+     1700,
+     "0c247ba46a49e0902618d89013846209e62aa2d15e2662dc11fdb734d4b040dc"
+    ],
+    [
+     2600,
+     "0b873528e2cf7c3cbde2ae9925a12d7c59a918658492530437f24c0217ad80ea"
+    ],
+    [
+     3400,
+     "7c6d20eee96cab9c14425a7ac382a9b639f40dc973614c92564f331e3082275a"
+    ],
+    [
+     3900,
+     "6ff4077128b9624a9be5c800aea6198c25e7bd1c86951dfdc1baa5eae137fb04"
+    ],
+    [
+     5000,
+     "71618572fd43a6f1ce63756f8cd43621406f505859a0bca99e00cd7fb04a44cd"
+    ],
+    [
+     8900,
+     "d57a5d66d87310c02c877f21834b3a933f60ce14c9a97cc92e3390986715961a"
+    ]
+   ],
+   "events": 193,
+   "frames": 540
+  },
+  "2d/orange-tabby/S28-sleep-status": {
+   "finalHash": "99a60530f9bdd1b8",
+   "checkpoints": [
+    [
+     1000,
+     "8e97373ece6389d7dbb59822e1f5f3fb355041458c0d93e8dad42ebc76e01cc7"
+    ],
+    [
+     19500,
+     "10245e4a93148cc0455d5e2fb3423c269ddffacddb436d2cf18fdef34c3d1d12"
+    ],
+    [
+     21500,
+     "148b162c87ad5396f3a544033ac52c45820936d980e63153ff920b02db4a663f"
+    ],
+    [
+     23100,
+     "7f317519f6068174cbca62f29e6d556516ffe7a41e262767891616b817de33a3"
+    ],
+    [
+     25900,
+     "34d300e63f540a985e6ee95e58f0d1696ba22b299988d68099fd7939122668b8"
+    ]
+   ],
+   "events": 112,
+   "frames": 1560
   },
   "2d/ragdoll/S01-idle-60s": {
    "finalHash": "f3c0d11ad63afdf0",
@@ -4739,7 +4961,7 @@
    "frames": 1440
   },
   "2d/ragdoll/S23-agent-actions": {
-   "finalHash": "6ecfab3e6ee1d71c",
+   "finalHash": "a2bedce3d039f151",
    "checkpoints": [
     [
      800,
@@ -4751,23 +4973,23 @@
     ],
     [
      7200,
-     "71eb77f2d7a482cf17733cf00ec7c6bb43c3df72e7447c3b5761785bf012e42d"
+     "79dcb2b82dd8f4e38c1daf6b71f188e24326d6f052094daf27ef0172ef147e5e"
     ],
     [
      10400,
-     "ff5d2716d9436656bc0a7b7a052f4076ee8b479770df36b821b0bb786e100e79"
+     "68b78229a739a5131a500ea411ec9df138b338597bb6a5c922fbc5671d9cd8ba"
     ],
     [
      13600,
-     "8db28a012c2d0ff1c91279d45307a724528ffa0ed0436de0844ad405ff1b1762"
+     "b56f88f53a246208c5223ae463d3f14f82ee1dd5d8ec9afc71e00fff0616584b"
     ],
     [
      16800,
-     "1d064f8848ff16a34fa3d40760c86303d632d3ed67a554d399d91d2a86e74500"
+     "ca7586f6c5b4943bdb0aedd5fc30c1ab02f49177b2ae9fa92d8a21f48716f4c1"
     ],
     [
      20000,
-     "c685799f8c3be921cedd935362679c644749a7d6a6074c16aa0b0bf76bd0e923"
+     "083dce155c148a1a8c5a90b2eb053c212c15c6dea0856d9c5dbc6d0b27402390"
     ],
     [
      23200,
@@ -4787,10 +5009,10 @@
     ],
     [
      35900,
-     "8531ade39fc211a349a3c8c5577a65fdc222267309af4378b95e25cf89cd2067"
+     "0a62fc900b4a5200261ee68c2b3fe363e44497c28e8244f18942bd6a6537a03e"
     ]
    ],
-   "events": 202,
+   "events": 196,
    "frames": 2160
   },
   "2d/ragdoll/S24-emotions": {
@@ -4902,12 +5124,78 @@
    "events": 98,
    "frames": 360
   },
-  "3d/black/S01-idle-60s": {
-   "finalHash": "c604a7c71b963a6e",
+  "2d/ragdoll/S27-cross-tail-keys": {
+   "finalHash": "d27795266cdd4304",
+   "checkpoints": [
+    [
+     500,
+     "5472b39d22f308d09bbd2859d9b76ccaefea1bb143ab8acfab6318677fe1d8f2"
+    ],
+    [
+     800,
+     "ad5151443f51406eee16ad11a8238aefaf35890bf6b7f0b5b98737820b199101"
+    ],
+    [
+     1700,
+     "6484ee8b093ba8fe36c406aa42008a44236301aac230640c8a779bc1c919b9c9"
+    ],
+    [
+     2600,
+     "0b3d2f8627458665d332fbae968a7641e955e1ea7bf470b130b4e018f1c34738"
+    ],
+    [
+     3400,
+     "49a44141bdf3be95da131dba5d645ee58e1ed8ee12a924c8ca494327e21fa368"
+    ],
+    [
+     3900,
+     "affe252d5684484592a525bb02475a851a9c1d445841030aee4aa514f9ee14f5"
+    ],
+    [
+     5000,
+     "1cc1dc16de86f434bea3adadcf39ba4f14011afa7c98c419e99c1c7be6726921"
+    ],
+    [
+     8900,
+     "b40f924efa4367ad6b98e65286d02fb7b4c294b9e25118d8f9c6c72abda2b31d"
+    ]
+   ],
+   "events": 191,
+   "frames": 540
+  },
+  "2d/ragdoll/S28-sleep-status": {
+   "finalHash": "3c6d6367877e6c7a",
    "checkpoints": [
     [
      1000,
-     "c2329a6b28cbf2304d09a51fd4abfcb9d969b77afe700b8ba0234526b5329101"
+     "73cc37463d5b32a90e628f4b5d6df08bd2b52d70a0a91a32e6cee9ca912cf4b7"
+    ],
+    [
+     19500,
+     "f93d671d4e7ac2793757755be060413a982d40b15ffc39c697e6cd0a949d9b74"
+    ],
+    [
+     21500,
+     "4846ba24a3be9b9b5075591c37575a0c4a0deb942cf8e0abdfcd0c041d8853a5"
+    ],
+    [
+     23100,
+     "c3918a76ce7d24a8002f307935e651336bae4fc9319e1503c0a8d84454fa3b6a"
+    ],
+    [
+     25900,
+     "723da19f6bedddfd74eeb17306768c047ebbcc877ef8a15e84d7fddc7aa730ea"
+    ]
+   ],
+   "events": 114,
+   "frames": 1560
+  },
+  "3d/black/S01-idle-60s": {
+   "finalHash": "3d499599c4634326",
+   "checkpoints": [
+    [
+     1000,
+     "f5a12a4ecbd5f7a61d3c7cd735d656db3bf6abf3b243a6ddf506e1ef2c55af40"
     ],
     [
      10000,
@@ -4938,11 +5226,11 @@
    "frames": 3600
   },
   "3d/black/S01n-idle-night": {
-   "finalHash": "35f0974d05b4b127",
+   "finalHash": "7159e05bbad6eb15",
    "checkpoints": [
     [
      1000,
-     "c2329a6b28cbf2304d09a51fd4abfcb9d969b77afe700b8ba0234526b5329101"
+     "f5a12a4ecbd5f7a61d3c7cd735d656db3bf6abf3b243a6ddf506e1ef2c55af40"
     ],
     [
      10000,
@@ -4965,62 +5253,62 @@
    "frames": 3600
   },
   "3d/black/S02-typing-108-cat": {
-   "finalHash": "b73ba117ca43c63d",
+   "finalHash": "d6d96003a58d16c6",
    "checkpoints": [
     [
      500,
-     "2196a485381dc4abcc062767fd1b113adbfcbf68a6e960318cb05760a78f02da"
+     "19b137403528af0f40f01c92e1b153496ee3841672a72edf4de30ed4e79b99e2"
     ],
     [
      1300,
-     "d09e168292a0949f93c949729820b13b8503eb936e49a74c59c6dde8c6f3c121"
+     "291f35d7733beebd0a284a0858d8466dbf62042f4b0fd8f93240eab3c01fe166"
     ],
     [
      2300,
-     "d9349049711fe3f90a0c6c2777c150a1ec23d091edd535da98b8e31582e24fec"
+     "b49443ab26b7565fa2de23962f8ec663fb1227a787c1fb4974885852dca97a39"
     ],
     [
      3000,
-     "73d355adaef687e54deebe380424dd521f5d2fc57f9e0a539a59a8f6dd0ac19e"
+     "aca5bea0ad92d3e8703287c250809827cd1723916a785907259d54266d87b161"
     ],
     [
      4500,
-     "e787422d85659690a3764e054fef39f77efc0823a776d21b6493658d2d2ac0c7"
+     "3fc1d3872fdbf8eecf072711a36d24d6a7d384647c648314ecfb66b7520ff7bf"
     ],
     [
      6200,
-     "c130a992df8a9499f43509b7e57be13b85a3da6f91e6f0ef7ac1a4bfe99bce57"
+     "c1d5d730facad73eb1c0a8f7095c7c3c8d23980cac5418ca8f58413d48e6b2fe"
     ],
     [
      7900,
      "b47751b91567ad6ecc7d5df52bf920d6077b4872884cb3643ad96d149c5827f4"
     ]
    ],
-   "events": 186,
+   "events": 189,
    "frames": 480
   },
   "3d/black/S02-typing-65-cat": {
-   "finalHash": "3b31e9f065c7f643",
+   "finalHash": "d1fcc3c1bc5f8518",
    "checkpoints": [
     [
      500,
-     "0a2ec9155e3915a001bf4691ed4ebac6302ae33c07b2caa0e1937a7e3cf3d05e"
+     "b970b176b8a8b5f2fe62bb2d7699c32df4575bbe0731e2be1d771db572b6f9e3"
     ],
     [
      1300,
-     "42ac03eba4d88f4ce32f790945dde1b5ef615f0e9d8ecdb3a05752805c4e37f2"
+     "8e33c9363083e79b03f8ec9d57fc02f0154c49fe32b850026eace13ed578789b"
     ],
     [
      2300,
-     "8886c007a2a5b7aba6d1b62ffc611298fabb6f84cc6cb3471992bae3add4ce83"
+     "022c7f7249bdee8e9b4fc85b0126f02c32e50a60b931357c59b565b2b481d472"
     ],
     [
      3000,
-     "685f0e6a62f0b7920242a1aac7e53b67ccdf0618adf9986b6031818645d602e2"
+     "629e9fd3f9f8149928c6e1e450d3dd3387402636a02aa5e1bb48c61d0657b110"
     ],
     [
      4500,
-     "1f90be601f7592657b897ff2617c4141195991e851f717c9dd17ca6161ddb59e"
+     "218b5f10379ada519aae39507196add1acc5e212e2510c599b12e9c2cec6cc74"
     ],
     [
      6200,
@@ -5031,11 +5319,11 @@
      "ca5d14f5a2af152356910d750e91c555b33ff8d81a8acf1a5118d36d70423039"
     ]
    ],
-   "events": 185,
+   "events": 187,
    "frames": 480
   },
   "3d/black/S02-typing-65-viewer": {
-   "finalHash": "973cc20ce26cb027",
+   "finalHash": "e770027979dc771a",
    "checkpoints": [
     [
      500,
@@ -5051,11 +5339,11 @@
     ],
     [
      3000,
-     "7d4bcec183f5c518ce69cede862e25683efcef8126025b55bcc0b8fd81ee14d2"
+     "b2b397ac99c25709250d656962e94e403f49b7dbc056204fa46c433f09acc3b7"
     ],
     [
      4500,
-     "f514fbb6d67b31bcba0d3a9cc8e0d7311f9b0cc697f7af0535e4127453aa0129"
+     "c2d3a5cb89217943bfc03b14e3ef5d485f8edbfe4400ed013bfb5713f38cef98"
     ],
     [
      6200,
@@ -5066,66 +5354,66 @@
      "96f8e141caac5a53f4fc4b4e3b435b5d4190350c24b7135ecdfc119f2477c0b3"
     ]
    ],
-   "events": 186,
+   "events": 189,
    "frames": 480
   },
   "3d/black/S02-typing-98-cat": {
-   "finalHash": "efab6d08389211b3",
+   "finalHash": "f4bb27f3d766d264",
    "checkpoints": [
     [
      500,
-     "ffd3c35ebf20536c3446d3b94c87d17ab53f7187f096f688db435fed2bc6a25b"
+     "b1feed69860f16a20d6d4ed699c5f7df30cf3df04f3d9f38f4cb22bbb69dadaf"
     ],
     [
      1300,
-     "8c88d37a3cd06ce8fe6a7d4d3dd1442caea0e8b8c60accc8f08e5b4f22d3dab5"
+     "693c84aa5dce778a316776f6f27f9e8f913294e0a285e9a2c3254199caf88705"
     ],
     [
      2300,
-     "c8def8f88e4f980e0ff35cd710e46d89eaaa23e65ce06ee35014dff6147581e4"
+     "7764d480574c62c4079f8f2a33b2938bb0daffc3111d7e77226e17151ecf4e56"
     ],
     [
      3000,
-     "104f93eb17571657ffec00c7a299aacf11ba0e6130d0bdda215da873661cebfe"
+     "99cfa3d2346c97af7209662445aff96e286495c66e1d120e654990f6fa5635fa"
     ],
     [
      4500,
-     "6f0f58a14a96153b7e0f855f99769a627848dd6fcb6aa71cac64a29f6ead634d"
+     "f6a606d302ff380c6ad94628a02d5442ccebd7e7ac720c0233f1ff72422b5275"
     ],
     [
      6200,
-     "73c172cdd13310afb70450f6f851a4c815ddc36431e212280da51b65462c8e58"
+     "02093c741f3c637c229d87c5cb20a413bc4e01e1a374334685844feef56e63c4"
     ],
     [
      7900,
-     "5c61536ae2b77d22f305a539290e45f82fd5ebb240fc5ba307b5c7d33c9fef1b"
+     "242bc2a210534947d68860468c1118cf8ea087b78cc4af89777ad266e7ec28f2"
     ]
    ],
-   "events": 185,
+   "events": 188,
    "frames": 480
   },
   "3d/black/S02-typing-macbook-cat": {
-   "finalHash": "cca3d9ca139111e8",
+   "finalHash": "708ac28cb9617297",
    "checkpoints": [
     [
      500,
-     "e94a5beb1b738286971dcf2b25b2c9b6d396c62a22bfee11fab33a4d3d747136"
+     "148be6e8527d7a569a31c4afcacc1e65074636127622ebc23378daff104f0ea1"
     ],
     [
      1300,
-     "f0fa532385f48692ee78218fab579483e237f3ad8819b6ad1c64898730de2847"
+     "06a54fbc1add303a3242a92147ee812c7aa54c5e19f6a6f4ed894243e22b53f0"
     ],
     [
      2300,
-     "3ebdcbe7bdb40b1ae791b987b532ffbe440d7c56381c948c02e3bbdcf5e08d87"
+     "6cfcff853e1764973d7c6f4bff67f9081993616c8a2d192a2a9b97d07345e00e"
     ],
     [
      3000,
-     "0153fcb7d3029f1ea2c992009e9a9110b684a190c93a23a75a6573488d459cdf"
+     "c0c0650e7445632a4f1da570dc4d72938d7363185d681816484ad5a2a6e57d46"
     ],
     [
      4500,
-     "ed606bc9990e0f210bab3b033f96d10a1ea75530b0afa936aea0b3a6682cda50"
+     "2e391b6795826ebffebd82c77571d5875bcc10d6edf61b1e7c4d98633cb8ad85"
     ],
     [
      6200,
@@ -5136,31 +5424,31 @@
      "83437e60d40dc778b8a9698a8329534b4a307cfac8185626d73809e1e8598ee8"
     ]
    ],
-   "events": 185,
+   "events": 187,
    "frames": 480
   },
   "3d/black/S03-tail-keys": {
-   "finalHash": "b45072c12d260eee",
+   "finalHash": "3c7f4eb61c41461a",
    "checkpoints": [
     [
      400,
-     "939b2e9ea1d5d443e4ac048dbfb2f118c42648cfc310324438309d126f3b65d5"
+     "be7b478e1253789eaaf30ca62fef16e356ac6249330ff46f79dff7c8e1219030"
     ],
     [
      1600,
-     "83b46ac7b3f2b336a20df7d9352d5302a35a1fa1491693714000a8e88db043a1"
+     "f6e82a6610a3fbbcad98b879e091da50646c7f71d7a8c6bd26ef251d58d4ea0a"
     ],
     [
      2800,
-     "e63eff77b1bc4b5a266a6d71b50989983be4519d4e64b26c57709b84ee9584d3"
+     "7b98a4c37ac2a0afaf632c464d3cec44a22854862cd4a7b497b45db610cd9435"
     ],
     [
      3300,
-     "fc09fb8379ad12f02d06c0e6ba87ce0d10607bed907777f3f3cecbd287fce76c"
+     "d906237639406cf1fe105db02aaa344a0768704843e62b8e10df4ae9207d9490"
     ],
     [
      4600,
-     "c5a668ec653e77830a88c884232bff93e9ca3f7198d362d0c2357f0202acea30"
+     "f1f566265d7c52f3ab34bc70a70c985c294be2b58f9ba321f5cb955afbfd1791"
     ],
     [
      6400,
@@ -5176,18 +5464,18 @@
     ],
     [
      13000,
-     "3f3d924f7f40bf48005ecc916b6f46ad975dfe8b6ea06c1c9cbd73527f8d3366"
+     "ef3a20b263ed7da301ff1a955f6956ec01d092b964e4fe7cd95f2a1abff4aa2e"
     ],
     [
      15900,
      "ed0e7dd25d447f0f8653f56aebd641bd35ac2c1262bf6f259fd93178f068fe30"
     ]
    ],
-   "events": 252,
+   "events": 255,
    "frames": 960
   },
   "3d/black/S04-mouse": {
-   "finalHash": "b9015ca7a65a87cf",
+   "finalHash": "2cce94c18c9e34bb",
    "checkpoints": [
     [
      800,
@@ -5199,19 +5487,19 @@
     ],
     [
      2250,
-     "2ae225ece842b6301b076ba7480c93ff9776b4ef7b0e01ebb7a988f27a9b0e8e"
+     "95b30d6b3b030c252a6cfbbe77786104c3b46cc537526bb80efb3cf5a467adef"
     ],
     [
      2750,
-     "c0cbfbcfa6644b852e0f4dfb7e63ded542e81e820e1e04be09f7b08561a57795"
+     "5835512349324f3c56235bc6ecaa20d97e724cb353aea933d3084a7f740a827f"
     ],
     [
      3700,
-     "cd5894cca20e6c353b8d4185d239661c91f59f1c311d3c5c39c4762ddd680eef"
+     "7901ad84021deebe394d226b80b2a8230130aa9fa0d827cb4e8615d2a418a631"
     ],
     [
      5000,
-     "1ab25724313bfa01570f1ab336515f4024c2d182f2c10d216a97c1b3643926ce"
+     "952d092a23096e8f7983bc100416daa96736d2401d50fea51f9e4606d3e049f1"
     ],
     [
      10000,
@@ -5230,7 +5518,7 @@
    "frames": 1200
   },
   "3d/black/S05-type-mouse": {
-   "finalHash": "84c144348996e07b",
+   "finalHash": "90a523af503c697e",
    "checkpoints": [
     [
      1000,
@@ -5238,30 +5526,30 @@
     ],
     [
      1650,
-     "125d3d1c0519ff5bb1b4a2a25ef9404366d9f2b4cea23e63fd669a0fa7924032"
+     "84b807a7c98863f5d754f07188005e63553d35f4557e897cd25ab906cbd259e0"
     ],
     [
      2150,
-     "33ff524084d68d204407547d0a63887a6ec1686df6b6c657513fe7a2818f70d6"
+     "f2765c754554bdd2549b88f497fe4c81df6ba67c6fdd60660670d8ac34535567"
     ],
     [
      3650,
-     "2c8a34dc786457eb886f6eaa04eef039abd015739bea015ace7268a7780b8f82"
+     "a4366fdde6fe487f0b9e4198741de789c31b16a65ab47e49503465ad4958ad91"
     ],
     [
      4300,
-     "8851896fdab3f400da7d22be1a3e77431155fef3da604d344c36f99c7d8e359d"
+     "4869f7e82110a40596a61dc6e94d2ceee18889ad8ca14c14ec235ca0d21152f1"
     ],
     [
      5900,
-     "22c3f330e6aa29545e6d0e6e920a04ab95c25d40117502f64d18ba0ec14da9cb"
+     "e6be6cfad3e899d225653b1fdfc13ffc86a41218e04fbb0f5957c39e5ee07213"
     ]
    ],
    "events": 115,
    "frames": 360
   },
   "3d/black/S06-trackpad": {
-   "finalHash": "79ba882248949bd5",
+   "finalHash": "8b8eac5aa5d56fac",
    "checkpoints": [
     [
      1000,
@@ -5269,26 +5557,26 @@
     ],
     [
      2600,
-     "15e1294b2d03bb11fc34491cc64ec21bd0f543a58365bc6b084716965c0024d5"
+     "e041d98cf414b326e0e8b07c3b0e1f105a20c34e4e791446ee085a01479d2f92"
     ],
     [
      3350,
-     "6fed26ea78e28a2edf59efdfb11f18a0f326dc441c62e8b5c51d54569208f6c2"
+     "a1845fc1550f20ee540cf3ecb1a138f683780a7057eedbcb91ebb4ea46b4479d"
     ],
     [
      3850,
-     "dcfc5be149f70260096f3affd13535bf5593ca78750946e60dec74fb49dd4c3d"
+     "005858897b827b614fc33b880c60376d8c84344ec24a93a725e62e0738b09c7f"
     ],
     [
      5900,
-     "8d2705dc986e1ce24543e65785d5846a1af5e7a06b0528b49ebe5aa4cf316a9f"
+     "6bc0ae1782a845a1108c8e803f2537695b8543069fbcda60e4210b120d1121dc"
     ]
    ],
    "events": 88,
    "frames": 360
   },
   "3d/black/S07-tablet": {
-   "finalHash": "3431a5fdb366b798",
+   "finalHash": "5eddd5f46a059620",
    "checkpoints": [
     [
      650,
@@ -5304,7 +5592,7 @@
     ],
     [
      3200,
-     "39fb7c33c1d4ddd9bea67a70f54b7b1081f9af1565e09509efd6d0f13944651a"
+     "9df187a9733b2c5043cb65b0cdeb5a8b5322184f34d05897f4f042637ff8a0ea"
     ],
     [
      5900,
@@ -5346,7 +5634,7 @@
    "frames": 420
   },
   "3d/black/S09-grumpy-wake": {
-   "finalHash": "33749ef664239920",
+   "finalHash": "3a5f3daeace523e5",
    "checkpoints": [
     [
      30000,
@@ -5381,96 +5669,96 @@
    "frames": 2400
   },
   "3d/black/S10-key-mash": {
-   "finalHash": "a6c24c7cf2370c15",
+   "finalHash": "675a59c68aaa9bd9",
    "checkpoints": [
     [
      600,
-     "d942b54a2f9f023d1cf087204ca5d0b72b5ee9654b41595e18faae4e6bb7566d"
+     "8e19073f5be98a60ebecf6b7cfb54ddebfec0596b3620ca94b9eb07a86917bd4"
     ],
     [
      1500,
-     "d72a755fa06b274372f103494ada0678fd046bdcb9333c47ff76aa1e0a658e04"
+     "875df23c3d51620cde073bc1977770e83774352018bfccf05b95dd4b6110a416"
     ],
     [
      2500,
-     "ac946f6d9ecbd5706bee108f1a124ff66c371eb5574601815a5ca5ef25c5b45f"
+     "195f0ec4084d268da0e5243a253df009d32467ccbbffaf2bc05c20db30e54092"
     ],
     [
      5000,
-     "a660cb2b70ee0508129a28d23ffc5156c671f1b5efcb60e5b1b6496b11d706b8"
+     "3470d9e2520f05254f14ffe5f797a986b86b8b6d11ea442544630ab62945379f"
     ],
     [
      7000,
-     "da6789bb6d99b2c0a24eddf69902442312dc215d74e4097da48009677df26295"
+     "df1fcb23bb061f35a8601e1fcfdffc7e5f3c2e8ccc41834c88d252bf1b2c86be"
     ],
     [
      9900,
-     "ce8a7717635d22f0c596e8ca735b90165555789142abc745752a8be94106207c"
+     "6993581d41ad0f73580be303d41cbd773332934ea5cf91a638f2a73d0bfa7b1e"
     ]
    ],
    "events": 236,
    "frames": 600
   },
   "3d/black/S11-pet-head": {
-   "finalHash": "9f31da9a242f27ad",
+   "finalHash": "e05ed91f87687526",
    "checkpoints": [
     [
      800,
-     "0a6dcaf7d6cc6215c005ad109f65ed079d265d3a84dc6ef3a90788c8af71f8a7"
+     "c29f612996df9255e3a105f81573f5c48aed41efd80cc249c7024fdf663fc937"
     ],
     [
      1600,
-     "d92495cf9479088b3ab21e9e11c620bd9137255a986d1182f23cc4445ee56a8e"
+     "44155816901b3ce8c224bd480db9cb3fd8629a74d1a1d5bd569343ee73be9536"
     ],
     [
      2700,
-     "8f10c8b09f8e51de6f13882642e6d73e45506f56f6402c165b1acc5e14389c2a"
+     "76ac7fdd02f716c4970baeb2f59b51bfaa591d6750471fc4377160d885a2354c"
     ],
     [
      4000,
-     "9291aed6c9de55c21b77c9f9970b839f0b0101284c9a0af7ca7f19f034280180"
+     "48255835fdc71e60c5371980a59dbe0ae6fe6556bf5f3f5e104b2816b706db11"
     ],
     [
      6000,
-     "6c24c02faa8da33b035a843d1d50f3ab4fd5799878ad0d76ff2223be0369c474"
+     "e4e807308f25e5fdc5c39ab9c90b5c95d3d57f2272236a5ad4e9ed50f32b9ec9"
     ],
     [
      9900,
-     "afd206ec698ac9e130ae1719f1afeeb600195ccd907b60130fe3bd2470e2c817"
+     "2a6a08456a4f3325c622c08f166bfd19d4fca9175cabfd11ad13bd9b355736e5"
     ]
    ],
-   "events": 237,
+   "events": 214,
    "frames": 600
   },
   "3d/black/S12-chin": {
-   "finalHash": "60f5fff2fcb7a6bb",
+   "finalHash": "33f23fefdd9c8292",
    "checkpoints": [
     [
      1200,
-     "f6edece66fccfd7392b62e1961dc8b295dce71a4b745b351cf00c2ce2e2d0048"
+     "2606d74532de595eed65b34e51deba26ce5a799ded983c8418d8043fcae8ceee"
     ],
     [
      2300,
-     "c255e9a0eac1465b9df49ccd573a70e9222eef5f134b6213cbd7b2579de3f856"
+     "4548793b69a0d41d37a8db637cd3713027aa9ecf665de408b777de88fc3ada3a"
     ],
     [
      3500,
-     "bd043ab3ca176bf4c3dc0a83086560328259dba90006dd0244169db31c56b345"
+     "3bbe5d586ebcbee9df4a350fd2402d4c4c3a1159eac29324726ef46ae85dbca2"
     ],
     [
      4700,
-     "8236daa26083014734be38a20ad810ee57e93f13e40531ef7145ab8da9860d65"
+     "10f71fa87844bf71d8605ef686e03f5100c1e20dfce801f71c95dc74e292bdfa"
     ],
     [
      5500,
-     "152d4ea996e0e054d5adb52ad772071619d765e20e1f831e2f671be50ff8e689"
+     "7b4347fe18dc4b1d3601ee2c985700a1f6110bbd00f92f2376f9c7f318694e85"
     ],
     [
      8900,
-     "35996d523f40380d1d53da83d049c9f2b5bd5bbf0027f2c3948f5a0afe3cea93"
+     "da8569fae0c075bf62e9605349e6764317e25b66cff6f359e234fe364268ce85"
     ]
    ],
-   "events": 286,
+   "events": 255,
    "frames": 540
   },
   "3d/black/S13-boop": {
@@ -5536,7 +5824,7 @@
    "frames": 540
   },
   "3d/black/S15-curious": {
-   "finalHash": "d64ef4330fa8fa4a",
+   "finalHash": "24e4d9adfd5bc730",
    "checkpoints": [
     [
      400,
@@ -5548,15 +5836,15 @@
     ],
     [
      1500,
-     "0160a6cad3141678c0c2256f031c44c63587979d1a9493c33baaffe6f7c05a0f"
+     "9b32927dc47614c83d9b80ca9a17d00489ccebeb63dd79f32c785963ffeaf8e9"
     ],
     [
      2700,
-     "36d6b6b6b5764a4e95a5ba9bd173cfdccd905311223bf8af3c99678cbf83d565"
+     "d6759775d4f4ee76df9462e4edb91d68945bb69a9c094c8ef8967704f8200c12"
     ],
     [
      3500,
-     "8eea3cff96c6a4c2dc72307aae9d538a4327b696ad5a86cf69bf41e9f6922c29"
+     "13199ef9313f8cb49d7a724159eae572a2741b61004e7d0ad9b970df608ab6bb"
     ],
     [
      5900,
@@ -5567,19 +5855,19 @@
    "frames": 360
   },
   "3d/black/S16-privacy": {
-   "finalHash": "837727d57bf116f0",
+   "finalHash": "8c027472541bb015",
    "checkpoints": [
     [
      700,
-     "5aef866bc270ecc53696e258ff9e4bb6439ef2f27ad78bfed90c42e10d6e3eb5"
+     "ee5aea0e316f4ecc43d934de846daf700915e68441bd5b68f4b384562eb9ec45"
     ],
     [
      1100,
-     "616d78edda6c95bbfd7c8080edabcfe214fca1bf5c03a306af6541f44acb5715"
+     "e5182204f9ba99b9238dd4bf25b3b545eb723f943b7cfea60d9bc1726d509006"
     ],
     [
      1700,
-     "fcc65799f337efe3d41f73d454b199b131f7feb7d15b4433c9d5a4d2c689dbb5"
+     "2cd0e838f5f6eaea789fe1a6d60e7d4ad1c8ffeda1b17e7cf9449b05de5c03a3"
     ],
     [
      2400,
@@ -5637,7 +5925,7 @@
    "frames": 480
   },
   "3d/black/S18-peek": {
-   "finalHash": "9a4808b18b9fc13e",
+   "finalHash": "8d4cddab3c6e667b",
    "checkpoints": [
     [
      1500,
@@ -5672,7 +5960,7 @@
      "25e6d9c08ef9d11982743611d9fec0101cf6b21fb396eb697dac49eb1fbfe768"
     ]
    ],
-   "events": 78,
+   "events": 74,
    "frames": 840
   },
   "3d/black/S19-treat-auto": {
@@ -5742,7 +6030,7 @@
    "frames": 480
   },
   "3d/black/S20-demos": {
-   "finalHash": "a129ece09bb0c0ce",
+   "finalHash": "aeb6ee1332914cb4",
    "checkpoints": [
     [
      1300,
@@ -5782,14 +6070,14 @@
     ],
     [
      32800,
-     "0e386349ae643bcf40c1c77b21f1b78d7363c04362d22c0b5a5c8fe21c311f44"
+     "36f5b9c90f3315e348204df6ce6cccb2363faf2f2e5a92adf55ab254553341c9"
     ],
     [
      35900,
-     "3291936b06b9b95bbef51ec2cfff3011ef7de3e57a44e56552451bb49aa624ba"
+     "a09456a7a05d0f26e7f5d77a5e0ede7a7a957a3849c56b6260df304f9d1132ed"
     ]
    ],
-   "events": 195,
+   "events": 189,
    "frames": 2160
   },
   "3d/black/S21-call-name": {
@@ -5824,7 +6112,7 @@
    "frames": 480
   },
   "3d/black/S22-agent-status": {
-   "finalHash": "c280ffc308f82e63",
+   "finalHash": "b7f4e91b67647879",
    "checkpoints": [
     [
      1500,
@@ -5832,11 +6120,11 @@
     ],
     [
      3500,
-     "b7885e0241ac1df7cac6df73474aa4e6944cb7c5535432ddac8f5d482bb3734c"
+     "a3edea63a49108c9b366e14540470232366f564b01b6142413c8739a8ed8ba85"
     ],
     [
      4600,
-     "24c9d1376e163e009e7099bd872545b4455e36d5ba6900fa27aa23234a4093ab"
+     "4c9fa3157833b1a78ecc2a1f989ada7acb68d91d8746611c1c0a1c2c1e488b5f"
     ],
     [
      7000,
@@ -5852,26 +6140,26 @@
     ],
     [
      13500,
-     "710dc9fc1bb68e40257fd3e2904d5f9641db62a6dbf9cc54033f79222758a78d"
+     "44e96a59355b51f84d65b37a7817e7c6613eb2f00b00f7dd28e54091156cdda5"
     ],
     [
      16500,
-     "a753c11c73d3c2a30ca06015053f5153cc75a4837e6e4bcce40af231142c0541"
+     "c039f253ff5ea6f90aa9556ba6f15f8a8efdb8e8975ae6d855cbbf9dae0bf130"
     ],
     [
      17500,
-     "80ceb03e139c841e331b38e36161787a09518c59cc23b71ef29f7015f516155e"
+     "7f11d279e70de19f2eca550378cb6cbf128a0cb29afdd235c89393e5c54e9e5b"
     ],
     [
      23900,
-     "5725b7df13bae42ea575e28c209b3c19c803662454aba87a7b87af8f57531e55"
+     "a2bcf9c643f2e4a8704a79b3dcc8cd57aaf45f04c1bf5e74f6eba12f554ad386"
     ]
    ],
-   "events": 176,
+   "events": 171,
    "frames": 1440
   },
   "3d/black/S23-agent-actions": {
-   "finalHash": "a75ff307f02c9390",
+   "finalHash": "beb533af482d3567",
    "checkpoints": [
     [
      800,
@@ -5879,11 +6167,11 @@
     ],
     [
      4000,
-     "9e1e3a6691ae0c016b4a8f2ae97024e86e23a398985c33f87833a368f2bc6a4a"
+     "3a33cdf3aebbbff9cce6b11977bc1138bf532b682ab9a9527ad63271550cd035"
     ],
     [
      7200,
-     "ab7fe640695a80150589b9f919a0d747f7c646317385b03dae6853b60a2147b0"
+     "4b4f12e8f76ddd4df073feb97fc24ace6bea5d0d64f9e3a5367537d75201e0a8"
     ],
     [
      10400,
@@ -5895,11 +6183,11 @@
     ],
     [
      16800,
-     "a72f9576be3afb1cd1a890afffaec1fbb6a0fcd5759351ccdfff493c32e61368"
+     "cec6c2c2be061bb25b6b7ecbddc244dbff271f1895988f68e200875d9fc2d267"
     ],
     [
      20000,
-     "a8b924546b9476e59adfb5c73261e526cc01f465d0dae18ccea18c89350501db"
+     "b7d1101576fe678e6329a09fd4f0968971e2fab180c22ff3c9142ae7284123a4"
     ],
     [
      23200,
@@ -5915,18 +6203,18 @@
     ],
     [
      32800,
-     "f293bca7fe69257126fe4d8cc3483877bb559ceccb788703e603413c595008d6"
+     "0b44177433885b71ed30f2d0a95b880881e47e9fb22d91b0ee819aaa214b4399"
     ],
     [
      35900,
-     "cafcea2755490b3bbc93173a0cd20ad5d3cfb48101b5f737f5a2dd49f2597f2e"
+     "6d4553f2b7098a011080e61c62c7ddc43c44a28bfdb33482c96d201cb16e9fa9"
     ]
    ],
-   "events": 139,
+   "events": 126,
    "frames": 2160
   },
   "3d/black/S24-emotions": {
-   "finalHash": "5971b457ec46b8d3",
+   "finalHash": "37c46cfb9993bf17",
    "checkpoints": [
     [
      900,
@@ -5965,11 +6253,11 @@
      "87b343758614d50236b6a5f09d97fff9feef3be9a409e69aa0cd057a3fe56864"
     ]
    ],
-   "events": 97,
+   "events": 95,
    "frames": 1980
   },
   "3d/black/S25-accessories": {
-   "finalHash": "fd337b3df4f96de1",
+   "finalHash": "02937832fa1c608f",
    "checkpoints": [
     [
      1200,
@@ -5977,11 +6265,11 @@
     ],
     [
      2200,
-     "3417678ca7db14dc018c61186b73647992afb51df638bee5200a543a55d36172"
+     "c746494badc2a02b5fa20f4316a596b581185e4fdc8180c7582000006706e9f7"
     ],
     [
      3100,
-     "1c844d0af715592d498efbfe82775d5980a3956113eeb84eeeaf585a6887aaad"
+     "b599eb4f0daab08545f28f598e621242925a6d0f9a0947a7035329396a3fdef2"
     ],
     [
      4000,
@@ -6000,46 +6288,112 @@
    "frames": 480
   },
   "3d/black/S26-overlays": {
-   "finalHash": "bb6e6a6f5c320ac8",
+   "finalHash": "94dd13ca9e1ba8af",
    "checkpoints": [
     [
      500,
-     "f0997226fe46a32b6d54cd6b434582ea5796312eaabe02130922ec53b276e4e5"
+     "d5469db2adf0b663a984b9565c462e27a0f044d19f47a38793ade8237c3ce058"
     ],
     [
      900,
-     "b58d3e010e2bc6889ef44055a99a36d2c8e9ee3586cdd8e444c2c64a5953d118"
+     "6760df6cc9c304e6f750d4132f46260c194ae8e87702540786be6b49c5a1e6e6"
     ],
     [
      1400,
-     "d11b14c843e2782a28f64d191cc830f3a53bafb55235245eda54a72e776905ad"
+     "a6fcf943a9e868812013a38fe3498fcc2eeadf4d9a562e7d14716f34e4d73602"
     ],
     [
      1700,
-     "93f8ea7171323dff7eb46415eaaae7d19f48cd196e19156eb89a381efaeba5e0"
+     "08dded7c84217c19e55c9b989cbe9826c2763c020335a0760e5ba2d642e0a024"
     ],
     [
      3000,
-     "4766cb21152fcde175cae6432f0fdbb52c9250e91a703c26fcbd9836fee11f0e"
+     "32053f991caf0a23e9f13fba99214433db1b0fe681efccb9cedbdb3e5d62b09f"
     ],
     [
      3700,
-     "6c4e8fbf5c257a5dc01a6c445f7dc25def5f1b6813364695d1b3ea1576292d7b"
+     "4973023990842426a79545c3d5589d1a3cbb30cf154b257e09ebbf34134637e7"
     ],
     [
      5900,
-     "a1681fc4fd41c22b496538b12a4295cbaa25358c6e9841fd8252cadb4d813dc6"
+     "2855c16769415ca7f5cc37126f971ac44d9dc47f0abdd054f919d0eaedd2cbd4"
     ]
    ],
-   "events": 54,
+   "events": 53,
    "frames": 360
   },
-  "3d/orange-tabby/S01-idle-60s": {
-   "finalHash": "35107f23e0953bea",
+  "3d/black/S27-cross-tail-keys": {
+   "finalHash": "2435023d9615170c",
+   "checkpoints": [
+    [
+     500,
+     "b30f2d2c6abecddfe7dea784e9d9faee63cdf10021deae17c7a5a308f37645f9"
+    ],
+    [
+     800,
+     "0fae1d1bd443902708afcfe069dc479e4b62335dbd1965db3549b1593a598a96"
+    ],
+    [
+     1700,
+     "049d5a0f29dbbf978a59f1c5b97d93c6f51d0245fbe6f7c294e8fb79e870ea14"
+    ],
+    [
+     2600,
+     "3782874fd2450eb83ecf47d6990ba63bc8974e4200eeb395d0afd3d4ac0ee0cb"
+    ],
+    [
+     3400,
+     "7a072710f7737c3216533a4cd383c6dcf4ce2c82f14ba818b9c003413347c17d"
+    ],
+    [
+     3900,
+     "9a3f3a194d1e0bf70618075e8c17c7b8b288553efce33d1e34a24e758486183f"
+    ],
+    [
+     5000,
+     "354a821afd95696701d14a5656a96672d9f5850c19c98bc81e07a593c98ac2ac"
+    ],
+    [
+     8900,
+     "88c44832cd9b43120811f9164f66c14dc756ced7c70fe0b2c2cfe30c0ea1fb7e"
+    ]
+   ],
+   "events": 109,
+   "frames": 540
+  },
+  "3d/black/S28-sleep-status": {
+   "finalHash": "166ff9a610ee35ff",
    "checkpoints": [
     [
      1000,
-     "be3deb2337343a9de800aeec4b8b6a595246cadcf6ffd6064a5ecddffc47d9ec"
+     "862245592aa05772c0fd7df58b68bf671663a3a991cfcead757ce7cbac3d025c"
+    ],
+    [
+     19500,
+     "6a4f8dfc95d44f4bfa64778735afd9a091b91388abb4ac9bdf6b9e298afaa944"
+    ],
+    [
+     21500,
+     "61f9cdd2c9ee9e565300471dcf2c2d42aadfe3b76be493faad964b36056acb47"
+    ],
+    [
+     23100,
+     "939daf6151ea9220c7ad21c890ea81f44c7c9affbf313eaac6856b004b968f1a"
+    ],
+    [
+     25900,
+     "dec87217ba95df21c56bb50c6de20453dc6e15c17219138c87467d611e5876be"
+    ]
+   ],
+   "events": 82,
+   "frames": 1560
+  },
+  "3d/orange-tabby/S01-idle-60s": {
+   "finalHash": "b2df8cd500309adf",
+   "checkpoints": [
+    [
+     1000,
+     "72eb62964a618b2ee874018431f20199fd26b11650bafd53bc893a8adfd6ec91"
     ],
     [
      10000,
@@ -6070,11 +6424,11 @@
    "frames": 3600
   },
   "3d/orange-tabby/S01n-idle-night": {
-   "finalHash": "7083713d947035a8",
+   "finalHash": "0d5740d57cb407b5",
    "checkpoints": [
     [
      1000,
-     "be3deb2337343a9de800aeec4b8b6a595246cadcf6ffd6064a5ecddffc47d9ec"
+     "72eb62964a618b2ee874018431f20199fd26b11650bafd53bc893a8adfd6ec91"
     ],
     [
      10000,
@@ -6097,62 +6451,62 @@
    "frames": 3600
   },
   "3d/orange-tabby/S02-typing-108-cat": {
-   "finalHash": "1a8d9f459eea9390",
+   "finalHash": "5055e397261ee271",
    "checkpoints": [
     [
      500,
-     "ec7a5925451aca4654f659389bd27136b02f61d14b02a8495f74b729de47e2ae"
+     "da2b7bd66756dbcd119300545f86e7081c89c8969480d894e19974bbd1fc87f1"
     ],
     [
      1300,
-     "08eeac5e352e67ae793d60269138811ed00aac8592f4dc7555c968c886d3edee"
+     "1b642f214ed1e1d73b45161c5f77b9d6a9b4f208b3150ce5e66fc89fbf5df5b1"
     ],
     [
      2300,
-     "bbfc3fec6257274f036a8c8fca41c112e86ebdb0e7dc24efee8ef4b81eeb2528"
+     "94519e600b01df9de9ef3c2fbb5d75db4de5b1e1e757924595757c8da9089efe"
     ],
     [
      3000,
-     "8c325228f3e31e8b4ffc67a475b51c6179f1be17a10c48e1893a0485e75d3e06"
+     "e6c9634d291a10fe65aeb5370138bc5bc69150264b60bb6bccb496894927cdf8"
     ],
     [
      4500,
-     "31d5ac98627fef1d424b517d2b1364e662b27037dc3035c5413623025e5735c7"
+     "492f83e9652a22c3d9a998d4635a23f597078c038b845d7bc447376e88fa2dbf"
     ],
     [
      6200,
-     "0fc81ac251a8be51c46337c1a46be2f0f1c5e62e265303600392d12e5b56739d"
+     "e68ac4978722ca95e3a80c7e11e83b904364c293584ef50db3110e50ababd9ed"
     ],
     [
      7900,
      "fa9c65e200d1b4f812f0c586da725706f53c23f14429c14347a14121d8cfc746"
     ]
    ],
-   "events": 186,
+   "events": 189,
    "frames": 480
   },
   "3d/orange-tabby/S02-typing-65-cat": {
-   "finalHash": "d4739216c284cb67",
+   "finalHash": "0d650637384d7a9b",
    "checkpoints": [
     [
      500,
-     "a1fc658d280ef53c0d32bb9ce75b16160b6aa21f1d09c755129e8c86c5b7112f"
+     "bd3a7d61cb6cfc7a731d3ffabf52db3f590988d96585b8c02ab03230d6d0f0b9"
     ],
     [
      1300,
-     "6de0aae06a34fca5224b78075922178af13f24d8a52a5e1c7598afb3d5a5f6fb"
+     "5d246fa2e4603ebd5a65d649c7daf903c628e034931fa052d8ac1e6f640ecfb8"
     ],
     [
      2300,
-     "c90eba716715c45d88321142d84465be2bd13f5f762dd780f05ef862b32f066a"
+     "a293edb027db7de4b96a6cac617ad0b5c8110262a4e2e46cc467c59958292298"
     ],
     [
      3000,
-     "d61ff02a66625cabc560a0ac5c629937b11109f748ed075d8e8b8d4585608ff0"
+     "00529d5ca0f70329d999e7d409331199174cbbd027540776778d557f233e3297"
     ],
     [
      4500,
-     "b7f243a52391715c2e63936f6e4334b3eef54fb4967d8c32597b245048e331ed"
+     "0e85425491ba01f21bdc13f8ad8b172af687b883cd63a99cc387cfd8157c87cb"
     ],
     [
      6200,
@@ -6163,11 +6517,11 @@
      "d101cff028734797064f9511096df365ba4f10eda7bf75555b752a7167be89ca"
     ]
    ],
-   "events": 185,
+   "events": 187,
    "frames": 480
   },
   "3d/orange-tabby/S02-typing-65-viewer": {
-   "finalHash": "c0079718c93a8c0b",
+   "finalHash": "a9efe31918f872eb",
    "checkpoints": [
     [
      500,
@@ -6183,11 +6537,11 @@
     ],
     [
      3000,
-     "cc3157771c7192e69077ea9923ee63826c914256f54c0ff6d0da024ad2926d71"
+     "94829c3ce94441b1ee6cdd53ec6b9ce8cfedb8860c50cbf8006ad42efd1f9276"
     ],
     [
      4500,
-     "809582e078454fc0f68ba04dfaafc849dcdf9c5fccca4e11f142355d3225573c"
+     "85a89b0636cda9e4ea0260808c8f780aff866af8d681b4a95911fce3e818cc1b"
     ],
     [
      6200,
@@ -6198,66 +6552,66 @@
      "c4fb18ceda5dad22b08a9944bdb87e157986903dcc0af377bc13b1000839395d"
     ]
    ],
-   "events": 186,
+   "events": 189,
    "frames": 480
   },
   "3d/orange-tabby/S02-typing-98-cat": {
-   "finalHash": "977f0dd65cb9723a",
+   "finalHash": "b0f46e3ff5f8fd24",
    "checkpoints": [
     [
      500,
-     "5636c644d071836f6db0102c61948fe72f821c5eca00261d2421935cfdc15a49"
+     "9a518ddb4ecc9e725a252703b7c4b9ef4c4da6f1c22c70e45fe58b8f2c7643ff"
     ],
     [
      1300,
-     "05e4e87ef57dbc3706ffdbe4b90f1acf3d6b708bbc3c5d214d74042fc174352e"
+     "049c922ac84e1ec7a618445462a4074f424a47d13083a02ab5e1239f4c053d50"
     ],
     [
      2300,
-     "e22850205ad2672e089eff5e787158e574d4aa883cad1a7fe7b66928775ff8a3"
+     "5dce688ce8d2c4bc1dbaba478f7823faabe9b7efd1f9eaf9bb0c042db1b52ccc"
     ],
     [
      3000,
-     "01daf39a95d0e9ccfcf1d39151ba1afdc1cc23a30d25b5c1b311479c72b4763f"
+     "e4f9b0048d04779155c6be45c4a1365a6188dc3fe7a46fc7b08de384d87bee85"
     ],
     [
      4500,
-     "5f3251501aaa2a4db38951780754135ec6236835b09368f6acd9a5a0603f3bea"
+     "8beae9d3ac5bd471c928b1f57af0f1ed57a419ae5f25736d7a95e2d71f6bdb59"
     ],
     [
      6200,
-     "1f2b47263ed145734449b037acdedae5fbb1361a9ee1eae27ff000c7ddb05f85"
+     "a2dc6176559305100ee813189a1f6dca952e4c9ed4c37120ec0155befdf5f704"
     ],
     [
      7900,
-     "e463e039a954434306669381046483a890e7653ac914658455e8357240793f69"
+     "4c677500dbc9bea64d177c5b0d8f6ea96dcd699c4221ee998bd27a31aa076ad4"
     ]
    ],
-   "events": 185,
+   "events": 188,
    "frames": 480
   },
   "3d/orange-tabby/S02-typing-macbook-cat": {
-   "finalHash": "f11acd6100fac472",
+   "finalHash": "cf4359570a4a4411",
    "checkpoints": [
     [
      500,
-     "2fdf1245fb6529d28ecc30692d0d1044f1faa7604a71dce9340163e7ed64a559"
+     "8510436b921e5b6b278f9b9538cd1cbca176de2551a572e083c0c4971126d0cb"
     ],
     [
      1300,
-     "c762b899c0ebdcecad82eeeb1e337f738d2127158624002957b05a3902fbd1ff"
+     "162beac1eb102d8bc70d1abcafa4645240a528e4ba043b6341748b955d7b8ab4"
     ],
     [
      2300,
-     "25ecbae522365370c5ad51c2905d30edc874ce5540b93925a407581cbb47167b"
+     "4077e516f531f54de68d886f2dc5d2077d2d3f85a7aea5e0ceb743b32b5caf2e"
     ],
     [
      3000,
-     "a73f1c9115ea3f69dd345c66e25f106c2ae1e512735f738ce576b0ba2259da78"
+     "acf90e3b5e7595b9ae7098ea73d50a36e53ffa1dba5de88499c521bdf224fcce"
     ],
     [
      4500,
-     "1d0a2314d37d0ef3daaccd684011edbba88dbf3f7fed01e7368fa74d1a6c2e12"
+     "a9747678afa0cd87da7b1a3d4d550eaf8d1b72401df3615de082d7e9f7ded31b"
     ],
     [
      6200,
@@ -6268,31 +6622,31 @@
      "799905c462aca8d6b2d63a13d36a441a96a92f50c0e909cf32c9bd2beccc068c"
     ]
    ],
-   "events": 185,
+   "events": 187,
    "frames": 480
   },
   "3d/orange-tabby/S03-tail-keys": {
-   "finalHash": "0d71af845900f3e5",
+   "finalHash": "91f64a4af1fa7334",
    "checkpoints": [
     [
      400,
-     "db3c30fc9b6d72fe6ac5a5a4ed6aa03ba2a28dd6eb4bb948ebaff3f8e77ee319"
+     "645bc328a36852821ca2367e2aae49c632cd25f9fdd20c05064b89902bd1f121"
     ],
     [
      1600,
-     "af16668448661393846f17ae970fa69e78194bd886d184f81e2661669ae3f208"
+     "2bb2f792e695d6d1ea53a8bf1fd9da2d0ab3927ca0d054960a11434afc25a11d"
     ],
     [
      2800,
-     "001bf188f4dd65aadf198506a7db0d6b9234ed6da46ef00abecf3a81ac33a83f"
+     "999fa6468a946190b28268072119cf257fd91d3e05e00e5e589b40c939fc6a8b"
     ],
     [
      3300,
-     "85449578ba29347f20cc45f5ba223291e505369b3623df6ae9ac49ebd36e265f"
+     "de58d0427c372df9dc5b82ffcaa3ea132b7119fecb5eb515bcc5d7ae751530d1"
     ],
     [
      4600,
-     "02a67fd7f133111006fb7d45698f86d1f5fa9e37c2b43f6055f857ed5f013e73"
+     "f8853a486988d69fedbd923c4c64687b9b1b3a67296c77bf8d25fc73cf90c33c"
     ],
     [
      6400,
@@ -6308,18 +6662,18 @@
     ],
     [
      13000,
-     "681b26e099f21b92d5d63536559b78461ce25ef43c46d8af92c961dfcaaa2033"
+     "d6effd7bcc0a76d25ab14bc38ec407d464694ec8c8d2ed7793ecc09a4a30c79d"
     ],
     [
      15900,
      "315b5770501d22b959539ca3627a0cd6f94c796c4d1c805a1e8473aef5a6981c"
     ]
    ],
-   "events": 252,
+   "events": 255,
    "frames": 960
   },
   "3d/orange-tabby/S04-mouse": {
-   "finalHash": "d272b60111e7b610",
+   "finalHash": "84de6e997c6adf15",
    "checkpoints": [
     [
      800,
@@ -6331,19 +6685,19 @@
     ],
     [
      2250,
-     "cdfd1eca1a335cdb5feaa5449e804e09c0d55720ee4785898e6520b068ebd603"
+     "ee341c672878ac716abee95ff1116c13572e8443b14205cc292c86cda372ed40"
     ],
     [
      2750,
-     "39112a96931ef611d109d542c9cad3fa32c50477cad232e2cf543e5ef147887c"
+     "68401884f109efddf414c215405ec5d4cc1c9225433bd450fc3c46292f794036"
     ],
     [
      3700,
-     "3e7209aea7d330cc5abfc4157742f5627c15a6b0cf3cd568c70725f982b341bd"
+     "e903ed682877571fcf1bd433248e50b8009162e2650e110aee1d3945f646b0f3"
     ],
     [
      5000,
-     "a92f665e6c4040ced31a4195c4c25d1dfc55aa9087228454c1ebd8d3ad7f86eb"
+     "9c4a33e9613bca44e6ecd143549b52983ea8f6abe90ea0e6ee0cc9afb34e5e6f"
     ],
     [
      10000,
@@ -6362,7 +6716,7 @@
    "frames": 1200
   },
   "3d/orange-tabby/S05-type-mouse": {
-   "finalHash": "ab77e3fcd58c055a",
+   "finalHash": "636db4e11784d5cc",
    "checkpoints": [
     [
      1000,
@@ -6370,30 +6724,30 @@
     ],
     [
      1650,
-     "047d6ab61b936b4b42f9c4f748f88a4fef2dafff25a6b4db6da281b3f987a8f1"
+     "44b96a25a7e03e82a133d7a6d9ff719173f809bb078a2f023f290b295e703d5b"
     ],
     [
      2150,
-     "03cb13e3c9aad13af325ef7634e71dc3711a4649c5ec3cb2d41de26c776b2e19"
+     "42180d5466cd629b2c6278e379c24004382034e4b3459383380f68b8ec575ba8"
     ],
     [
      3650,
-     "b733db8604a563af90ad4cc4dc8242dc89ecceb24558c89bb28d0b21666f00d7"
+     "a6e8e072311b8a6669c3810217ae34b238a55183b15a1d642dfd43cbc0ab50a9"
     ],
     [
      4300,
-     "5920a2de5c253435c1ca102e526199e2912808f2057cd929423aa7767f5afd44"
+     "660049fd9fce92bde2647e0ef892727d931f95af04205ffca9c2c4cdab7a95d1"
     ],
     [
      5900,
-     "e64c9d0a96d91b601ef8c816d3757456957dfaf803cdbb2ea048d82262bd6aa8"
+     "4d1c1266c1aef5295615be750cc3d0d428c930a5a1d6d25504759151fad3d07b"
     ]
    ],
    "events": 115,
    "frames": 360
   },
   "3d/orange-tabby/S06-trackpad": {
-   "finalHash": "ecf5c06e4833a97f",
+   "finalHash": "60580f801139938d",
    "checkpoints": [
     [
      1000,
@@ -6401,26 +6755,26 @@
     ],
     [
      2600,
-     "6b7a10cd6e240b28674a5a27620659af26d78c145070999f8bae7503c685faca"
+     "bd884250030e31ffe9726181ab246573d4e8e9b306f0756adf45c198864368ff"
     ],
     [
      3350,
-     "88394c2cb1ae0603dc7edb620d6c04adcb79face84ce059a0dfa090252190ef7"
+     "1886f004d11e86b4c106e1717e4a404cf1d7df4e5633ca85a8ad544bf1a951cd"
     ],
     [
      3850,
-     "ce594884766f2e1b02cb4436ac775dc9404cbd97c3a0c0b7ac732b4ce0d32723"
+     "5d31d56871e2d4d039e3ebb38a0ecbd3b749c69f02ceb63f3b323475c90275fe"
     ],
     [
      5900,
-     "566ba5184d2ff8a45ad4798bd646b934f7d80d8a2644104e8720f35b25c28e93"
+     "aed7a75f3efe8480ac7c18a1f736987cf2aa2c28710c0b7db398488aca067810"
     ]
    ],
    "events": 88,
    "frames": 360
   },
   "3d/orange-tabby/S07-tablet": {
-   "finalHash": "874d0d5f77d81f7d",
+   "finalHash": "b33051fe1a6b42bf",
    "checkpoints": [
     [
      650,
@@ -6436,7 +6790,7 @@
     ],
     [
      3200,
-     "4ea6e4c5206f00bd92057ea5482e8ce82e8c53278dc235fde3a9f92cd9a07e5e"
+     "795a6df41f791cf7d0bd36f70f109ee9a35d8134d2997fd7495bf3e697b08388"
     ],
     [
      5900,
@@ -6478,7 +6832,7 @@
    "frames": 420
   },
   "3d/orange-tabby/S09-grumpy-wake": {
-   "finalHash": "6498c4f71da303b6",
+   "finalHash": "90aa97f521227c25",
    "checkpoints": [
     [
      30000,
@@ -6513,96 +6867,96 @@
    "frames": 2400
   },
   "3d/orange-tabby/S10-key-mash": {
-   "finalHash": "2d64887d7a0c81ce",
+   "finalHash": "1ee29d5d63e5e1ae",
    "checkpoints": [
     [
      600,
-     "76dfe67268ba9bc6111bf098d319a94cb535344080451846bcd871ea26ea92c5"
+     "4587fa5d1c19ec9971b6adef9681a2dfa3515be7c770674034cf712cd24faf0b"
     ],
     [
      1500,
-     "b682b71a5c4c4eb9b4a3626445ff5e2a8597f21ab2fa1ee82b37c4bbc88be972"
+     "92afc754a5e04c5bf01792579897e01c2beddb5a372292ac0181d8fc5b25e515"
     ],
     [
      2500,
-     "bfd627e0ed917af212e71b7d8145bc46e7bb9cb095b860972a67250b8f3bbe9d"
+     "a29a2fc9bc2d70a590940032680b6eeef57ca62f38ce2c6399abe4c505565762"
     ],
     [
      5000,
-     "941b2543b2896d122ee2089f71b9257e7b12ba520708a41a4ea16987f38414a1"
+     "77fdfc369e57a95bd8c4eb70519054f51035c8b7195b10c084bdd5cdbb3a7be2"
     ],
     [
      7000,
-     "bf4a66ac5e2b145bb6fa397c898cbbe786d22984704ec4eb89d39c7b8de573c4"
+     "56e08e810012324b2eb6f7113fc8bc3560298742b942a38996718e66abeaf101"
     ],
     [
      9900,
-     "88fa4ed86414fa296fc52adfac27f3b627659dbfcc99049e5323c7dbf2cac7e1"
+     "770f4e128eba32674db1c5c664b1bd515dddd1c594deca6794f2debd64c28254"
     ]
    ],
    "events": 236,
    "frames": 600
   },
   "3d/orange-tabby/S11-pet-head": {
-   "finalHash": "f98c67033cf94142",
+   "finalHash": "b42f0f563527305c",
    "checkpoints": [
     [
      800,
-     "39cd2f7abd6236b0af6cf45a6b7a621578f58ca7b23a051d15196404ee8c2692"
+     "075f9b76d09d0d04d9d4600c33c452366c052cae64d56daab0dc68c3431a6bbd"
     ],
     [
      1600,
-     "71f6419262f237eb17feea0ae1f7040ea59bb58321b39614dfa0bbafa2ad7550"
+     "01f3d299fb76ab87595f206f8cae21592f08c408714d3caf9c1c3688c1dbe369"
     ],
     [
      2700,
-     "e3bfccc311f06e566ea70cc9408ea8b93d5f423a0fd91ecd2b15ee4934d9d3eb"
+     "26e75154a757074d2550189016e0a6c9650e1897e9b6bd32fa1ac0d4bbf45db4"
     ],
     [
      4000,
-     "960c37d5d7689e60027e87b3b4c73f79dfba2533ce51c89a8fd899da238501c9"
+     "d533d41639eed8dfa1448846e4a31419b370befe19c6fdc1ff9afa1cc13aebd2"
     ],
     [
      6000,
-     "a098ffafb4bb0e3acc3bb17f09fe88f0e024bf5915d49c7cff1aa1808c2d6c4f"
+     "9e8c96884b81e3768ec1673979e8d6ebb0d972400d832fc38b8dc2adfdc1f4b7"
     ],
     [
      9900,
-     "5e3394f808e95bb123d8b01a8e41ee6693662318592cdf0c1b7b240f1abdccc5"
+     "0c32e6fb3c2d58cb2b1c0eb90b8329aa776ed5bf93ea337a69ffbab9ae568f1b"
     ]
    ],
-   "events": 237,
+   "events": 214,
    "frames": 600
   },
   "3d/orange-tabby/S12-chin": {
-   "finalHash": "68acdb90b6b4a0c9",
+   "finalHash": "56888c5252931c13",
    "checkpoints": [
     [
      1200,
-     "bf7b498b299ad873546182d6a01492f225e2f4ea0f6f10a594da109ed045e4f0"
+     "b02b7a5c0cb61bbb844a0a24c2880b55a25f6bdcb4c96afdc3ef5aafdd8e1b07"
     ],
     [
      2300,
-     "e3f526b24031822d6ad55b13af6d2660b655cfd5d68c385f449c8ae210b85ade"
+     "06bd6f0806c2419f05d095eac0b3432deca72f4e4e6d7dbd2a1eb667cae7bb6f"
     ],
     [
      3500,
-     "2b7b0b5a1205131a73a3123591ba43c00b3acc7deb6e636843f3e090f789cb2f"
+     "2e88d4c0f498058c117a2cb81e68339e0e538c42909614e69594e1b03535a25d"
     ],
     [
      4700,
-     "9ff9a64e3a4da1c605d4eeb7239dc349ea35fae38175e07d46d992566c64ee04"
+     "f2a6920e63dd7ed6735660c7bd5e78c2a099489a9aafc372897760d728a57599"
     ],
     [
      5500,
-     "c9982c53b759e36dc2e4110c23b4ef5f7819305f1b892a1f93fb76ae114e98fb"
+     "4b033b14e6fa0e3650d1a11179e1debde6275ac8b8d29f01fd869a96bc45139f"
     ],
     [
      8900,
-     "e3cd937d4926c4cee9928e645894d4c7c8bc0f4a5ec882ac01c51be4f2a04e31"
+     "71420239f2f35ce91efab8fb6565bd8fc7b1a855a38813560c9bd1d7e74b980f"
     ]
    ],
-   "events": 286,
+   "events": 255,
    "frames": 540
   },
   "3d/orange-tabby/S13-boop": {
@@ -6668,7 +7022,7 @@
    "frames": 540
   },
   "3d/orange-tabby/S15-curious": {
-   "finalHash": "0960ac178c0206c6",
+   "finalHash": "159b53c962d40f5c",
    "checkpoints": [
     [
      400,
@@ -6680,15 +7034,15 @@
     ],
     [
      1500,
-     "62a2413a066b4e89b825bb07f7039c832691c10bb169a6e08982913a90742164"
+     "e7ff525aa3f9c5d32f58566b7b5449df12fcaa1548279e182b679c6db6142b26"
     ],
     [
      2700,
-     "02ac9fe43d702342d35e42bd8f017ba7e88f1296ed2a4656535a0b2e7c03027e"
+     "734da10a3fc0344abafb1077659b78762d329a121a6908f811009b7f24cd5983"
     ],
     [
      3500,
-     "12feae7782e72dc39e3660c7f71d88d4a9331a4084bee224ace71f3b80658a58"
+     "27e73db9182b191a4f13e3a279583ef2da51d516a243fbe7ecddd49a0579f582"
     ],
     [
      5900,
@@ -6699,19 +7053,19 @@
    "frames": 360
   },
   "3d/orange-tabby/S16-privacy": {
-   "finalHash": "99498c9640193021",
+   "finalHash": "963aad3f823170a3",
    "checkpoints": [
     [
      700,
-     "cae44ea13da0e8f7d0b0b49b6af892dc4822046caf382bd1f1ce49a6c9fa734a"
+     "fa7b9f2a942eeb2e6a4749d9d917143324f379cd298552606ee2fe2202f71f44"
     ],
     [
      1100,
-     "bb514d35623c634dc78dab7bc4f198e33c8f3b20a7d7b06e8794cff284132069"
+     "6eebc656607f6079e4ee30d2b38cd9f187d56f8104c2eb022a9821baa95096fe"
     ],
     [
      1700,
-     "f9714fb0a999e53a37a888f3a5cc82b5f40157b58332051aa579a3667805758f"
+     "0de39142be351b42db12b39cdfc8db04294397db4e73147254d9d1562ea47f15"
     ],
     [
      2400,
@@ -6769,7 +7123,7 @@
    "frames": 480
   },
   "3d/orange-tabby/S18-peek": {
-   "finalHash": "4f36bc3d4299f2cc",
+   "finalHash": "0a9abca73a7f8484",
    "checkpoints": [
     [
      1500,
@@ -6804,7 +7158,7 @@
      "ec3613b8251a36c94c4bf6a81896775ced6eae88a99912f026a414ff7ab50868"
     ]
    ],
-   "events": 76,
+   "events": 72,
    "frames": 840
   },
   "3d/orange-tabby/S19-treat-auto": {
@@ -6874,7 +7228,7 @@
    "frames": 480
   },
   "3d/orange-tabby/S20-demos": {
-   "finalHash": "9a0cb5d11e002f79",
+   "finalHash": "be4f412eedfdd2c0",
    "checkpoints": [
     [
      1300,
@@ -6914,14 +7268,14 @@
     ],
     [
      32800,
-     "f2923d590595f35d4c7a562067bcfdd60b836335ed45b476386bb25930b325bc"
+     "288fa09ff124dd43d4775e91ac4bf3335fd8479c92a38e914ff1b7a1148a14df"
     ],
     [
      35900,
-     "95ad6548d08af237f034dc8e042d430540f1563b7caf4b61e4417292ccb97a06"
+     "726a236769272979ec7e8a1c758a36a0572ea8b89c4fe96ef8a7149dc70fe240"
     ]
    ],
-   "events": 195,
+   "events": 189,
    "frames": 2160
   },
   "3d/orange-tabby/S21-call-name": {
@@ -6956,23 +7310,23 @@
    "frames": 480
   },
   "3d/orange-tabby/S22-agent-status": {
-   "finalHash": "176116eacb410230",
+   "finalHash": "c2757fd70e0c30e0",
    "checkpoints": [
     [
      1500,
-     "3e5a31ed60e5c7bcf46661dd279360cac6ee58e142f58130f297983ec1568590"
+     "811e0af3008d0b024bf60f44eb3c7ca67681810018ea862797ec5c827962945e"
     ],
     [
      3500,
-     "c49f8ccf1cee83603870ff6f48baa5098cdac5e774c09a8d375d9a459d55fdaf"
+     "38190790983ec24efc257258534fb2f2d6ff7aa46835bfcbe3e9f55da9d8ad39"
     ],
     [
      4600,
-     "347b74f41996b7855c78d050b8a24df83aadfe474e8d3fd02129aeab284660c0"
+     "fcd067842de37db34fcc26a8a880e1660c4b3f740ccd437039c0fe19364571d8"
     ],
     [
      7000,
-     "bea83ab2be91485e2860416d88d0cff3f696b2bd3d6cf0ee8f953e4d22401289"
+     "b2e578944a7b80e585c1cd3a9ffdab1b00a544705221b082ec589f02fdf4686b"
     ],
     [
      10300,
@@ -6984,26 +7338,26 @@
     ],
     [
      13500,
-     "d82c37946755402610c7b5f4981d440e2953cb9afadcaee412af1018d670a976"
+     "da06511f9f13ad3c12f407f8054097ab13694c34777cb79e3351b907b93cd244"
     ],
     [
      16500,
-     "865620bd276aedbd73d8c0b737848332e84d78a46609cca7703997ffdca25a46"
+     "3757df57a08569466d754e99e582d90cd746cb3c88e3289315bc0a150533b11b"
     ],
     [
      17500,
-     "7ea19a6a308470941f1dd5b35219c422ff658c6e6d23b9563b3c5f5a13f69c9a"
+     "97090b587f83586a46a0fc4d460b918c5572f1b20922265f865b589b7eef303c"
     ],
     [
      23900,
      "28e6735530daa3948a4a83dc1b6849323e9f8b2efe1344ccc10ca0553d577261"
     ]
    ],
-   "events": 182,
+   "events": 178,
    "frames": 1440
   },
   "3d/orange-tabby/S23-agent-actions": {
-   "finalHash": "478c052e3f90115c",
+   "finalHash": "0c6f1ad33b69e67f",
    "checkpoints": [
     [
      800,
@@ -7011,11 +7365,11 @@
     ],
     [
      4000,
-     "7207a29650dd323aafb679e15a01711f264eff83aeabd2e4c8be00500b7e80f5"
+     "bd018fd3a4c766f0460cd60487a786b40e36f49b62312e39abd7d9c114bf2e2a"
     ],
     [
      7200,
-     "01b574c0e5627ff55e512fc82afe422da69b26f3c44a6b5a55c9f9bf2b3a7965"
+     "7fa246443ee8856b274ce706f4d3c50eba883fae978a57d70d1a31efd15a353c"
     ],
     [
      10400,
@@ -7027,11 +7381,11 @@
     ],
     [
      16800,
-     "5259f96f0bbeb50b93a46d87273952c6acc737254a770c0de89ae7806972c5c6"
+     "3154dc4557e7a15eabc34728c89322c579873aee4d204ed7de3c2c966fa84118"
     ],
     [
      20000,
-     "01816dc7f989f0f565a2d43fbe690944a53399168e8d976589c2e5ebdee80519"
+     "40cb79e7b4b3fafb63426eb2709d83585f0c37b4c306b76972fbad7821da8afa"
     ],
     [
      23200,
@@ -7054,11 +7408,11 @@
      "0f3ff291423ca4a2a252fcefb4b2f31daed45178f6af82ac4932425f0db4bc94"
     ]
    ],
-   "events": 139,
+   "events": 126,
    "frames": 2160
   },
   "3d/orange-tabby/S24-emotions": {
-   "finalHash": "7e2651551af6da85",
+   "finalHash": "4d97d9c71bfaf18a",
    "checkpoints": [
     [
      900,
@@ -7097,11 +7451,11 @@
      "b9300e67adb771047ca6df6ed2c542a2537d18dce67e1226afd527bcab7dfb3c"
     ]
    ],
-   "events": 97,
+   "events": 95,
    "frames": 1980
   },
   "3d/orange-tabby/S25-accessories": {
-   "finalHash": "38b6ba6e2c1713c7",
+   "finalHash": "67b9e9269f2bf06f",
    "checkpoints": [
     [
      1200,
@@ -7109,11 +7463,11 @@
     ],
     [
      2200,
-     "c63a9c55db590305e30ff6bb886c20224b850802ca8fc65e975819b7b54eece3"
+     "eb2e7a6c87518ffa72551c185a615733b56d1d0cfbf84f94442ffeb444d4a6d2"
     ],
     [
      3100,
-     "78f8cce6ad000af48691281b4fafbcec4d7efeb34523ec16a7c529b37b4ffcc0"
+     "dad5fb693fe3cde590172324515b6767312426907d636fcae41aa851b6daf6c5"
     ],
     [
      4000,
@@ -7132,46 +7486,112 @@
    "frames": 480
   },
   "3d/orange-tabby/S26-overlays": {
-   "finalHash": "24d2f5cfe454923b",
+   "finalHash": "acafb54cce2e043b",
    "checkpoints": [
     [
      500,
-     "595cf1543f66251943c4ddc9fd46ab804d841e0f11b0175cca29313945a492dc"
+     "84b593e5deb0301088031b7b178387703004878c6b825acf23dd81e7eeb13aa0"
     ],
     [
      900,
-     "249689b1707ebd1ca273f17a37f1c17eff87ba7850b57da2383890c0388da035"
+     "4e5e51107f659fefa53a1c9b3368c1401b021b563cd395d70bfd290cd96d69b1"
     ],
     [
      1400,
-     "e2fb996b5befc0be375253f7617244e29f9a51c902df1311f43560a898eeb965"
+     "45bcce97a9ef27ff3a481d471f9b7158697549169e66ce4fb41a6f671de77b62"
     ],
     [
      1700,
-     "66e24d0a9ffd318796e3af134cc141decba9644cbd669b781f8bac6a1c79f1f7"
+     "5e68973775f6c9332f593076a3e26468a98ba452a0845cbe5f47d3f9e1a6d7aa"
     ],
     [
      3000,
-     "8420e62906d15039269ad0826076cf817a6489cc4ff444b0dea749cefcd80fa8"
+     "1392bcd033cf85cd7835d2a3d56fd3c42dc0677a451be0b74963047d381f18c8"
     ],
     [
      3700,
-     "5d6ac2438d3744688e84c652ac6dd2080f150d57a6cca69aed29e48aeeef4d0d"
+     "1a58ca0cae28ef12a136770ea97d44bfcf7fb6255879c109678210c78d262588"
     ],
     [
      5900,
-     "b76cbe1477693df6ef5fb367f2303f31a438677035320f2ed5ae7c0d0e7ecae3"
+     "1f9274eb4cb9e6d3706fd6d9bff0193b484d59251307cfc213276bb8b5800cd8"
     ]
    ],
-   "events": 54,
+   "events": 53,
    "frames": 360
   },
-  "3d/ragdoll/S01-idle-60s": {
-   "finalHash": "693c6204f6782a79",
+  "3d/orange-tabby/S27-cross-tail-keys": {
+   "finalHash": "115b3c6638dd64b8",
+   "checkpoints": [
+    [
+     500,
+     "029ea5593dccfb593f35a15b48065403c761a91e656bfb3db1700a58d510f1f1"
+    ],
+    [
+     800,
+     "1744d713be34e667b67bb9e519b75669207f19ec2117b26e1f89a49130171231"
+    ],
+    [
+     1700,
+     "1e77be277dfe8f7a53988aeaa9a7f9ed574b640188db1c54b7fc3d9e79d9335b"
+    ],
+    [
+     2600,
+     "05dad0ef6526483dbde589cb99a930a20d138dcb210d38d241a03252855ffc23"
+    ],
+    [
+     3400,
+     "e2492acce9ba9c44e678e9fb761a034e71871b13059b02f629edda627bf102a4"
+    ],
+    [
+     3900,
+     "be622814d3d5006474eed0d3f26d605d07673331d54ce63b391de447ef026ccc"
+    ],
+    [
+     5000,
+     "8a2652f19f62bca082ad6468180c58651f59a77d679b7b3cd6a15d0133b8fda3"
+    ],
+    [
+     8900,
+     "28891c645818a36b10bafb9409a2f16286dddc8e075084e967e1ee566d7f72c5"
+    ]
+   ],
+   "events": 109,
+   "frames": 540
+  },
+  "3d/orange-tabby/S28-sleep-status": {
+   "finalHash": "b366c99a4db91c48",
    "checkpoints": [
     [
      1000,
-     "237e188c3519a757d7069f33a1c5c7724526affad0f52dc248243c516321ec52"
+     "73bbd9db406b6fde60bb94afcb3a79efd3357fab4f9d9ced2cba2359af2fc978"
+    ],
+    [
+     19500,
+     "c551dbc0e3044f89be952556cfc25c5b42a0e47b023797a9103a46040fc6c479"
+    ],
+    [
+     21500,
+     "0195a3f9adf20a8fa081e635460003a242828214ca0d49ad32182e9549cb5522"
+    ],
+    [
+     23100,
+     "502914a0ed07d553efee52310dfbee5716c16bf2693adaca76aedbaffd78b4cf"
+    ],
+    [
+     25900,
+     "bee0043412fee032a40764a7a57d8d5415fe108a58d64732dde9daedafe4399d"
+    ]
+   ],
+   "events": 81,
+   "frames": 1560
+  },
+  "3d/ragdoll/S01-idle-60s": {
+   "finalHash": "3edeceb85dbde0cf",
+   "checkpoints": [
+    [
+     1000,
+     "22fad246c54137fc52c0a15220a0c56175c23d85e7f1e5c99718a9c9d2d6e4f7"
     ],
     [
      10000,
@@ -7202,11 +7622,11 @@
    "frames": 3600
   },
   "3d/ragdoll/S01n-idle-night": {
-   "finalHash": "1f5624521923af41",
+   "finalHash": "13f3b78c5b3f7362",
    "checkpoints": [
     [
      1000,
-     "237e188c3519a757d7069f33a1c5c7724526affad0f52dc248243c516321ec52"
+     "22fad246c54137fc52c0a15220a0c56175c23d85e7f1e5c99718a9c9d2d6e4f7"
     ],
     [
      10000,
@@ -7229,62 +7649,62 @@
    "frames": 3600
   },
   "3d/ragdoll/S02-typing-108-cat": {
-   "finalHash": "7fcf49d89b523d8f",
+   "finalHash": "a48085b89790a0e0",
    "checkpoints": [
     [
      500,
-     "d706cbcd251ea00896b7e918ab51da56c7b1d773520f5ef244dee68967deacdf"
+     "771539148ccfe6ead775edcff02808f53e876d2636ca3c4d8088d1942689699e"
     ],
     [
      1300,
-     "ff493634f94947af0498f706ac83d79e2d97968f1ece49d1d3208211428657d0"
+     "980d562313546b86b5bbce667e42c76454b942622af0ba722a02dbe81c056939"
     ],
     [
      2300,
-     "3076a54da2ac7c9075eed3f134d3b7a060889c5eb3aab8ae9c7e3594ea502698"
+     "2ef8d98178be1130858589713e04d6fda2f04c59fae1224ab1c4c933d1f648b0"
     ],
     [
      3000,
-     "8be779def010066313e88aede2cfa30ac85c0d4612b11baa93756cc1d2e1784b"
+     "2be577ea572f2df62adaa5458668c47e42fd2b4804f936bc449f2e3056ebb43c"
     ],
     [
      4500,
-     "60788b7fc47eb66c3118d6134818e6b8d5e611b5f1194050cfdfac1aa9b938c0"
+     "142b80b120d06160e98fed715d9801de44b3888032cf17b86720cd094b2c2168"
     ],
     [
      6200,
-     "6e99833809263128c18491ce3a4571a38232a0e23ec5f902ac09e4b25703c487"
+     "cdda27cfa95c33e95aff093fb9311e396efef66ca0db97c464cd4454f2be5f0f"
     ],
     [
      7900,
      "8313c9ce87fdc5ea33ca2a1ffb54f60c6ff8cdaa70d58d1548add8fda3b8f606"
     ]
    ],
-   "events": 186,
+   "events": 189,
    "frames": 480
   },
   "3d/ragdoll/S02-typing-65-cat": {
-   "finalHash": "fbf3a4341ee8c40e",
+   "finalHash": "b9b847b775f9e65a",
    "checkpoints": [
     [
      500,
-     "8db9a2986c952325724515c41d480d572866e0aaee8911d2807506978ba8437b"
+     "76d2e3aaa13e4f169cf9eb1f98902c4ec9087820e99182c3afaac4f9bcf0971e"
     ],
     [
      1300,
-     "7eebd4893f86c6faf3a007fdce67e21cf130f674dbaa433496a581fa67197a0b"
+     "9f30899822225cff7d7b4d5bcd2501e903204e0f5e2f86820846a980cc8bd788"
     ],
     [
      2300,
-     "b0d4d18ef3e07ae5877d9291e3e3c82d9a26031bf1bda29af36a9f51040d7139"
+     "b196aa78f14bafef85ce2593cb4104f0206a813094352535956f28f1619c7720"
     ],
     [
      3000,
-     "91a32b97d5002cd0f28aeaa8152c39d3e4f32052744feabb510e010bcc1af8e2"
+     "5723a5314b34465631ce4cbdffa1132de6d31ff2bfee6ff18521108b7d5813f0"
     ],
     [
      4500,
-     "9823819efbe2f62104c221920c64693f63345adcd99249e8e4f72f4369400081"
+     "b0c2970ff89c35f739684d82b840518a9b97ab04c214799a958e2a11cc16f2c5"
     ],
     [
      6200,
@@ -7295,11 +7715,11 @@
      "a52f17661227ae9964bf26742470affb13691901732b7e09d033c1ff8e64a266"
     ]
    ],
-   "events": 185,
+   "events": 187,
    "frames": 480
   },
   "3d/ragdoll/S02-typing-65-viewer": {
-   "finalHash": "ac235ba59cf23e40",
+   "finalHash": "103922363b568012",
    "checkpoints": [
     [
      500,
@@ -7315,11 +7735,11 @@
     ],
     [
      3000,
-     "d967efaeadee04f6b25aac83ac38cd5502a6782ae5210cc6aa781bcced0169b7"
+     "a8d7663698e632b9154d243de4caf5a8a86559469898cbc526b7aedc70e11dc8"
     ],
     [
      4500,
-     "fcab88e04926b9569be6a246ee02af5cee52f94df4b7cb5a28ea963fed3ca388"
+     "9c2b540e571dbafcb8270cde0484d094106f97942b9721e3b543db002ed10e8b"
     ],
     [
      6200,
@@ -7330,66 +7750,66 @@
      "26f31d105cc6e74f753cad1f3b1acd96d650f26948f9b1b122661dfefac97c3c"
     ]
    ],
-   "events": 186,
+   "events": 189,
    "frames": 480
   },
   "3d/ragdoll/S02-typing-98-cat": {
-   "finalHash": "cda0b5a3875403a9",
+   "finalHash": "b6b58b5c2dafa71d",
    "checkpoints": [
     [
      500,
-     "bda64595e6257879f994a1d2536497fab4b2a3db891d60e101155d3d01464896"
+     "c002fd28d36e6b4218ee59c84b8193bc16a6af4f98f43da5aead672f97343c6f"
     ],
     [
      1300,
-     "11329fe516e6f6b70bbe6ca9280eac90a368a127c10a330cbe0743b12e6f1673"
+     "5a00aaee5b75234c6156c46cacdd8045af94a2093b95b71366579e801f2b797d"
     ],
     [
      2300,
-     "2c3e2195d4563154466378163ac00c04a9d18e209333a7167e19e8daf400f854"
+     "0803053dcd7b3fd98fd56caabf51e8d9d8ce01fd20911fff598686f5d66f796a"
     ],
     [
      3000,
-     "4c6f7116e8a9c921ff13fb5d16024db348af480df36140bbff7337e415ad14bd"
+     "3113faa65d0e19df6b80ef04914ac067221eb61b16d429ec1e5531ca5f48bb83"
     ],
     [
      4500,
-     "3c5ae84ca437cbfa7723c159646a5910e0979c6b88d4a1d4e399a7a7dde170b3"
+     "03d0f1e10fd1ba55770434135d4628ca8472fd4dee36dae3464a78e507ae3493"
     ],
     [
      6200,
-     "d4e809e4f3245cf60467aa5c929025b1f5fd093093b926bea45f2a6f9da27a0a"
+     "64295afa20c9c4b7b4b00820db7528fb6b3e639e765be7d18b66226b1dc9f711"
     ],
     [
      7900,
-     "37fa4a9b3257cc7997f1d484490e4e18ec46d93874946db5bb57e7291729e520"
+     "9c4babe72819b99df8a6d323c8006aad396f5a413ebdd5985c981cb8f7abda60"
     ]
    ],
-   "events": 185,
+   "events": 188,
    "frames": 480
   },
   "3d/ragdoll/S02-typing-macbook-cat": {
-   "finalHash": "d763119bdd5941f8",
+   "finalHash": "30ded3110d7399d9",
    "checkpoints": [
     [
      500,
-     "5e647a7b911c7a43d6dd6adb16df53261080ab196b64140eeb798910d4ce22fe"
+     "c763615962dc68d44b5ac1c1ff190e3ca1997603d17c4a575d4e4a2894767bbd"
     ],
     [
      1300,
-     "96be77a43619e8a94c3711052d03b35fca8df0bef4339a897934bbcf3ab43285"
+     "baa1c11f766e4757e958e427437fbb39d5dfe1cfe5b7410abe4bc75099d56054"
     ],
     [
      2300,
-     "643a18fb530c2c1a65c3dde9530a018048e24246bd05a90f47abddbc3ce01b64"
+     "ea78ffaf33c1ddba1b181543e16048d5654ec54b471cd1e7c82b94d41de77c45"
     ],
     [
      3000,
-     "2748302b2169547512933a09ed920c22fa7436b0366d5736c5ac54adfe138da3"
+     "106b1d28f2b9eeac9deda567d90f81ac17f4e5ca244298ee474e8ecd2b4e1d13"
     ],
     [
      4500,
-     "9abacf5b7b5582e341571ea4e73f17791229a0a05e20e1fa836d262e0c05fad9"
+     "2ec2d0f50cc74652b8d4e5c440894f4c09c31d0055f77229b0f204ab55aa7168"
     ],
     [
      6200,
@@ -7400,23 +7820,23 @@
      "4954160f004113377dba791847cadf3972e8c8bebf2edbe9d6f7b228a0daef04"
     ]
    ],
-   "events": 185,
+   "events": 187,
    "frames": 480
   },
   "3d/ragdoll/S03-tail-keys": {
-   "finalHash": "4d9a14ca99d4b6d2",
+   "finalHash": "e0882ef39a5b0b75",
    "checkpoints": [
     [
      400,
-     "4f97bae566c3768545652ff4c779eca8818ea14eccd5eaa1e31a84ce6237c12b"
+     "2105d3a01c11d5ec3c450f8fe16b96800c1d8a6b9caf7103f20d65852ffb7488"
     ],
     [
      1600,
-     "b188b7c4c6dc496af745f86e80d6c6966b2ce6bfd429603b75fad975de77d6fa"
+     "0d86756c8f78fc4068fdce980b5ea572ca6f4f31a465f5553741584d87ac9cee"
     ],
     [
      2800,
-     "6ad40406ba67a5632a504809ef35f684addc1302a6f4b1a573f97369a28e9e7e"
+     "77ce1d217cfaef518cace0b992b7234171a27b80c1b8cbf2c59abec46aa4cf57"
     ],
     [
      3300,
@@ -7424,7 +7844,7 @@
     ],
     [
      4600,
-     "f5f6fe8b837e5e725b08cc8d9f22bdb04af2044da5b5c920d0e4ecc9675fc424"
+     "0227b6d27c61f5e40d222170da522de61b3f41906d1be47beceacacc40cebab5"
     ],
     [
      6400,
@@ -7440,18 +7860,18 @@
     ],
     [
      13000,
-     "35108b7a63beb15bb87fd4d97685f767772d65eb8751f9e874b6a0c1cf89903a"
+     "388c2c5a1a3df7bf76fe05f16b6dae09deeedfc5a0e63330e5f8d7f205459e6c"
     ],
     [
      15900,
      "668820bfc0dd58c541045f651108c32652e11bb4f33afc9eba43f11318825a14"
     ]
    ],
-   "events": 252,
+   "events": 255,
    "frames": 960
   },
   "3d/ragdoll/S04-mouse": {
-   "finalHash": "807b404b61be9f22",
+   "finalHash": "523857eb40bf028d",
    "checkpoints": [
     [
      800,
@@ -7463,19 +7883,19 @@
     ],
     [
      2250,
-     "32621aac709318ae03c0dbd8a0b36a1d810b1766d093ae8c0fbe31e9c1872b69"
+     "a020be303a6afe9e574ad443ec457ecae5e418c46f59283d3deba30bc25c0964"
     ],
     [
      2750,
-     "0847e379b3b3d80e141ef9454a23af53b5655f79411083075025f2424f76585d"
+     "d82e33d520e296bd1f3718fee0f1b73e8311cf9e9058bb0ea9150062ba5a6b03"
     ],
     [
      3700,
-     "5d843bc9c751e374bcedbbd48c750a49af131c2573f362f9a11e28c361d2dbf7"
+     "0e203662be8909582a0d4e6eb5b761bd7a6e674eea8233afac4323514541b86b"
     ],
     [
      5000,
-     "6cc58e74696fbac5bdd87c61e5c465ef280c4d5c71034749cf866f6368c5c897"
+     "f95980e16ec1c6f8be4b67a6624559fdc3e00800d2669b15b9c5722a0b697dbc"
     ],
     [
      10000,
@@ -7494,7 +7914,7 @@
    "frames": 1200
   },
   "3d/ragdoll/S05-type-mouse": {
-   "finalHash": "daeb83625c22d048",
+   "finalHash": "3041e4a9c7a07616",
    "checkpoints": [
     [
      1000,
@@ -7502,30 +7922,30 @@
     ],
     [
      1650,
-     "971b790204829cc481a58f22192e56294da1dd59c8f1002209eca4727173c376"
+     "140948cba58d479355c447555b086a7ad3e62ea293be0600f0e1748824bb1240"
     ],
     [
      2150,
-     "983689a47ed3af6c7205d5cadf7d281b7c7e8b4cefc4e23e5b17bd9239cd1ec5"
+     "6847016a294df9837bdfb96da25ae907b3fdded16debab99819783ae598111d1"
     ],
     [
      3650,
-     "b1900cbc3022541599a74352de3cfe523d243d7785b5ae08d17ffdd69476ca17"
+     "d94ba498e5a2f2347cfb11ef928d7e45d58a52e092a9896387dfa37dc2600ec1"
     ],
     [
      4300,
-     "ea2acf3ec2a1e1509a3870d6ec1cc71e9496cbe3f5b96883f4619b2815a786c0"
+     "c6ee0c7020ec9e4186966ea049914e7b9ced3b7088a7a11121783efc81d52f42"
     ],
     [
      5900,
-     "4ca3d9daf15b61413f5d6f674c90684dca8303e9fdb3af6485ae77b8260a91ff"
+     "4d8d07507c7f9e180b64856853dce048311659c444f563f019f21b886f623875"
     ]
    ],
    "events": 115,
    "frames": 360
   },
   "3d/ragdoll/S06-trackpad": {
-   "finalHash": "941d95860ae16d36",
+   "finalHash": "2557c3cc19ac2449",
    "checkpoints": [
     [
      1000,
@@ -7533,26 +7953,26 @@
     ],
     [
      2600,
-     "40bfd03a3e0a4382d020bc0ced257a1b28aa0ab8a34c7673e6d166603280d510"
+     "773252ca4458b4a03908c10345c7ab96e1b850531f2c30843e765fb231fdd2ca"
     ],
     [
      3350,
-     "46ebc4134606e34b1ef4110b89cf6c966e39409d59c52b64495b26025db7e48a"
+     "35e2fa0e5b25622e6a3104120bc3e2a970c706bcc6cff625839d648bec6e4f93"
     ],
     [
      3850,
-     "572328ac7c2f6931d86229e28c73382b6ed6bd01108223e4c0618d1ed2b99cc0"
+     "2af26df047c9281517b5789a713e3227c3e7ef807bd3861284b160ea087e0b5a"
     ],
     [
      5900,
-     "19975843b65f7db5da3b5a6b2fe67ef038e7dd79a602f0f1333272002279bb4a"
+     "87aad2c895c04b737d6387093a7613c98ab58b8cca64891b06d7e90a2e506d03"
     ]
    ],
    "events": 88,
    "frames": 360
   },
   "3d/ragdoll/S07-tablet": {
-   "finalHash": "b9041bcfb3bc909b",
+   "finalHash": "fbd79832f60254bf",
    "checkpoints": [
     [
      650,
@@ -7568,7 +7988,7 @@
     ],
     [
      3200,
-     "b911543dcf7989d38e8db91e246ae665553b22217338908e207d7c8ac0df894c"
+     "938ff16a9d68e3fcfbd70315226472b7ce50a954d78299e71849b95ed6aa617f"
     ],
     [
      5900,
@@ -7610,7 +8030,7 @@
    "frames": 420
   },
   "3d/ragdoll/S09-grumpy-wake": {
-   "finalHash": "cd6c2db87f5650e2",
+   "finalHash": "61fb47a2f9f8a69b",
    "checkpoints": [
     [
      30000,
@@ -7645,96 +8065,96 @@
    "frames": 2400
   },
   "3d/ragdoll/S10-key-mash": {
-   "finalHash": "b208a530d757178d",
+   "finalHash": "8cf15a4deb9997ad",
    "checkpoints": [
     [
      600,
-     "75d3db72a9cccdb2b52e508bf4a9023aa5412f634a6880d8f963cd4c9e42a468"
+     "147556059fc584588711b8c91df7c9a8b96f05faae2eda41b3c5fb899d08c1f3"
     ],
     [
      1500,
-     "e10ab566d9998a659670e08a8b8e35f840eedb7b39fe3115f319c50d2dc56a53"
+     "6489773e73134cf8ff06c3f9d821b3fee1e89f5acee5b7d96618b9f643c6dc75"
     ],
     [
      2500,
-     "48366befe9e9c52e472891ca181ef0429e22c6d290728262a80e0f3fe27d2086"
+     "b8cc3e86b0db1f00cb58493dd3ea5326ff4acc96509cdc68f7bf5cdaba3467ce"
     ],
     [
      5000,
-     "25d60be2824c8804d31e49f58a5266839d8b12e947b692bb033139aa6a02762d"
+     "a0235a89864c9227af4cc88f73661fa6db35897f9e852ef4a42e43b2fb4ce57e"
     ],
     [
      7000,
-     "0ae322749a126d2b101f8d3b2faa28cdd13de54bf06199ac0e34672755126160"
+     "7d1fea9e51d0206e4ef825e5588986699582a80781b47d926eee8f4b65f8d3ef"
     ],
     [
      9900,
-     "58fc880614b00856e49b1b50aa13def356e603ca6985fe5e85337c43b7fa2f02"
+     "a131e985cc158b5fcd1ac5ffef800770d03eba9d507f40998ca3c0e3ffb4df13"
     ]
    ],
    "events": 236,
    "frames": 600
   },
   "3d/ragdoll/S11-pet-head": {
-   "finalHash": "2bbea96814f9174e",
+   "finalHash": "f9cd2535ef7c8436",
    "checkpoints": [
     [
      800,
-     "3c21851daee9415f593c517bfae89ce6f39451dc3425af14f42ab609da8c36a6"
+     "747e49e0aa866543d2256da486df61f0ea50d1ef31af1a0d568cad626a377bae"
     ],
     [
      1600,
-     "2c3d707114b054d521a47ddde04cf963ea2fe77c2aa56a4c17ae6da1c319ea1d"
+     "90043c77287a6ce3b62a881cc3c23cb690c9cdbcf47d91e08cdb9f381f5648da"
     ],
     [
      2700,
-     "7a98ef76b4e1d16e5b535e4d6ae321f636a37addc9f4410c1c09f001313304c9"
+     "ead389fa7af6431858e8740f7ab3fa261f855910ae8d5493ba0a819b7d45f35a"
     ],
     [
      4000,
-     "253b652c28390781c62c20d4f3795fca63d09be97d74d9d38951236f44da4abf"
+     "a32f91a0eea8165ae4b48d8952a358275221f16152aa3aa1a5f7e57be47e138f"
     ],
     [
      6000,
-     "2d7aea484c31fe9fe7dd347b6cf2e534afc67288a581d4d470800fbf75a4a8d5"
+     "88ce883c063bc2ecca560b12f307996c8b6aa0d0e41d03b456fc3ec7dc57e3c7"
     ],
     [
      9900,
-     "95a8a151409ef0d5b02283859810fee14fd95769a04466728370ae626f3ef78e"
+     "c836d04f9c3ce366ddc7d848368bfab16df55f2eb25432911e8d69d6d4fb37fd"
     ]
    ],
-   "events": 237,
+   "events": 214,
    "frames": 600
   },
   "3d/ragdoll/S12-chin": {
-   "finalHash": "10cc83be303090c3",
+   "finalHash": "0b4934001cc1725b",
    "checkpoints": [
     [
      1200,
-     "40ef10da67d76ff2da562f590bf7b0e23403a30e465ac8c47accc840b1e4d408"
+     "6bb9ef85aabcddaec6a0b5d7599c133ae2c9bb746796a46ee113de0fd2ab8abe"
     ],
     [
      2300,
-     "07412f63cf4d9ce96d6f9701c2255fcafef020b7f7e859de9775dc3ed93a11ac"
+     "7bb713c2c702760342634f4f7f2d2f999c089572b72ab8d4c374a3fd4d950664"
     ],
     [
      3500,
-     "2be581adbc1a2fc823d6c6e3a3bff194a4ac82034fa7d4a3ff8e7f3348d7fd22"
+     "27bf67af4bcd69aa2072c45262f036746e709bfea7a186c76518afc0e41b66a3"
     ],
     [
      4700,
-     "e504ca36398e6353b38b2113fb45f807a1e47a009629dde5efdca88ec4307f75"
+     "0638222cd189077c33369908cae65a8fab56b93ba25568a65eebb18da3bb6819"
     ],
     [
      5500,
-     "e9ff1a3965077726cb51e76e89c297418dd3360f4f2978ab76027071bab96c3a"
+     "1a0abddf2a2ce8e45381351bd36006c5c8004a2c8b57e0e2c32d8522db12b2eb"
     ],
     [
      8900,
-     "746e3a88047ca8e3553aadb18dc3a7c26a1a37143d2605f56a9662a07e7c9401"
+     "9ca25224d3eaf12bea9c7b40e05562000e39b07e72223847a34595fd8428f35c"
     ]
    ],
-   "events": 286,
+   "events": 255,
    "frames": 540
   },
   "3d/ragdoll/S13-boop": {
@@ -7800,7 +8220,7 @@
    "frames": 540
   },
   "3d/ragdoll/S15-curious": {
-   "finalHash": "fd1b83203a3c5b66",
+   "finalHash": "10ac6d762743acc4",
    "checkpoints": [
     [
      400,
@@ -7812,15 +8232,15 @@
     ],
     [
      1500,
-     "f88f1a32d6ab293b608d9a5146a0c98771b212d53c4e5c1535d4fa53d7916bd8"
+     "d0fa4cd4254622cd851a24fa0d3647bbc12a0e1e0bb909dc0f6692dafbf58145"
     ],
     [
      2700,
-     "3c0f6f84b24197369b5a3408a64bd34dc59815b793fc1538eae1192e34b18cfe"
+     "3834807711991e606a836b7bc73670d4bac793011ea17b1d08fabb7d4b96ff10"
     ],
     [
      3500,
-     "6793cc71b1ac17f3ac6834f152506de43410d2427a7ed520e228b1d355435e64"
+     "99ddec64d16207de04e1cc631664589ae846f8ee5d1e2df22ca13486464965bc"
     ],
     [
      5900,
@@ -7831,19 +8251,19 @@
    "frames": 360
   },
   "3d/ragdoll/S16-privacy": {
-   "finalHash": "62763db19c1e2943",
+   "finalHash": "482468e10a32e8ae",
    "checkpoints": [
     [
      700,
-     "277fa08d9b73e65b819439408119f2e5ea9e101f2dd0179862e67f23faa80045"
+     "b8d09e1e73dc9c5ec866a3a30b875b9fdadcebe6008ecf9d39cad5f8c1a916e9"
     ],
     [
      1100,
-     "9c959bb090398c511de7b64cfdd8c7d771300735feba495bb967dbd66afc553e"
+     "be8d0f35ce0fe63f4ae11bea155ee61386d776d1ebd234d642eb52f3f27e7d2d"
     ],
     [
      1700,
-     "fbdae5e2950e64ccdb74c39518b87150610fe0454a1f2660fadd6ab618667d52"
+     "06c817286673ab93d369b58b00a74f681232e4eb4bc08a095ae66197d5e2d36b"
     ],
     [
      2400,
@@ -7901,7 +8321,7 @@
    "frames": 480
   },
   "3d/ragdoll/S18-peek": {
-   "finalHash": "3faf699914d52b45",
+   "finalHash": "68adaf77c0e8d47e",
    "checkpoints": [
     [
      1500,
@@ -7936,7 +8356,7 @@
      "4dc75a686e68e1c46499cfdb2cd9c79a3012813b4f0978f6c5cf65ee6bebca00"
     ]
    ],
-   "events": 77,
+   "events": 73,
    "frames": 840
   },
   "3d/ragdoll/S19-treat-auto": {
@@ -8006,7 +8426,7 @@
    "frames": 480
   },
   "3d/ragdoll/S20-demos": {
-   "finalHash": "a8b58a7e7a02a9d0",
+   "finalHash": "0844a1611b19458b",
    "checkpoints": [
     [
      1300,
@@ -8046,14 +8466,14 @@
     ],
     [
      32800,
-     "5ea059fb9f06bab8071b57138ff514f0406609e3fc5e57fabfd592bc882e0190"
+     "c5205c6b1d3e137bd2e7c2fe720ef4db342eefdd2053b8bc9ce8981b2ca56d2c"
     ],
     [
      35900,
-     "8e33306f68c05864e5906f7a869e5d4c16f4fb0c97e43ea4896eb4eac03c9dae"
+     "01ecc36eaa0fd5ccb2973617a8c51e351b27ab9300d8f4eb447f14d7949d5e01"
     ]
    ],
-   "events": 195,
+   "events": 189,
    "frames": 2160
   },
   "3d/ragdoll/S21-call-name": {
@@ -8088,23 +8508,23 @@
    "frames": 480
   },
   "3d/ragdoll/S22-agent-status": {
-   "finalHash": "b5982f7d256d9215",
+   "finalHash": "309e8362f1a76756",
    "checkpoints": [
     [
      1500,
-     "7c523ac8f0cadf41e2caf7749b6bc5335f3c5df5880360efccd1ce74e9ffdefe"
+     "1da3c96c9427ad02078d595b8fa1b7da4990b57a5e0d5ce34fe4689e0fe452fb"
     ],
     [
      3500,
-     "b2577927f4d33910414055529e638fa0fb1e302cafc0569078f75b96de9d15a4"
+     "38a321f8530b41ffd3207569d91a650d715444cbc963cf2dd6aeb543cabc5b64"
     ],
     [
      4600,
-     "e7ac13064a1dd0435b54557aa46b3009c8d245c099808b2f0346dda048f0592e"
+     "2f55b430e57ad76ab2f384e7002ba8c2719893dfbf26cb781cdcffba0c334fcd"
     ],
     [
      7000,
-     "d024c01a9877f55966739aede68572898bbaf9a122ee056f175aaffc7dcbdd53"
+     "dc19f8398af70cee9004391a44b89abf8ebf5fe82f38c56c010b076a5bcc75d9"
     ],
     [
      10300,
@@ -8116,26 +8536,26 @@
     ],
     [
      13500,
-     "bedcbee9aa8945d90dd105bd01578b880db7c8c2b11e6d1bacd134a1c50ab1a2"
+     "a248afbb1422fff205fb39cd28342f7bb165b6ab59fef8f0b1725d0b2bace888"
     ],
     [
      16500,
-     "b8b399745d90faed801c21c4dfc34138173e316c2aeb6eec0ee2aaf4363f5a21"
+     "50bcf7b1824ac82dd984aea89687f5b04f74f5a54a8ff01ba9ca14e56ae922fd"
     ],
     [
      17500,
-     "30843c7a3c0ea7024d86d604ef6119f7a79352611236f76774cd8c916d0b2ef0"
+     "0f5ee299fc33c2b323ce2b772e497b6669eb1403663b69d955e6e46fec98601e"
     ],
     [
      23900,
      "78d0398a592b785e2c35804f7c2c5847785258a4095720ee39ef83a3801d5a24"
     ]
    ],
-   "events": 172,
+   "events": 173,
    "frames": 1440
   },
   "3d/ragdoll/S23-agent-actions": {
-   "finalHash": "6743465d4decd219",
+   "finalHash": "131c9afd6903a090",
    "checkpoints": [
     [
      800,
@@ -8143,11 +8563,11 @@
     ],
     [
      4000,
-     "c5689e00897e931275497b4ff85eee11f72e7a321e6849545b8fe2554a879968"
+     "60a1161084ea3cb6113e127001f62650ae08a91a4ae743ab769a4e49c42ad95c"
     ],
     [
      7200,
-     "98a2ca8e0c398e9370c5a1e2fc1077c0f12072ec2fbbeda036b63a01e61ffa83"
+     "c2834b1ea009d3e992afa7d7337d57b05869e9f59c0637818ceb2494279d6d76"
     ],
     [
      10400,
@@ -8159,11 +8579,11 @@
     ],
     [
      16800,
-     "c802c15250c90466379c97aa4a9b7fe5b6da5ef75dfe87339b1fd4a173f91027"
+     "82c00f8dec2284c179fd1c0e8ae65463087afd34634d5d32e99d0da0b6947e98"
     ],
     [
      20000,
-     "e1c10193eb969fb2c0d503bedb2cf1ba7a6facb07167cb96df316ea28e343778"
+     "597c924fa72d211b03bb069a0b513158bed8377869b0dbf21b2a394f43391c53"
     ],
     [
      23200,
@@ -8186,11 +8606,11 @@
      "8ddf93c23b8728fde382901f5cd82f4636203a250ee7895d2893b65ea9130530"
     ]
    ],
-   "events": 139,
+   "events": 126,
    "frames": 2160
   },
   "3d/ragdoll/S24-emotions": {
-   "finalHash": "3a684889bf37452e",
+   "finalHash": "7207e43f4c6fbfe9",
    "checkpoints": [
     [
      900,
@@ -8229,11 +8649,11 @@
      "e3f5128f3b775fff4a04ac1288ddbe5c158ac4956271b2d139cb40fd9e0c57e5"
     ]
    ],
-   "events": 97,
+   "events": 95,
    "frames": 1980
   },
   "3d/ragdoll/S25-accessories": {
-   "finalHash": "28ace36e942d098b",
+   "finalHash": "c0858b57412a8de7",
    "checkpoints": [
     [
      1200,
@@ -8241,11 +8661,11 @@
     ],
     [
      2200,
-     "41a6b086a4a5c2e4df2e528db71d2ad7bcde5738ead1cc91c70e6a57ee3a4863"
+     "60c080748edf54572b3acf333c808f55f1c307ca417a51076b6493aac26c6c5b"
     ],
     [
      3100,
-     "d19ba6c4a9f874c55c78e54b4d19f3539a47783a599fdf0d202a02179839186d"
+     "b16bc97143ee27e1dc88d585dce4c88d0de2d0d19058fc6d10abe8ba25c68eb3"
     ],
     [
      4000,
@@ -8264,39 +8684,105 @@
    "frames": 480
   },
   "3d/ragdoll/S26-overlays": {
-   "finalHash": "23109b13351741de",
+   "finalHash": "b1de804c0d678db9",
    "checkpoints": [
     [
      500,
-     "d6221cfa1e2e0043f6bc1eb93bb133317f276ce5e72feb4dd03159b8e58db63d"
+     "dc628785911a7f8dc294b61c31522c6379dc8d0a7a1ee73e61e7b8a4b80256b7"
     ],
     [
      900,
-     "75d7f3223dd19502e67fb6999bbdb1f049bd56e409aedbdaffdb3d8a74954dd6"
+     "ba0d3dbe4365dd8b3c21a52b12c62295692898f00d983cc8a77a08fc3e2c4298"
     ],
     [
      1400,
-     "fdcab62bbe7e2ff9aa40b8d4c07647292934fb1109c8bb5e4ec861b4c788b31d"
+     "701b785d12425d81d2b9cf4fde6d43d7de7df3121e8e0b4c6a7010ba28eb60ba"
     ],
     [
      1700,
-     "ab73c0ad273503d0386b2d15059501db85f65a3e4363e4377f4f89f438178582"
+     "b42c7c473dc0c8fd3219a7f6310505c993a9611cf05212ad6d3ffaea365ed7d7"
     ],
     [
      3000,
-     "1c4981cfb212e2b7c019390fe9bd8140ab0335e07113c6a72f48a20e9e13a5b1"
+     "cc18cecb96f0a7a4b3e591ed9becff250891614150fed03da93fb73df2d6ef47"
     ],
     [
      3700,
-     "dec28192f6c4f263685964b92a03ccb27aaea08190814713895a3837ae187da2"
+     "c64b7bf15e920094f4114fa3797afdd7be43f672ef03204c862935171455af4f"
     ],
     [
      5900,
-     "a76c1d6f300e165c97782a34bd6ef4d5547aeb4e4126d31f4e176b1c73ce7d2d"
+     "20e8f9a744d06c0a3f96b3d5f7f1ff8925cae49beb327d5c8ed28302dcc57fcb"
     ]
    ],
-   "events": 54,
+   "events": 53,
    "frames": 360
+  },
+  "3d/ragdoll/S27-cross-tail-keys": {
+   "finalHash": "1adebd9ce66b29d9",
+   "checkpoints": [
+    [
+     500,
+     "afa040222a48a4179efafb1d6d186533158b79b76cdfa446924b168810f79805"
+    ],
+    [
+     800,
+     "77980ffc3a549a7bde79b0e0ee326c657ab5baf213c9d60d9f21e602b4c02e82"
+    ],
+    [
+     1700,
+     "bf01e217e49a4eb6878175a798aa4451b8b672132c11e5b99c8b49962f916298"
+    ],
+    [
+     2600,
+     "321f6eb7976f0ae059cbc6b0087497f09e3238731bde00690332c14fe4c7aa06"
+    ],
+    [
+     3400,
+     "ce650af4f65df0f201d3c56edebc790c7c2e9319b863d5eea88b0bca6ac4ec3c"
+    ],
+    [
+     3900,
+     "67b31ea5d833efa40906b8af4976c85708cbc97e49e3574ed7876c4cbe2246a7"
+    ],
+    [
+     5000,
+     "fbb7442d15b697ff86ee185e7fa4a101d97df42cec6130dfe8ce4090e540d030"
+    ],
+    [
+     8900,
+     "0780f58aa4355055b185d3e644d9646fc14e312dd42bc59aa98d46cf71de6ddb"
+    ]
+   ],
+   "events": 109,
+   "frames": 540
+  },
+  "3d/ragdoll/S28-sleep-status": {
+   "finalHash": "49c1fa7cc66c0a7d",
+   "checkpoints": [
+    [
+     1000,
+     "8f57acce40f20c361b7ea17de2e293857402df8596532c10c0533d632916ff33"
+    ],
+    [
+     19500,
+     "e31031979a7677ec153a754d9921e05852fc6eb42150fa39884cf08c38648cb8"
+    ],
+    [
+     21500,
+     "b41aa0b21527514a466a3c7cf7c99bcdf849c91e88ba50b4aa91f8c8714e160c"
+    ],
+    [
+     23100,
+     "bef61fef8c06199477b6a1a8143ea0e31b0297913e7756408b3304dccb3dc80a"
+    ],
+    [
+     25900,
+     "1ca51d84e961b0e9ed5d3d42c02a04484b7e5436e870a1e2d9450c654fd8da37"
+    ]
+   ],
+   "events": 154,
+   "frames": 1560
   }
  }
 }

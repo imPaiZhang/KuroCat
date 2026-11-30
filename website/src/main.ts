@@ -970,8 +970,8 @@ function initPlayground(): void {
   };
   document.getElementById('btn-curious-demo')?.addEventListener('click', () => {
     ensureCatForEmotion();
-    engine.triggerCuriousDemo(3600);
-    engine3d?.triggerCuriousDemo(3600);
+    engine.triggerCuriousDemo(3500);
+    engine3d?.triggerCuriousDemo(3500);
   });
   document.getElementById('btn-cross-demo')?.addEventListener('click', () => {
     ensureCatForEmotion();

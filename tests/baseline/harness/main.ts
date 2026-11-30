@@ -205,7 +205,8 @@ async function runUnit(unit: string): Promise<UnitResult> {
   let engine: any;
   let host: any;
   if (!is3d) {
-    engine = new KuroCatEngine(canvas);
+    // Embedded scenarios (P1/B5r) pass the option; every other unit keeps the exact original call.
+    engine = sc.embedded ? new KuroCatEngine(canvas, { embedded: true }) : new KuroCatEngine(canvas);
     host = new PetHost2D(engine);
     host.setCatAppearance(skin.id, skin);
     if (skin.id === 'dafeiyu') {
@@ -213,7 +214,7 @@ async function runUnit(unit: string): Promise<UnitResult> {
       await waitImages(Object.values(sprites));
     }
   } else {
-    engine = new KuroCatEngine3D(canvas, { embedded: false });
+    engine = new KuroCatEngine3D(canvas, { embedded: sc.embedded === true });
     host = new PetHost3D(engine);
     host.showKeyBubbles = true;
     host.setRenderStyle('3d');
@@ -355,6 +356,10 @@ async function runUnit(unit: string): Promise<UnitResult> {
         break;
       case 'pet':
         applyPetInteraction(host, s.ev as any);
+        break;
+      case 'probe':
+        if (has(s.m)) logEv(`probe.${s.m}`, host[s.m]());
+        else logEv('harness.skip', { op: 'probe', m: s.m });
         break;
     }
   };
