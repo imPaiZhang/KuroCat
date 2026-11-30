@@ -290,13 +290,13 @@ async function persistLiveChromaColor(nextColor: LiveChromaColor): Promise<void>
       applyState();
     }
   } catch (err) {
-    console.warn('[KuroCat Live] Failed to persist chroma color:', err);
+    console.warn('[CyborgPet Live] Failed to persist chroma color:', err);
   }
 }
 
 function setupLiveModeUI(): void {
   if (!isLiveMode) return;
-  document.title = 'KuroCat Live';
+  document.title = 'CyborgPet Live';
   document.body.classList.add('live-mode');
   liveToolbarEl?.classList.remove('hidden');
 
@@ -710,7 +710,7 @@ async function connectTauriLive(): Promise<void> {
     ]);
   } catch (err) {
     resolveTauriInit();
-    console.warn('[KuroCat Live] Failed to attach Tauri IPC:', err);
+    console.warn('[CyborgPet Live] Failed to attach Tauri IPC:', err);
   }
 }
 

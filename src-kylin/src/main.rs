@@ -152,7 +152,7 @@ fn main() {
 
     if args.iter().any(|a| a == "--version" || a == "-V") {
         println!(
-            "KuroCat {} (kylin-v10 gtk3+webkit2gtk-4.0)",
+            "CyborgPet {} (kylin-v10 gtk3+webkit2gtk-4.0)",
             updater::CURRENT_VERSION
         );
         return;
@@ -172,7 +172,7 @@ fn main() {
     configure_kylin_display_env();
 
     if !acquire_single_instance_lock() {
-        eprintln!("[kurocat-kylin] another KuroCat instance is already running.");
+        eprintln!("[kurocat-kylin] another CyborgPet instance is already running.");
         return;
     }
 

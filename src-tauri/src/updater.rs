@@ -6,8 +6,8 @@ use tauri::{AppHandle, Emitter};
 
 const OFFICIAL_API_LATEST: &str = "https://kurocat.org/releases/latest.json";
 const QIANYI_API_LATEST: &str = "https://qianyi.one/kurocat/releases/latest.json";
-const REPO_API_LATEST: &str = "https://api.github.com/repos/qianyiai/KuroCat/releases/latest";
-const REPO_RELEASES_PAGE: &str = "https://github.com/qianyiai/KuroCat/releases/latest";
+const REPO_API_LATEST: &str = "https://api.github.com/repos/qianyiai/CyborgPet/releases/latest";
+const REPO_RELEASES_PAGE: &str = "https://github.com/qianyiai/CyborgPet/releases/latest";
 
 const BG_UPDATE_INITIAL_DELAY_SECS: u64 = 8;
 const BG_UPDATE_BASE_INTERVAL_SECS: u64 = 30 * 60;
@@ -632,7 +632,7 @@ mod winhttp_client {
 
 #[cfg(windows)]
 fn fetch_json_from_url(url: &str, accept: Option<&str>, timeout_ms: i32) -> Result<String, String> {
-    let ua = format!("KuroCat/{}", CURRENT_VERSION);
+    let ua = format!("CyborgPet/{}", CURRENT_VERSION);
     let mut body = Vec::with_capacity(8192);
     winhttp_client::get_stream(url, &ua, accept, timeout_ms, |chunk| {
         if body.len() + chunk.len() > 2 * 1024 * 1024 {
@@ -685,7 +685,7 @@ fn fetch_json_from_url(url: &str, accept: &str, connect_secs: &str, max_secs: &s
             "--max-time",
             max_secs,
             "-H",
-            &format!("User-Agent: KuroCat/{}", CURRENT_VERSION),
+            &format!("User-Agent: CyborgPet/{}", CURRENT_VERSION),
             "-H",
             accept,
             "-H",
@@ -807,7 +807,7 @@ fn download_and_verify_windows(url: &str, dest: &PathBuf, expected_sha256: Optio
     let mut file = std::fs::File::create(&part_path)
         .map_err(|e| format!("无法创建下载临时文件: {}", e))?;
 
-    let ua = format!("KuroCat/{}", CURRENT_VERSION);
+    let ua = format!("CyborgPet/{}", CURRENT_VERSION);
     let mut hasher = Sha256::new();
     let mut total_bytes: u64 = 0;
 
@@ -904,7 +904,7 @@ fn install_windows_update(app: &AppHandle, info: &UpdateInfo) -> Result<(), Stri
     let asset_name = info
         .asset_name
         .as_deref()
-        .unwrap_or("KuroCat-update.exe");
+        .unwrap_or("CyborgPet-update.exe");
 
     emit_progress(
         app,
@@ -1000,7 +1000,7 @@ fn install_macos_update(app: &AppHandle, info: &UpdateInfo) -> Result<(), String
     let asset_name = info
         .asset_name
         .as_deref()
-        .unwrap_or("KuroCat-macos-universal.app.tar.gz");
+        .unwrap_or("CyborgPet-macos-universal.app.tar.gz");
 
     if !asset_name.to_ascii_lowercase().ends_with(".tar.gz") {
         open_url_in_browser(url);
@@ -1008,7 +1008,7 @@ fn install_macos_update(app: &AppHandle, info: &UpdateInfo) -> Result<(), String
     }
 
     let app_bundle = find_current_macos_app_bundle()
-        .unwrap_or_else(|| PathBuf::from("/Applications/KuroCat.app"));
+        .unwrap_or_else(|| PathBuf::from("/Applications/CyborgPet.app"));
 
     emit_progress(
         app,
@@ -1020,7 +1020,7 @@ fn install_macos_update(app: &AppHandle, info: &UpdateInfo) -> Result<(), String
     let temp_dir = std::env::temp_dir().join(format!("cyborgpet-update-{}", info.latest_version));
     let _ = std::fs::remove_dir_all(&temp_dir);
     std::fs::create_dir_all(&temp_dir).map_err(|e| e.to_string())?;
-    let archive_path = temp_dir.join("KuroCat-update.app.tar.gz");
+    let archive_path = temp_dir.join("CyborgPet-update.app.tar.gz");
 
     let dl = Command::new("/usr/bin/curl")
         .args([
@@ -1030,9 +1030,9 @@ fn install_macos_update(app: &AppHandle, info: &UpdateInfo) -> Result<(), String
             "--max-time",
             "240",
             "-H",
-            &format!("User-Agent: KuroCat/{}", CURRENT_VERSION),
+            &format!("User-Agent: CyborgPet/{}", CURRENT_VERSION),
             "-o",
-            archive_path.to_str().unwrap_or("/tmp/KuroCat-update.app.tar.gz"),
+            archive_path.to_str().unwrap_or("/tmp/CyborgPet-update.app.tar.gz"),
             url,
         ])
         .output()
@@ -1284,14 +1284,14 @@ mod tests {
             "body": "Performance & UX update",
             "assets": [
                 {
-                    "name": "KuroCat-9.9.9-x64-setup.exe",
-                    "browser_download_url": "https://qianyi.one/kurocat/releases/v9.9.9/KuroCat-9.9.9-x64-setup.exe",
+                    "name": "CyborgPet-9.9.9-x64-setup.exe",
+                    "browser_download_url": "https://qianyi.one/kurocat/releases/v9.9.9/CyborgPet-9.9.9-x64-setup.exe",
                     "size": 2250000,
                     "digest": "sha256:05c1be2c444f5303770f6d59e216bc0ed7b69321fc44368e4ec231405570f950"
                 },
                 {
-                    "name": "KuroCat-9.9.9-macos-universal.app.tar.gz",
-                    "browser_download_url": "https://qianyi.one/kurocat/releases/v9.9.9/KuroCat-9.9.9-macos-universal.app.tar.gz",
+                    "name": "CyborgPet-9.9.9-macos-universal.app.tar.gz",
+                    "browser_download_url": "https://qianyi.one/kurocat/releases/v9.9.9/CyborgPet-9.9.9-macos-universal.app.tar.gz",
                     "size": 3100000,
                     "digest": "sha256:05c1be2c444f5303770f6d59e216bc0ed7b69321fc44368e4ec231405570f950"
                 }
@@ -1313,45 +1313,45 @@ mod tests {
     fn select_asset_distinguishes_linux_standard_and_kylin_v10() {
         let assets = vec![
             GhAsset {
-                name: "KuroCat-v5.1.7-kylin-v10-arm64.deb".to_string(),
-                browser_download_url: "https://kurocat.org/releases/v5.1.7/KuroCat-v5.1.7-kylin-v10-arm64.deb".to_string(),
+                name: "CyborgPet-v5.1.7-kylin-v10-arm64.deb".to_string(),
+                browser_download_url: "https://kurocat.org/releases/v5.1.7/CyborgPet-v5.1.7-kylin-v10-arm64.deb".to_string(),
                 size: Some(3200000),
                 digest: None,
             },
             GhAsset {
-                name: "KuroCat-v5.1.7-kylin-v10-amd64.deb".to_string(),
-                browser_download_url: "https://kurocat.org/releases/v5.1.7/KuroCat-v5.1.7-kylin-v10-amd64.deb".to_string(),
+                name: "CyborgPet-v5.1.7-kylin-v10-amd64.deb".to_string(),
+                browser_download_url: "https://kurocat.org/releases/v5.1.7/CyborgPet-v5.1.7-kylin-v10-amd64.deb".to_string(),
                 size: Some(3200000),
                 digest: None,
             },
             GhAsset {
-                name: "KuroCat-v5.1.7-linux-arm64.deb".to_string(),
-                browser_download_url: "https://kurocat.org/releases/v5.1.7/KuroCat-v5.1.7-linux-arm64.deb".to_string(),
+                name: "CyborgPet-v5.1.7-linux-arm64.deb".to_string(),
+                browser_download_url: "https://kurocat.org/releases/v5.1.7/CyborgPet-v5.1.7-linux-arm64.deb".to_string(),
                 size: Some(3500000),
                 digest: None,
             },
             GhAsset {
-                name: "KuroCat-v5.1.7-linux-amd64.deb".to_string(),
-                browser_download_url: "https://kurocat.org/releases/v5.1.7/KuroCat-v5.1.7-linux-amd64.deb".to_string(),
+                name: "CyborgPet-v5.1.7-linux-amd64.deb".to_string(),
+                browser_download_url: "https://kurocat.org/releases/v5.1.7/CyborgPet-v5.1.7-linux-amd64.deb".to_string(),
                 size: Some(3500000),
                 digest: None,
             },
         ];
         assert_eq!(
             select_asset(&assets, "linux-kylin-v10-deb-arm64").map(|a| a.name.as_str()),
-            Some("KuroCat-v5.1.7-kylin-v10-arm64.deb")
+            Some("CyborgPet-v5.1.7-kylin-v10-arm64.deb")
         );
         assert_eq!(
             select_asset(&assets, "linux-kylin-v10-deb-amd64").map(|a| a.name.as_str()),
-            Some("KuroCat-v5.1.7-kylin-v10-amd64.deb")
+            Some("CyborgPet-v5.1.7-kylin-v10-amd64.deb")
         );
         assert_eq!(
             select_asset(&assets, "linux-deb-arm64").map(|a| a.name.as_str()),
-            Some("KuroCat-v5.1.7-linux-arm64.deb")
+            Some("CyborgPet-v5.1.7-linux-arm64.deb")
         );
         assert_eq!(
             select_asset(&assets, "linux-deb-amd64").map(|a| a.name.as_str()),
-            Some("KuroCat-v5.1.7-linux-amd64.deb")
+            Some("CyborgPet-v5.1.7-linux-amd64.deb")
         );
     }
 
@@ -1359,25 +1359,25 @@ mod tests {
     fn select_asset_distinguishes_win7_x64_and_x86() {
         let assets = vec![
             GhAsset {
-                name: "KuroCat-v5.1.3-win7-x64-portable.zip".to_string(),
-                browser_download_url: "https://kurocat.org/releases/v5.1.3/KuroCat-v5.1.3-win7-x64-portable.zip".to_string(),
+                name: "CyborgPet-v5.1.3-win7-x64-portable.zip".to_string(),
+                browser_download_url: "https://kurocat.org/releases/v5.1.3/CyborgPet-v5.1.3-win7-x64-portable.zip".to_string(),
                 size: Some(187971195),
                 digest: None,
             },
             GhAsset {
-                name: "KuroCat-v5.1.3-win7-x86-portable.zip".to_string(),
-                browser_download_url: "https://kurocat.org/releases/v5.1.3/KuroCat-v5.1.3-win7-x86-portable.zip".to_string(),
+                name: "CyborgPet-v5.1.3-win7-x86-portable.zip".to_string(),
+                browser_download_url: "https://kurocat.org/releases/v5.1.3/CyborgPet-v5.1.3-win7-x86-portable.zip".to_string(),
                 size: Some(170000000),
                 digest: None,
             },
         ];
         assert_eq!(
             select_asset(&assets, "windows-win7").map(|a| a.name.as_str()),
-            Some("KuroCat-v5.1.3-win7-x64-portable.zip")
+            Some("CyborgPet-v5.1.3-win7-x64-portable.zip")
         );
         assert_eq!(
             select_asset(&assets, "windows-win7-x86").map(|a| a.name.as_str()),
-            Some("KuroCat-v5.1.3-win7-x86-portable.zip")
+            Some("CyborgPet-v5.1.3-win7-x86-portable.zip")
         );
     }
 
@@ -1406,11 +1406,11 @@ mod tests {
     #[test]
     fn http_url_parser_handles_github_endpoints() {
         let (https, host, port, path) =
-            parse_http_url("https://api.github.com/repos/qianyiai/KuroCat/releases/latest").unwrap();
+            parse_http_url("https://api.github.com/repos/qianyiai/CyborgPet/releases/latest").unwrap();
         assert!(https);
         assert_eq!(host, "api.github.com");
         assert_eq!(port, 443);
-        assert_eq!(path, "/repos/qianyiai/KuroCat/releases/latest");
+        assert_eq!(path, "/repos/qianyiai/CyborgPet/releases/latest");
 
         let (https2, host2, port2, path2) =
             parse_http_url("http://127.0.0.1:8080/dl?v=1").unwrap();

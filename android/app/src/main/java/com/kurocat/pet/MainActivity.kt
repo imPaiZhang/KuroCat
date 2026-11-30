@@ -330,7 +330,7 @@ class MainActivity : AppCompatActivity(), KuroPetListener {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         titleCol.addView(TextView(this).apply {
-            text = "🐈‍⬛ KuroCat Android"
+            text = "🐈‍⬛ CyborgPet Android"
             setTextColor(0xFFF4F6FA.toInt())
             textSize = 23f
             typeface = Typeface.DEFAULT_BOLD
