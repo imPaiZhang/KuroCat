@@ -13,6 +13,8 @@ import { DEFAULT_TAIL_KEY_IDS, type KeyboardOrientation, type TailKeyMode } from
 import type { PetInteractionEvent, PetTapZone } from './petInteraction';
 import { catAudio, sampleTailYowlMouth } from './audio';
 import { CURIOUS_DEFAULT_MS, MOUSE_BUSY_MS, peekParamAmount, sleepAfterMs } from './brain/tuning';
+import { shouldUseTailForKey } from './brain/limbs2d';
+import { TypingMeter } from './brain/typingMeter';
 import { CastHandover } from './siameseHandover';
 import { castContact, isCastSkin } from './handoverLite/cast';
 import siameseYowl from './handoverLite/yowl.json';
@@ -1242,6 +1244,8 @@ export class KuroCatEngine3D extends PetRuntimeHost {
   private privacyClose = 0;
 
   private strokes: number[] = [];
+  /** 拍板 6 (P1/B5): 2D typing rhythm (ms) feeding the shared 2D tail rule. Not a plain field → not hashed. */
+  private readonly typingMeter = new TypingMeter();
   private excite = 0;
   private tailPhase = 0;
   private annoy = 0;
@@ -4224,13 +4228,30 @@ export class KuroCatEngine3D extends PetRuntimeHost {
       this.pokeAnnoy(0.32);
     }
 
+    // 拍板 6 (P1/B5): the 2D tail-key rule (limbs2d.shouldUseTailForKey) + no tail while grumpy.
+    const nowMs = this.elapsed * 1000;
+    const prevAnyKeyAt = this.typingMeter.onKey(nowMs);
     const useTail =
-      this.tailKeyMode === 'custom'
-        ? this.tailKeyIdSet.has(k.spec.id)
-        : !this.isCross &&
-          this.tailKeyMode !== 'off' &&
-          (this.desk.isRightEdgeTailKey(k.spec.id) ||
-            (this.tailKeyMode === 'smart' && (k.spec.id === 'space' || k.spec.id === 'enter')));
+      !this.isCross &&
+      shouldUseTailForKey({
+        tailKeyMode: this.tailKeyMode,
+        tailKeyIdSet: this.tailKeyIdSet,
+        specId: k.spec.id,
+        keyX: k.x,
+        edgeThresholdX: () => NaN,
+        isEdgeKey: (id) => this.desk.isRightEdgeTailKey(id),
+        activelyMousing: this.isMousing(),
+        busy: () => {
+          const leftHeld = this.paws.L.down ? 1 : 0;
+          const rightHeld = this.paws.R.down ? 1 : 0;
+          const rightBusy = rightHeld > 0 || (this.paws.R.keyId !== null && this.elapsed - this.paws.R.lastActive < 0.135);
+          return { leftHeld, rightHeld, rightBusy };
+        },
+        typingEnergy: this.typingMeter.typingEnergy,
+        prevAnyKeyAt,
+        recentKeyCount: this.typingMeter.recentKeyTimes.length,
+        now: nowMs,
+      });
     if (useTail) {
       this.triggerTailKey(k.spec.id, k.spec.bubble || k.spec.label || k.spec.id);
       return;
@@ -5303,6 +5324,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
 
     // 2) Emotional state machine (including doze, yawn, stretch, groom, knead + scruff, boop, chin scratch, tail poke!)
     this.strokes = this.strokes.filter((s) => t - s < 1.0);
+    this.typingMeter.step(dt, t * 1000);
     const cps = this.strokes.length;
     this.excite += (Math.min(1, cps / 7.5) - this.excite) * approach(7.5, dt);
 
