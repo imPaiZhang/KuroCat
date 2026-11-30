@@ -4,7 +4,8 @@
  *
  * P1 / B3 ("搬家"): every member below was moved verbatim out of KuroCatEngine (src/catEngine.ts);
  * names are unchanged. Engine state the scene still reads (privacy, skin, treat phase, mouse buttons,
- * desk hop …) is reached through `this.host`; B4 replaces that with BrainFrame / SceneAnchors.
+ * desk hop …) is reached through `this.host` (Brain-owned values via `this.host.brain` since P1/B4a);
+ * B4b/B7 replace that with BrainFrame / SceneAnchors.
  */
 import {
   getKeyboardLayout,
@@ -89,7 +90,7 @@ export class Scene2D extends PetRuntimeHost {
     return (this.padCenterX * 0.08) / this.kbHeight;
   }
   get padTravel(): number {
-    return this.pad.pressed || this.host.mouseLeftDown || this.host.mouseRightDown ? 0.8 : 0;
+    return this.pad.pressed || this.host.brain.mouseLeftDown || this.host.brain.mouseRightDown ? 0.8 : 0;
   }
   padOffset(point = this.pad.target) {
     const p = padPosition(
@@ -119,13 +120,13 @@ export class Scene2D extends PetRuntimeHost {
   tailPickerHoverId: string | null = null;
   drawTreatStick2D(ctx: CanvasRenderingContext2D): void {
     if (this.host.treatPopScale <= 0.01) return;
-    const spec = TREAT_FLAVORS[this.host.treatFlavor];
+    const spec = TREAT_FLAVORS[this.host.brain.treatFlavor];
     const mouth = this.host.getTreatMouth2D();
     const onLeft = this.host.treatTipX < mouth.x - 20;
     const angle = onLeft ? Math.PI - 0.56 : 0.56;
-    const rem = Math.max(0.08, Math.min(1, this.host.treatAmount));
+    const rem = Math.max(0.08, Math.min(1, this.host.brain.treatAmount));
     const bodyLen = 28 + rem * 68;
-    const isLicking = this.host.treatPhase === 'licking';
+    const isLicking = this.host.brain.treatPhase === 'licking';
     const lickBite = isLicking ? 0.5 + 0.5 * Math.sin(this.host.treatLickPhase) : 0;
 
     ctx.save();
@@ -134,8 +135,8 @@ export class Scene2D extends PetRuntimeHost {
     ctx.rotate(angle);
 
     // 1) Organic creamy meat-puree dollop right at the torn spout (x = 0)
-    if (this.host.treatAmount > 0.01) {
-      const ps = isLicking ? 1.02 + 0.20 * (1 - lickBite) : this.host.treatSqueezing ? 1.14 : 0.86;
+    if (this.host.brain.treatAmount > 0.01) {
+      const ps = isLicking ? 1.02 + 0.20 * (1 - lickBite) : this.host.brain.treatSqueezing ? 1.14 : 0.86;
       ctx.save();
       ctx.scale(ps, ps);
       ctx.fillStyle = spec.pureeColor;
@@ -1080,7 +1081,7 @@ export class Scene2D extends PetRuntimeHost {
 
   drawPadClick(ctx: CanvasRenderingContext2D): void {
     const mark = this.pad.clickMark();
-    if (!mark || this.host.privacyMode) return;
+    if (!mark || this.host.brain.privacyMode) return;
     const p = this.padWorldPoint(mark.point);
     ctx.save();
     ctx.translate(p.x, p.y);
@@ -1094,7 +1095,7 @@ export class Scene2D extends PetRuntimeHost {
 
   drawMiniMouse(ctx: CanvasRenderingContext2D): void {
     if (this.pad.enabled) {
-      const down = this.pad.pressed || this.host.mouseLeftDown || this.host.mouseRightDown;
+      const down = this.pad.pressed || this.host.brain.mouseLeftDown || this.host.brain.mouseRightDown;
       ctx.save();
       ctx.translate(this.mouseBaseX, this.mouseBaseY + this.host.deskHopY);
       ctx.rotate(this.kbTiltRad);
@@ -1516,7 +1517,7 @@ export class Scene2D extends PetRuntimeHost {
       this.host.trapezoidPath(ctx, topHalfW - 5, botHalfW - 5, -halfH + 4, halfH - 4, 3.5);
       ctx.fill();
 
-      const selectedTailKeys = this.tailPickerSelection ?? this.host.tailKeyIdSet;
+      const selectedTailKeys = this.tailPickerSelection ?? this.host.brain.tailKeyIdSet;
       for (const key of layout.keys) {
         const anim = this.keyAnims.get(key.id);
         const press = anim ? anim.pressAmount : 0;
@@ -1526,9 +1527,9 @@ export class Scene2D extends PetRuntimeHost {
       }
     }
 
-    if (this.host.privacyClose > 0.08) {
+    if (this.host.brain.privacyClose > 0.08) {
       ctx.save();
-      ctx.globalAlpha = this.host.privacyClose;
+      ctx.globalAlpha = this.host.brain.privacyClose;
       ctx.fillStyle = 'rgba(15, 20, 32, 0.74)';
       this.host.trapezoidPath(ctx, topHalfW - 2, botHalfW - 2, -halfH + 1.5, halfH - 1.5, 5.5);
       ctx.fill();
@@ -1539,7 +1540,7 @@ export class Scene2D extends PetRuntimeHost {
       ctx.fillStyle = '#fbcfe8';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      const dots = this.clock.now() - this.host.privacyTypingAt < 350 ? ' • • •' : '';
+      const dots = this.clock.now() - this.host.brain.privacyTypingAt < 350 ? ' • • •' : '';
       const label = t(
         this.host.catBreed === 'dafeiyu' ? 'privacy.keys_hidden_dafeiyu' : 'privacy.keys_hidden',
       );
@@ -1678,13 +1679,13 @@ export class Scene2D extends PetRuntimeHost {
     const mLerp = 1 - Math.exp(-28 * dt);
     this.mouseOffsetX += (this.mouseTargetOffsetX - this.mouseOffsetX) * mLerp;
     this.mouseOffsetY += (this.mouseTargetOffsetY - this.mouseOffsetY) * mLerp;
-    if (!this.host.mouseLeftDown && this.mouseLeftPress > 0) {
+    if (!this.host.brain.mouseLeftDown && this.mouseLeftPress > 0) {
       this.mouseLeftPress = Math.max(0, this.mouseLeftPress - dt * 5.8);
     }
-    if (!this.host.mouseRightDown && this.mouseRightPress > 0) {
+    if (!this.host.brain.mouseRightDown && this.mouseRightPress > 0) {
       this.mouseRightPress = Math.max(0, this.mouseRightPress - dt * 5.8);
     }
-    if (!this.host.mouseMiddleDown && this.mouseMiddlePress > 0) {
+    if (!this.host.brain.mouseMiddleDown && this.mouseMiddlePress > 0) {
       this.mouseMiddlePress = Math.max(0, this.mouseMiddlePress - dt * 5.8);
     }
     this.mouseScrollFlash = Math.max(0, this.mouseScrollFlash - dt * 4.5);
@@ -1696,7 +1697,7 @@ export class Scene2D extends PetRuntimeHost {
     const penFollow = 1 - Math.exp(-18 * dt);
     this.tabletPenX += (this.tabletTargetPenX - this.tabletPenX) * penFollow;
     this.tabletPenY += (this.tabletTargetPenY - this.tabletPenY) * penFollow;
-    const drawingNow = this.host.mouseLeftDown && this.host.leftPaw.mode === 'mouse' && !this.host.privacyMode;
+    const drawingNow = this.host.brain.mouseLeftDown && this.host.leftPaw.mode === 'mouse' && !this.host.brain.privacyMode;
     if (drawingNow) {
       const u = Math.max(0.05, Math.min(0.95, 0.5 + this.tabletPenX * 0.39));
       const v = Math.max(0.05, Math.min(0.95, 0.5 + this.tabletPenY * 0.37));

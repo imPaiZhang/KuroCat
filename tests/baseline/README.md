@@ -58,6 +58,11 @@ B3 把 2D 的键盘/鼠标/触控板/数位板/手柄/气泡/布局状态从 `Ku
 同样的键、同样的顺序、同样的值 → 同样的哈希；基准数据（`baselines/`）不动。搬走的字段若被改名或删掉，采集会直接抛错。
 3D 的 desk 本来就在 `SKIP_KEYS` 里，Scene3D 适配器不影响采集。
 
+B4a 又把 Brain 的状态字段（睡眠、生气、好奇、空闲小动作、拎起、晕、猫条相位、按键/尾巴占用表、光标与鼠标按键状态…）
+搬进了 `Brain2D`（`engine.brain`）。做法相同：`parts` 变成 `[engine.scene2d, engine.brain]`；
+10Hz 采样列（`asleep`、`idleAct.kind` 等旧路径）也按同样规则找根对象（`sampleRoot`），所以采样行也不变。
+`privacyMode`、`tailKeyMode` 在引擎上保留 getter/setter，采集时因为不是引擎自有字段，会从 `brain` 取到同一个值。
+
 ## 每个单元产出（`baselines/<2d|3d>/<皮肤>/<场景>/`）
 
 `trace.json`：
