@@ -5503,7 +5503,6 @@ export class KuroCatEngine3D extends PetRuntimeHost {
     this.updateTreatState3D(dt, t);
 
     const sleepAfterSec = sleepAfterMs(this.embedded) / 1000;
-    const idleSec = t - this.lastInput;
     // P1/B5b: the shared mood core (src/brain/mood.ts, same code as Brain2D) on this engine's fields.
     const moodState = this.moodState3D();
     const mood: MoodCtx = {
@@ -5555,66 +5554,9 @@ export class KuroCatEngine3D extends PetRuntimeHost {
     stepCross(moodState, mood);
     const cross = clamp(this.sCross.step(this.isCross ? 1 : 0, dt), 0, 1);
 
-    // Calm idle fidgets & feline life vignettes (doze, yawn, stretch, groom, knead!)
-    if (this.idleAct && t > this.idleAct.t0 + this.idleAct.dur) this.idleAct = null;
-    if (
-      !this.idleAct &&
-      !this.asleep &&
-      !this.privacyMode &&
-      !scruffWanted &&
-      !peekWanted &&
-      !boopActive &&
-      !dizzyActive &&
-      !chinActive &&
-      !this.petRub.petBlocksSleep &&
-      !this.treatActive &&
-      !this.isCross &&
-      !curiousNow
-    ) {
-      const hour = this.clock.wallHour();
-      const isLateNight = hour >= 23 || hour < 5;
-      const dozeStartSec = this.embedded ? 13.5 : isLateNight ? 16.0 : 20.5;
-      const yawnStartSec = this.embedded ? 10.0 : isLateNight ? 11.5 : 14.5;
-
-      if (this.petRub.hadHeartyPet && t * 1000 - this.petRub.petEndedAt > 1200 && t * 1000 - this.petRub.petEndedAt < 6000) {
-        this.petRub.hadHeartyPet = false;
-        this.kneadPhase = 0;
-        this.idleAct = { kind: 'knead', t0: t, dur: 3.8, side: 1 };
-        this.nextIdleAct = t + 5.6;
-      } else if (!this.dozeDoneThisIdle && idleSec > dozeStartSec && idleSec < sleepAfterSec - 1.5) {
-        this.dozeDoneThisIdle = true;
-        this.dozeJoltFired = false;
-        this.idleAct = { kind: 'doze', t0: t, dur: 3.5, side: this.rng.next() < 0.5 ? -1 : 1 };
-        this.nextIdleAct = t + 4.8;
-      } else if (!this.yawnDoneThisIdle && idleSec > yawnStartSec && idleSec < dozeStartSec) {
-        this.yawnDoneThisIdle = true;
-        this.idleAct = { kind: 'yawn', t0: t, dur: 2.5, side: this.rng.next() < 0.5 ? -1 : 1 };
-        this.nextIdleAct = t + 4.2;
-      } else if (t >= this.nextIdleAct && idleSec > 2.6) {
-        const pool: IdleAct3D['kind'][] =
-          idleSec > 7.5
-            ? ['tilt', 'ear', 'slowBlink', 'look', 'tail', 'groom', 'groom', 'stretch', 'knead', 'yawn']
-            : ['tilt', 'tilt', 'ear', 'slowBlink', 'look', 'tail'];
-        const kind = pool[Math.floor(this.rng.next() * pool.length)];
-        const durMap: Record<IdleAct3D['kind'], number> = {
-          tilt: 1.9,
-          ear: 0.46,
-          slowBlink: 1.45,
-          look: 2.1,
-          tail: 1.1,
-          doze: 3.5,
-          yawn: 2.5,
-          stretch: 2.7,
-          groom: 3.4,
-          knead: 3.8,
-        };
-        this.dozeJoltFired = false;
-        this.groomSparkleFired = false;
-        this.kneadPhase = 0;
-        this.idleAct = { kind, t0: t, dur: durMap[kind], side: this.rng.next() < 0.5 ? -1 : 1 };
-        this.nextIdleAct = t + durMap[kind] + 3.2 + this.rng.next() * 4.2;
-      }
-    }
+    // Calm idle fidgets & feline life vignettes (doze, yawn, stretch, groom, knead!) — shared mood core
+    // (B5b-1: gap 3.2 + rng·4.4 s like 2D; B5b-10: no "not dizzy" gate; B5b-11: vignette start wakes rendering)
+    stepIdleScheduler(moodState, mood, curiousNow);
     const act = this.idleAct;
     const actU = act ? clamp((t - act.t0) / act.dur, 0, 1) : 0;
     const actEnv = act ? smoothstep(0, 0.25, actU) * (1 - smoothstep(0.7, 1, actU)) : 0;
