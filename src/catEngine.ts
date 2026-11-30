@@ -27,7 +27,7 @@ import { CatNameTag2D } from './catNameTag2d';
 import { PetRuntimeHost, type PetRuntimeInit } from './pet/runtime';
 import { Spring } from './pet/spring';
 import { Brain2D } from './brain/brain2d';
-import type { BrainPort2D, ImmediateIntent } from './brain/port2d';
+import type { BrainPort2D, FxCue, ImmediateIntent } from './brain/port2d';
 import {
   assignKeyLimb,
   catHandBusy,
@@ -2209,6 +2209,140 @@ export class KuroCatEngine extends PetRuntimeHost {
     };
   }
 
+  /**
+   * Intent protocol v3 (P1/B5b): turn a semantic FX cue into 2D particles at the 2D rig's anchors.
+   * Bodies are the v2 Brain particle literals moved verbatim (same anchors, same jitter random draws in
+   * the same order, at the same moment — apply() is synchronous), so 2D is bit-for-bit unchanged.
+   */
+  private spawnFx2D(cue: FxCue, now: number): void {
+    const push = (particle: CatFxParticle) => this.fxParticles.push(particle);
+    switch (cue.fx) {
+      case 'treatHeart': {
+        const mouth = this.getTreatMouth2D();
+        const side = cue.side;
+        push({
+          kind: 'heart',
+          x: mouth.x + side * (36 + this.rng.next() * 14),
+          y: mouth.y - 16 + this.rng.next() * 10,
+          vx: side * 10,
+          vy: -36 - this.rng.next() * 12,
+          size: 13 + this.rng.next() * 3,
+          createdAt: now,
+          lifetime: 1350,
+        });
+        return;
+      }
+      case 'treatFinish': {
+        const mouth = this.getTreatMouth2D();
+        for (const side of [-1, 0, 1] as const) {
+          push({
+            kind: side === 0 ? 'sparkle' : 'heart',
+            x: mouth.x + side * 38,
+            y: mouth.y - 24 - (side === 0 ? 14 : 0),
+            vx: side * 24,
+            vy: -44,
+            size: side === 0 ? 13 : 14,
+            createdAt: now,
+            lifetime: 1450,
+          });
+        }
+        return;
+      }
+      case 'treatSwatSparkle':
+        push({
+          kind: 'sparkle',
+          x: this.brain.treatTipX,
+          y: this.brain.treatTipY - 12,
+          vx: cue.side * 18,
+          vy: -22,
+          size: 11,
+          createdAt: now,
+          lifetime: 550,
+        });
+        return;
+      case 'nameCalled': {
+        const head = this.spinePoint(0.20, 0);
+        for (const s of [-1, 1] as const) {
+          push({ kind: 'heart', x: head.x + s * 42, y: head.y - 34, vx: s * 14, vy: -42, size: 13, createdAt: now, lifetime: 1050 });
+          push({ kind: 'sparkle', x: head.x - s * 54, y: head.y - 16, vx: -s * 8, vy: -24, size: 11, createdAt: now, lifetime: 780 });
+        }
+        return;
+      }
+      case 'landDust': {
+        const basePt = this.spinePoint(1.0, 0);
+        for (const s of [-1, 1] as const) {
+          push({
+            kind: 'dust',
+            x: basePt.x + s * 44,
+            y: basePt.y - 2,
+            vx: s * 42,
+            vy: -16 - this.rng.next() * 10,
+            size: 6.2,
+            createdAt: now,
+            lifetime: 440,
+          });
+        }
+        return;
+      }
+      case 'tailPokeSparkle': {
+        const tailCurve = this.liveTailCurvePts;
+        const tip = tailCurve[tailCurve.length - 1] ?? {
+          x: this.scene2d.catCenterX + 110,
+          y: this.scene2d.catBaseY - 40,
+        };
+        push({ kind: 'sparkle', x: tip.x, y: tip.y - 8, vx: 14, vy: -26, size: 10, createdAt: now, lifetime: 420 });
+        return;
+      }
+      case 'sneeze': {
+        const headPt = this.spinePoint(0.24, 0);
+        for (const s of [-1, 0, 1] as const) {
+          push({
+            kind: 'sneeze',
+            x: headPt.x + this.faceTurnX * 0.7 + s * 7,
+            y: headPt.y + 14,
+            vx: s * 46 + (this.rng.next() - 0.5) * 14,
+            vy: 12 + this.rng.next() * 14,
+            size: 7.5 - Math.abs(s) * 1.4,
+            createdAt: now,
+            lifetime: 380,
+          });
+        }
+        return;
+      }
+      case 'chinHeart': {
+        const headPt = this.spinePoint(0.24, 0);
+        const side = cue.side;
+        push({
+          kind: 'heart',
+          x: headPt.x + side * (36 + this.rng.next() * 14),
+          y: headPt.y + 4 + this.rng.next() * 10,
+          vx: side * 8,
+          vy: -32 - this.rng.next() * 12,
+          size: 12 + this.rng.next() * 3,
+          createdAt: now,
+          lifetime: 1450,
+        });
+        return;
+      }
+      case 'groomSparkle': {
+        const headPt = this.spinePoint(0.24, 0);
+        for (const k of [0, 1]) {
+          push({
+            kind: 'sparkle',
+            x: headPt.x + cue.side * (34 + k * 14),
+            y: headPt.y - 10 + k * 16,
+            vx: cue.side * (10 + k * 6),
+            vy: -18 - k * 8,
+            size: 10 - k * 2,
+            createdAt: now,
+            lifetime: 640,
+          });
+        }
+        return;
+      }
+    }
+  }
+
   /** Apply one immediate intent from the Brain, right now (notes/p1-intent-protocol.md §8). */
   private applyBrainIntent(intent: ImmediateIntent): void {
     switch (intent.type) {
@@ -2228,8 +2362,8 @@ export class KuroCatEngine extends PetRuntimeHost {
         if (intent.side === 'left') this.earTwitchLeft = intent.amount;
         else this.earTwitchRight = intent.amount;
         return;
-      case 'fxSpawn':
-        this.fxParticles.push(intent.particle);
+      case 'fx':
+        this.spawnFx2D(intent.cue, intent.at);
         return;
       case 'pace':
         // No `at` = the old argument-less call (default: clock now).

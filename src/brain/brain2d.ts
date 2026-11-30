@@ -431,16 +431,7 @@ export class Brain2D extends PetRuntimeHost {
       if (now >= this.treatNextHeartAt) {
         this.treatNextHeartAt = now + 360 + this.rng.next() * 200;
         const side = this.rng.next() < 0.5 ? -1 : 1;
-        this.fx({ type: 'fxSpawn', particle: {
-          kind: 'heart',
-          x: mouth.x + side * (36 + this.rng.next() * 14),
-          y: mouth.y - 16 + this.rng.next() * 10,
-          vx: side * 10,
-          vy: -36 - this.rng.next() * 12,
-          size: 13 + this.rng.next() * 3,
-          createdAt: now,
-          lifetime: 1350,
-        } });
+        this.fx({ type: 'fx', cue: { fx: 'treatHeart', side }, at: now });
       }
 
       if (this.treatAmount <= 0.001) {
@@ -450,18 +441,7 @@ export class Brain2D extends PetRuntimeHost {
         this.treatFedCount += 1;
         this.fx({ type: 'sfx', cue: 'treatFinish' });
         this.fx({ type: 'springKick', spring: 'squash', impulse: -0.85 });
-        for (const side of [-1, 0, 1] as const) {
-          this.fx({ type: 'fxSpawn', particle: {
-            kind: side === 0 ? 'sparkle' : 'heart',
-            x: mouth.x + side * 38,
-            y: mouth.y - 24 - (side === 0 ? 14 : 0),
-            vx: side * 24,
-            vy: -44,
-            size: side === 0 ? 13 : 14,
-            createdAt: now,
-            lifetime: 1450,
-          } });
-        }
+        this.fx({ type: 'fx', cue: { fx: 'treatFinish' }, at: now });
         this.emitTreatStatus(true);
       }
     } else if (nearMouth) {
@@ -472,16 +452,7 @@ export class Brain2D extends PetRuntimeHost {
         this.treatNearTime = 1.2;
         this.fx({ type: 'sfx', cue: 'treatSwat' });
         this.fx({ type: 'springKick', spring: 'squash', impulse: 0.55 });
-        this.fx({ type: 'fxSpawn', particle: {
-          kind: 'sparkle',
-          x: this.treatTipX,
-          y: this.treatTipY - 12,
-          vx: this.treatSwatSide * 18,
-          vy: -22,
-          size: 11,
-          createdAt: now,
-          lifetime: 550,
-        } });
+        this.fx({ type: 'fx', cue: { fx: 'treatSwatSparkle', side: this.treatSwatSide }, at: now });
       }
       this.treatPhase = now < this.treatSwatUntil ? 'impatient' : 'approach';
     } else {
@@ -582,29 +553,7 @@ export class Brain2D extends PetRuntimeHost {
     this.fx({ type: 'earTwitch', side: 'right', amount: 0.85 });
     this.curiousUntil = now + 2800;
     this.fx({ type: 'nameTagGlint', kick: 1.15 });
-    const head = this.port.spinePoint(0.20, 0);
-    for (const s of [-1, 1] as const) {
-      this.fx({ type: 'fxSpawn', particle: {
-        kind: 'heart',
-        x: head.x + s * 42,
-        y: head.y - 34,
-        vx: s * 14,
-        vy: -42,
-        size: 13,
-        createdAt: now,
-        lifetime: 1050,
-      } });
-      this.fx({ type: 'fxSpawn', particle: {
-        kind: 'sparkle',
-        x: head.x - s * 54,
-        y: head.y - 16,
-        vx: -s * 8,
-        vy: -24,
-        size: 11,
-        createdAt: now,
-        lifetime: 780,
-      } });
-    }
+    this.fx({ type: 'fx', cue: { fx: 'nameCalled' }, at: now });
     this.fx({ type: 'pace', level: 'action' });
   }
 
@@ -773,19 +722,7 @@ export class Brain2D extends PetRuntimeHost {
     this.fx({ type: 'springKick', spring: 'squash', impulse: 4.6 });
     this.fx({ type: 'springKick', spring: 'deskHop', impulse: -16 });
     this.fx({ type: 'sfx', cue: 'softLand' });
-    const basePt = this.port.spinePoint(1.0, 0);
-    for (const s of [-1, 1] as const) {
-      this.fx({ type: 'fxSpawn', particle: {
-        kind: 'dust',
-        x: basePt.x + s * 44,
-        y: basePt.y - 2,
-        vx: s * 42,
-        vy: -16 - this.rng.next() * 10,
-        size: 6.2,
-        createdAt: now,
-        lifetime: 440,
-      } });
-    }
+    this.fx({ type: 'fx', cue: { fx: 'landDust' }, at: now });
   }
 
   public getStateSummary(): { mood: string; activeIdle: string | null; peekEdge: PeekEdge } {
@@ -1294,21 +1231,7 @@ export class Brain2D extends PetRuntimeHost {
     this.tailGlanceUntil = now + 1550;
     this.fx({ type: 'earTwitch', side: 'right', amount: 1 });
     this.fx({ type: 'springKick', spring: 'squash', impulse: -0.9 });
-    const tailCurve = this.port.tailCurve();
-    const tip = tailCurve[tailCurve.length - 1] ?? {
-      x: this.port.scene.catCenterX + 110,
-      y: this.port.scene.catBaseY - 40,
-    };
-    this.fx({ type: 'fxSpawn', particle: {
-      kind: 'sparkle',
-      x: tip.x,
-      y: tip.y - 8,
-      vx: 14,
-      vy: -26,
-      size: 10,
-      createdAt: now,
-      lifetime: 420,
-    } });
+    this.fx({ type: 'fx', cue: { fx: 'tailPokeSparkle' }, at: now });
     if (this.tailPokeTimes.length >= 3) {
       this.tailPokeTimes = [];
       this.tailYowlStartAt = now;
@@ -1566,19 +1489,7 @@ export class Brain2D extends PetRuntimeHost {
     if (boopActive && boopElapsed >= 0.42 && !this.boopSneezeFired) {
       this.boopSneezeFired = true;
       this.fx({ type: 'springKick', spring: 'squash', impulse: 2.6 });
-      const headPt = this.port.spinePoint(0.24, 0);
-      for (const s of [-1, 0, 1] as const) {
-        this.fx({ type: 'fxSpawn', particle: {
-          kind: 'sneeze',
-          x: headPt.x + this.port.faceTurnX() * 0.7 + s * 7,
-          y: headPt.y + 14,
-          vx: s * 46 + (this.rng.next() - 0.5) * 14,
-          vy: 12 + this.rng.next() * 14,
-          size: 7.5 - Math.abs(s) * 1.4,
-          createdAt: now,
-          lifetime: 380,
-        } });
-      }
+      this.fx({ type: 'fx', cue: { fx: 'sneeze' }, at: now });
     }
     this.boopShake =
       boopActive && boopElapsed >= 0.42 && boopElapsed < 0.84
@@ -1595,18 +1506,8 @@ export class Brain2D extends PetRuntimeHost {
     if (this.chinAmount < 0.004 && !chinActive) this.chinAmount = 0;
     if (chinActive && this.chinAmount > 0.42 && now >= this.nextHeartAt) {
       this.nextHeartAt = now + 440 + this.rng.next() * 240;
-      const headPt = this.port.spinePoint(0.24, 0);
       const side = this.rng.next() < 0.5 ? -1 : 1;
-      this.fx({ type: 'fxSpawn', particle: {
-        kind: 'heart',
-        x: headPt.x + side * (36 + this.rng.next() * 14),
-        y: headPt.y + 4 + this.rng.next() * 10,
-        vx: side * 8,
-        vy: -32 - this.rng.next() * 12,
-        size: 12 + this.rng.next() * 3,
-        createdAt: now,
-        lifetime: 1450,
-      } });
+      this.fx({ type: 'fx', cue: { fx: 'chinHeart', side }, at: now });
     }
 
     // Tail poke recoil + suspicious side glance + synced "老吴~" angry yowl mouth envelope
@@ -1861,19 +1762,7 @@ export class Brain2D extends PetRuntimeHost {
         groomHeadTilt = act.side * (-0.10 + Math.sin(frac * Math.PI) * 0.18);
       } else if (actU >= 0.84 && !this.groomSparkleSpawned) {
         this.groomSparkleSpawned = true;
-        const headPt = this.port.spinePoint(0.24, 0);
-        for (const k of [0, 1]) {
-          this.fx({ type: 'fxSpawn', particle: {
-            kind: 'sparkle',
-            x: headPt.x + act.side * (34 + k * 14),
-            y: headPt.y - 10 + k * 16,
-            vx: act.side * (10 + k * 6),
-            vy: -18 - k * 8,
-            size: 10 - k * 2,
-            createdAt: now,
-            lifetime: 640,
-          } });
-        }
+        this.fx({ type: 'fx', cue: { fx: 'groomSparkle', side: act.side }, at: now });
       }
     } else if (act && act.kind === 'knead') {
       targetKnead = smoothstep(0.0, 0.14, actU) * (1 - smoothstep(0.84, 1.0, actU));
