@@ -78,6 +78,8 @@ pub fn should_suggest_admin_elevation(
 /// Known non-game apps (browsers, video players, office, chat, IDEs, streaming tools) that must
 /// NEVER trigger gaming headphones even when playing fullscreen video or running hardware acceleration.
 const EXCLUDED_EXES: &[&str] = &[
+    "cyborgpet.exe",
+    "cyborg-pet.exe",
     "kurocat.exe",
     "kuro-cat-pet.exe",
     "explorer.exe",
@@ -415,6 +417,7 @@ pub fn classify_macos_foreground(bundle_id: &str, app_name: &str) -> Option<Stri
         || bid.contains("obsproject")
         || bid.contains("videolan.vlc")
         || bid.contains("iina")
+        || bid.contains("cyborgpet")
         || bid.contains("kurocat")
     {
         return None;
@@ -810,6 +813,8 @@ pub fn classify_linux_foreground(
     }
 
     const LINUX_EXCLUDED_MARKERS: &[&str] = &[
+        "cyborgpet",
+        "cyborg-pet",
         "kurocat",
         "kuro-cat-pet",
         "firefox",

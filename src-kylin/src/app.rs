@@ -730,10 +730,10 @@ pub fn update_settings(app: &AppHandle, mut patch: AppSettings) -> AppSettings {
         "black".to_string()
     };
     if patch.mcp_port == 0 {
-        patch.mcp_port = 27420;
+        patch.mcp_port = 31420;
     }
     if patch.obs_port == 0 {
-        patch.obs_port = 27421;
+        patch.obs_port = 31421;
     }
     if !patch.obs_enabled {
         patch.obs_hide_pet = false;
@@ -1181,7 +1181,7 @@ fn get_mcp_config() -> String {
         .unwrap_or_else(|_| "/usr/bin/KuroCat".to_string());
     serde_json::to_string_pretty(&json!({
         "mcpServers": {
-            "kurocat": {
+            "cyborgpet": {
                 "command": exe,
                 "args": ["--mcp"]
             }
@@ -1194,7 +1194,7 @@ fn get_agent_hooks_config(app: &AppHandle) -> String {
     let state = app.state::<AppState>();
     let (port, lang) = {
         let s = state.settings.lock().unwrap();
-        (if s.mcp_port == 0 { 27420 } else { s.mcp_port }, s.language.clone())
+        (if s.mcp_port == 0 { 31420 } else { s.mcp_port }, s.language.clone())
     };
     let exe = std::env::current_exe()
         .map(|p| p.to_string_lossy().to_string())
@@ -1202,7 +1202,7 @@ fn get_agent_hooks_config(app: &AppHandle) -> String {
     let claude_cmd = format!("\"{}\" --hook --source Claude", exe);
     let config_json = serde_json::to_string_pretty(&json!({
         "mcpServers": {
-            "kurocat": {
+            "cyborgpet": {
                 "command": exe,
                 "args": ["--mcp"]
             }
@@ -2154,7 +2154,7 @@ pub fn run_kylin_app() -> Result<(), String> {
     let http_handle = app.clone();
     let agent_handle = app.clone();
     let mcp_port = if initial_settings.mcp_port == 0 {
-        27420
+        31420
     } else {
         initial_settings.mcp_port
     };

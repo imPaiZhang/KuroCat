@@ -144,7 +144,7 @@ irm https://kurocat.org/install.ps1 | iex
 <br />
 
 - **游戏全屏置顶**：Win10/11 全屏优化（FSO）或无边框窗口化下自动置顶且不抢焦点，建议开启 **锁定鼠标穿透**（按住 `Alt` 临时拖动）。若游戏以管理员运行，右键系统托盘点 **以管理员身份重启** 即可捕获键鼠。
-- **OBS 透明直播源**：右键小猫或托盘点 **复制 OBS 透明源地址**（开启本机 `http://127.0.0.1:27421/obs`），在 OBS 添加浏览器源即享原生 Alpha 透明通道（免绿幕抠像，支持 **仅 OBS 显示** 与密码防偷窥同步）。
+- **OBS 透明直播源**：右键小猫或托盘点 **复制 OBS 透明源地址**（开启本机 `http://127.0.0.1:31421/obs`），在 OBS 添加浏览器源即享原生 Alpha 透明通道（免绿幕抠像，支持 **仅 OBS 显示** 与密码防偷窥同步）。
 - **强内核反作弊网游**（无畏契约、三角洲行动等）：游玩前建议右键托盘点击 **暂停监听并隐藏（游戏反作弊护航）**，彻底卸载底层钩子。
 
 </details>
@@ -192,7 +192,7 @@ irm https://kurocat.org/install.ps1 | iex
 
 [![KuroCat MCP server on Glama](https://glama.ai/mcp/servers/qianyiai/KuroCat/badges/score.svg)](https://glama.ai/mcp/servers/qianyiai/KuroCat)
 
-KuroCat 单文件原生内置 **Stdio** 与 **本机 Streamable HTTP（`127.0.0.1:27420`）** 双模式 MCP Server，无需安装 Node.js 或 Python：
+KuroCat 单文件原生内置 **Stdio** 与 **本机 Streamable HTTP（`127.0.0.1:31420`）** 双模式 MCP Server，无需安装 Node.js 或 Python：
 
 1. 运行 KuroCat，右键小猫 → 开启 **「开启 MCP 扩展」** → 点击 **「复制 MCP 配置」**（或点 **「发给 AI 自动配置」**）。
 2. 粘贴到 **Claude Desktop / Cursor / Antigravity / Windsurf / Cline** 后，直接发照片或用自然语言指挥 AI：
@@ -222,7 +222,7 @@ KuroCat 单文件原生内置 **Stdio** 与 **本机 Streamable HTTP（`127.0.0.
 {
   "mcpServers": {
     "kurocat": {
-      "url": "http://127.0.0.1:27420/mcp"
+      "url": "http://127.0.0.1:31420/mcp"
     }
   }
 }

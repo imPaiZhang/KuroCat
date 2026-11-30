@@ -232,7 +232,7 @@ fn default_autostart() -> bool {
 }
 
 fn default_mcp_port() -> u16 {
-    27420
+    31420
 }
 
 fn default_obs_enabled() -> bool {
@@ -240,7 +240,7 @@ fn default_obs_enabled() -> bool {
 }
 
 fn default_obs_port() -> u16 {
-    27421
+    31421
 }
 
 fn default_obs_hide_pet() -> bool {
@@ -718,7 +718,7 @@ pub fn app_data_dir() -> PathBuf {
         let base = std::env::var("APPDATA")
             .map(PathBuf::from)
             .unwrap_or_else(|_| PathBuf::from("."));
-        base.join("kuro-cat-pet")
+        base.join("cyborg-pet")
     }
     #[cfg(target_os = "macos")]
     {
@@ -727,14 +727,14 @@ pub fn app_data_dir() -> PathBuf {
             .unwrap_or_else(|_| PathBuf::from("."));
         home.join("Library")
             .join("Application Support")
-            .join("kuro-cat-pet")
+            .join("cyborg-pet")
     }
     #[cfg(all(not(windows), not(target_os = "macos")))]
     {
         let home = std::env::var("HOME")
             .map(PathBuf::from)
             .unwrap_or_else(|_| PathBuf::from("."));
-        home.join(".config").join("kuro-cat-pet")
+        home.join(".config").join("cyborg-pet")
     }
 }
 
@@ -808,7 +808,8 @@ pub fn set_windows_autostart(enabled: bool) -> Result<(), String> {
 
     let subkey = to_wide("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
     let value_name = to_wide("KuroCat");
-    let legacy_value_name = to_wide("KuroCatPet");
+    // CyborgPet fork: never touch upstream KuroCat's legacy Run value ("KuroCatPet").
+    let legacy_value_name = to_wide("CyborgPetLegacy");
 
     unsafe {
         let mut hkey: HKEY = std::ptr::null_mut();
@@ -861,7 +862,7 @@ pub fn set_windows_autostart(enabled: bool) -> Result<(), String> {
 pub fn set_windows_autostart(enabled: bool) -> Result<(), String> {
     let home = std::env::var("HOME").map_err(|e| e.to_string())?;
     let agents_dir = PathBuf::from(home).join("Library").join("LaunchAgents");
-    let plist_path = agents_dir.join("com.kurocat.pet.plist");
+    let plist_path = agents_dir.join("com.cyborgpet.pet.plist");
 
     if enabled {
         fs::create_dir_all(&agents_dir).map_err(|e| e.to_string())?;
@@ -875,7 +876,7 @@ pub fn set_windows_autostart(enabled: bool) -> Result<(), String> {
 <plist version="1.0">
 <dict>
     <key>Label</key>
-    <string>com.kurocat.pet</string>
+    <string>com.cyborgpet.pet</string>
     <key>ProgramArguments</key>
     <array>
         <string>{}</string>
@@ -907,7 +908,7 @@ pub fn set_windows_autostart(enabled: bool) -> Result<(), String> {
             PathBuf::from(home).join(".config")
         });
     let autostart_dir = config_root.join("autostart");
-    let desktop_path = autostart_dir.join("kurocat.desktop");
+    let desktop_path = autostart_dir.join("cyborgpet.desktop");
 
     if enabled {
         fs::create_dir_all(&autostart_dir).map_err(|e| e.to_string())?;
@@ -921,7 +922,7 @@ pub fn set_windows_autostart(enabled: bool) -> Result<(), String> {
              Name=KuroCat\n\
              Comment=Minimalist desktop cat typing & mouse companion\n\
              Exec=\"{exe}\"\n\
-             Icon=KuroCat\n\
+             Icon=CyborgPet\n\
              Terminal=false\n\
              X-GNOME-Autostart-enabled=true\n",
             exe = exe.replace('"', "\\\"")

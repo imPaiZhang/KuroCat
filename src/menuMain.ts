@@ -192,7 +192,7 @@ let settings: AppSettings = {
   catBreed: 'black',
   laoWuHandover: true,
   mcpEnabled: true,
-  mcpPort: 27420,
+  mcpPort: 31420,
   keyboardLayout: isMacPlatform() ? 'macbook' : '65',
   trackpadEnabled: false,
   whiteKeyboard: false,
@@ -201,7 +201,7 @@ let settings: AppSettings = {
   tailKeyMode: 'smart',
   tailKeyIds: [...DEFAULT_TAIL_KEY_IDS],
   obsEnabled: false,
-  obsPort: 27421,
+  obsPort: 31421,
   obsHidePet: false,
   liveCaptureEnabled: false,
   liveChromaColor: 'blue',
@@ -770,7 +770,7 @@ function syncUI(): void {
     obsCardBodyEl.classList.toggle('hidden', !settings.obsEnabled);
   }
   if (obsPortPillEl) {
-    obsPortPillEl.textContent = `:${settings.obsPort || 27421}`;
+    obsPortPillEl.textContent = `:${settings.obsPort || 31421}`;
     obsPortPillEl.classList.toggle('hidden', !settings.obsEnabled);
   }
   if (liveCardBodyEl) {

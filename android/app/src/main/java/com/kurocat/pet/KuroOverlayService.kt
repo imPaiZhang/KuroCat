@@ -39,12 +39,12 @@ class KuroOverlayService : Service(), KuroPetListener {
         private const val CHANNEL_ID = "kurocat_overlay_channel"
         private const val NOTIF_ID = 4701
 
-        const val ACTION_START = "com.kurocat.pet.ACTION_START"
-        const val ACTION_STOP = "com.kurocat.pet.ACTION_STOP"
-        const val ACTION_TOGGLE_LOCK = "com.kurocat.pet.ACTION_TOGGLE_LOCK"
-        const val ACTION_NEXT_SKIN = "com.kurocat.pet.ACTION_NEXT_SKIN"
-        const val ACTION_TOGGLE_VISIBLE = "com.kurocat.pet.ACTION_TOGGLE_VISIBLE"
-        const val ACTION_RESET_POS = "com.kurocat.pet.ACTION_RESET_POS"
+        const val ACTION_START = "com.cyborgpet.pet.ACTION_START"
+        const val ACTION_STOP = "com.cyborgpet.pet.ACTION_STOP"
+        const val ACTION_TOGGLE_LOCK = "com.cyborgpet.pet.ACTION_TOGGLE_LOCK"
+        const val ACTION_NEXT_SKIN = "com.cyborgpet.pet.ACTION_NEXT_SKIN"
+        const val ACTION_TOGGLE_VISIBLE = "com.cyborgpet.pet.ACTION_TOGGLE_VISIBLE"
+        const val ACTION_RESET_POS = "com.cyborgpet.pet.ACTION_RESET_POS"
 
         fun start(ctx: Context) {
             val intent = Intent(ctx, KuroOverlayService::class.java).setAction(ACTION_START)

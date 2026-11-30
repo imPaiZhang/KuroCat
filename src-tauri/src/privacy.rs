@@ -1589,6 +1589,7 @@ pub(crate) fn is_linux_password_prompt_window(wm_class: &str, wm_name: &str) -> 
         "discord",
         "telegram",
         "slack",
+        "cyborgpet",
         "kurocat",
     ];
     if NEVER_TITLE_CLASSES.iter().any(|b| cls.contains(b)) {

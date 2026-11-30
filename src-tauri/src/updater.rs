@@ -913,7 +913,7 @@ fn install_windows_update(app: &AppHandle, info: &UpdateInfo) -> Result<(), Stri
         Some(info.clone()),
     );
 
-    let temp_dir = std::env::temp_dir().join("kurocat-updates");
+    let temp_dir = std::env::temp_dir().join("cyborgpet-updates");
     let _ = std::fs::create_dir_all(&temp_dir);
     let safe_name = asset_name.replace(['\\', '/', ':', '*', '?', '"', '<', '>', '|'], "_");
     let target_file = temp_dir.join(safe_name);
@@ -1017,7 +1017,7 @@ fn install_macos_update(app: &AppHandle, info: &UpdateInfo) -> Result<(), String
         Some(info.clone()),
     );
 
-    let temp_dir = std::env::temp_dir().join(format!("kurocat-update-{}", info.latest_version));
+    let temp_dir = std::env::temp_dir().join(format!("cyborgpet-update-{}", info.latest_version));
     let _ = std::fs::remove_dir_all(&temp_dir);
     std::fs::create_dir_all(&temp_dir).map_err(|e| e.to_string())?;
     let archive_path = temp_dir.join("KuroCat-update.app.tar.gz");
@@ -1117,8 +1117,8 @@ fn install_macos_update(app: &AppHandle, info: &UpdateInfo) -> Result<(), String
            /usr/bin/xattr -dr com.apple.quarantine '{dst}' 2>/dev/null || true; \
            REQ=$(/usr/bin/codesign -d -r- '{dst}' 2>&1 || true); \
            if printf '%s' \"$REQ\" | /usr/bin/grep -q 'cdhash' && ! printf '%s' \"$REQ\" | /usr/bin/grep -q 'anchor apple'; then \
-             /usr/bin/tccutil reset Accessibility com.kurocat.pet >/dev/null 2>&1 || true; \
-             /usr/bin/tccutil reset ListenEvent com.kurocat.pet >/dev/null 2>&1 || true; \
+             /usr/bin/tccutil reset Accessibility com.cyborgpet.pet >/dev/null 2>&1 || true; \
+             /usr/bin/tccutil reset ListenEvent com.cyborgpet.pet >/dev/null 2>&1 || true; \
              sleep 0.2; \
            fi; \
            /usr/bin/open -n '{dst}' --args --wait-pid {pid}; \

@@ -134,7 +134,7 @@ brew install --cask qianyiai/tap/kurocat
 <br />
 
 - **게임 위 항상 표시**: 창 모드/테두리 없는 전체화면에서 포커스를 뺏지 않고 최상단 유지 (**클릭 투과 잠금** 권장, `Alt`로 임시 이동). 관리자 권한 게임은 트레이에서 **관리자 권한으로 재시작**하세요.
-- **OBS 투명 브라우저 소스**: 우클릭 → **OBS 투명 소스 URL 복사** (`http://127.0.0.1:27421/obs`)로 크로마키 없는 네이티브 Alpha 투명 채널 지원 (**OBS 전용 모드** 및 비밀번호 보호 연동).
+- **OBS 투명 브라우저 소스**: 우클릭 → **OBS 투명 소스 URL 복사** (`http://127.0.0.1:31421/obs`)로 크로마키 없는 네이티브 Alpha 투명 채널 지원 (**OBS 전용 모드** 및 비밀번호 보호 연동).
 - **커널 안티치트 게임** (발로란트 등): 실행 전 트레이에서 **감시 일시 중지 및 숨기기**를 선택하면 입력 훅이 완전히 해제됩니다.
 
 </details>
@@ -182,7 +182,7 @@ brew install --cask qianyiai/tap/kurocat
 
 [![KuroCat MCP server on Glama](https://glama.ai/mcp/servers/qianyiai/KuroCat/badges/score.svg)](https://glama.ai/mcp/servers/qianyiai/KuroCat)
 
-단일 실행 파일에 **Stdio** 및 로컬 **Streamable HTTP (`127.0.0.1:27420`)** MCP 서버가 기본 내장되어 있습니다 (Node.js / Python 불필요):
+단일 실행 파일에 **Stdio** 및 로컬 **Streamable HTTP (`127.0.0.1:31420`)** MCP 서버가 기본 내장되어 있습니다 (Node.js / Python 불필요):
 
 1. KuroCat 실행 후 우클릭 → **MCP 확장 켜기** → **MCP 설정 복사**.
 2. **Claude Desktop / Cursor / Antigravity / Windsurf**에 붙여넣고 자연어로 요청하세요:
@@ -199,7 +199,7 @@ brew install --cask qianyiai/tap/kurocat
 {
   "mcpServers": {
     "kurocat": {
-      "url": "http://127.0.0.1:27420/mcp"
+      "url": "http://127.0.0.1:31420/mcp"
     }
   }
 }

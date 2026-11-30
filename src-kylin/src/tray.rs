@@ -210,7 +210,7 @@ pub fn build_tray_items(s: &AppSettings, paused: bool) -> Vec<TrayItemSpec> {
         s.mcp_enabled,
     ));
     items.push(TrayItemSpec::separator());
-    let obs_port = if s.obs_port == 0 { 27421 } else { s.obs_port };
+    let obs_port = if s.obs_port == 0 { 31421 } else { s.obs_port };
     items.push(TrayItemSpec::check(
         "toggle_obs",
         tf(lang, "tray.obs_toggle", &[("port", obs_port.to_string())]),

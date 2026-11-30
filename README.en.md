@@ -144,7 +144,7 @@ irm https://kurocat.org/install.ps1 | iex
 <br />
 
 - **Fullscreen games**: Persistent non-focus-stealing topmost guard works under Win10/11 FSO &amp; Borderless Windowed (enable **Click-Through Lock**, hold `Alt` to drag). For elevated games, right-click tray → **Restart as Administrator**.
-- **OBS Transparent Browser Source**: Right-click pet or tray → **Copy OBS Overlay URL** (`http://127.0.0.1:27421/obs`) for native Alpha transparency without chroma key, with **OBS-Only Mode** and synced password privacy masking.
+- **OBS Transparent Browser Source**: Right-click pet or tray → **Copy OBS Overlay URL** (`http://127.0.0.1:31421/obs`) for native Alpha transparency without chroma key, with **OBS-Only Mode** and synced password privacy masking.
 - **Kernel Anti-Cheat games** (Valorant, Delta Force, etc.): Right-click tray → **Pause &amp; Hide (Anti-Cheat Safe Mode)** to fully unload input hooks before launching.
 
 </details>
@@ -192,7 +192,7 @@ irm https://kurocat.org/install.ps1 | iex
 
 [![KuroCat MCP server on Glama](https://glama.ai/mcp/servers/qianyiai/KuroCat/badges/score.svg)](https://glama.ai/mcp/servers/qianyiai/KuroCat)
 
-KuroCat ships a zero-dependency **Stdio** and local **Streamable HTTP (`127.0.0.1:27420`)** MCP Server inside the single binary:
+KuroCat ships a zero-dependency **Stdio** and local **Streamable HTTP (`127.0.0.1:31420`)** MCP Server inside the single binary:
 
 1. Launch KuroCat, right-click the pet → enable **MCP Extension** → click **Copy MCP Config** (or **Send to AI Auto-Setup**).
 2. Paste into **Claude Desktop / Cursor / Antigravity / Windsurf / Cline** and prompt in natural language:
@@ -222,7 +222,7 @@ KuroCat ships a zero-dependency **Stdio** and local **Streamable HTTP (`127.0.0.
 {
   "mcpServers": {
     "kurocat": {
-      "url": "http://127.0.0.1:27420/mcp"
+      "url": "http://127.0.0.1:31420/mcp"
     }
   }
 }

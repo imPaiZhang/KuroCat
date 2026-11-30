@@ -10,7 +10,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.kurocat.pet"
+        applicationId = "com.cyborgpet.pet"
         minSdk = 26
         targetSdk = 35
         versionCode = 50107

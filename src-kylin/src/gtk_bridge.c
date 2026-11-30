@@ -836,8 +836,8 @@ int32_t kuro_tray_init(const char *icon_dir, const char *icon_name, const char *
         AppIndSetIconFullFn fn_icon_full = (AppIndSetIconFullFn)dlsym(dl, "app_indicator_set_icon_full");
         if ((fn_new_path || fn_new) && fn_status && fn_menu) {
             void *ind = fn_new_path
-                ? fn_new_path("kurocat-pet", icon_name, 0 /* APPLICATION_STATUS */, icon_dir)
-                : fn_new("kurocat-pet", icon_file_path, 0);
+                ? fn_new_path("cyborgpet", icon_name, 0 /* APPLICATION_STATUS */, icon_dir)
+                : fn_new("cyborgpet", icon_file_path, 0);
             if (ind) {
                 if (fn_icon_full && icon_name) {
                     fn_icon_full(ind, icon_name, tooltip ? tooltip : "KuroCat");

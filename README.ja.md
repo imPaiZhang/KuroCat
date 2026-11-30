@@ -134,7 +134,7 @@ brew install --cask qianyiai/tap/kurocat
 <br />
 
 - **ゲーム前面表示**：ボーダーレスウィンドウ／FSO 下でフォーカスを奪わず最前面表示（**クリック透過ロック** 推奨、`Alt` で一時移動）。管理者権限のゲームではトレイから **管理者として再起動** してください。
-- **OBS 透過ブラウザソース**：右クリック → **OBS 透過ソース URL をコピー**（`http://127.0.0.1:27421/obs`）でクロマキー不要の Alpha 透過表示に対応（**OBS のみ表示**＆パスワード目隠し同期）。
+- **OBS 透過ブラウザソース**：右クリック → **OBS 透過ソース URL をコピー**（`http://127.0.0.1:31421/obs`）でクロマキー不要の Alpha 透過表示に対応（**OBS のみ表示**＆パスワード目隠し同期）。
 - **カーネル級アンチチート搭載ゲーム**：起動前にトレイから **監視を一時停止して非表示** を選ぶとフックを完全解除します。
 
 </details>
@@ -182,7 +182,7 @@ brew install --cask qianyiai/tap/kurocat
 
 [![KuroCat MCP server on Glama](https://glama.ai/mcp/servers/qianyiai/KuroCat/badges/score.svg)](https://glama.ai/mcp/servers/qianyiai/KuroCat)
 
-単体バイナリに **Stdio** とローカル **Streamable HTTP（`127.0.0.1:27420`）** の MCP サーバーを内蔵（Node.js / Python 不要）：
+単体バイナリに **Stdio** とローカル **Streamable HTTP（`127.0.0.1:31420`）** の MCP サーバーを内蔵（Node.js / Python 不要）：
 
 1. KuroCat を起動し、右クリック → **MCP 拡張を有効化** → **MCP 設定をコピー**。
 2. **Claude Desktop / Cursor / Antigravity / Windsurf** に貼り付けて自然言語で指示：
@@ -199,7 +199,7 @@ brew install --cask qianyiai/tap/kurocat
 {
   "mcpServers": {
     "kurocat": {
-      "url": "http://127.0.0.1:27420/mcp"
+      "url": "http://127.0.0.1:31420/mcp"
     }
   }
 }

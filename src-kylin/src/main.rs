@@ -59,7 +59,7 @@ fn acquire_single_instance_lock() -> bool {
 
     let dir = config::app_data_dir();
     let _ = std::fs::create_dir_all(&dir);
-    let lock_path = dir.join("kurocat.lock");
+    let lock_path = dir.join("cyborgpet.lock");
     let Ok(file) = OpenOptions::new()
         .create(true)
         .read(true)

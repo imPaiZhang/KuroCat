@@ -173,7 +173,7 @@ impl PathResolver {
         if let Ok(xdg) = std::env::var("XDG_DATA_HOME") {
             let trimmed = xdg.trim();
             if !trimmed.is_empty() {
-                return Ok(PathBuf::from(trimmed).join("com.kurocat.pet"));
+                return Ok(PathBuf::from(trimmed).join("com.cyborgpet.pet"));
             }
         }
         let home = std::env::var("HOME")
@@ -181,7 +181,7 @@ impl PathResolver {
         Ok(PathBuf::from(home)
             .join(".local")
             .join("share")
-            .join("com.kurocat.pet"))
+            .join("com.cyborgpet.pet"))
     }
 }
 
