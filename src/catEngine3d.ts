@@ -1,3 +1,4 @@
+import { PetRuntimeHost, type PetRuntimeInit } from './pet/runtime';
 import * as THREE from 'three';
 import {
   resolveCatContour,
@@ -917,7 +918,7 @@ function buildTreatCrimpTexture(): THREE.CanvasTexture {
  * Sculpted directly from KuroCat's iconic continuous BODY_SLICES mochi-pear silhouette
  * (NO KeyCat white sticker rim, NO bobblehead neck seam, NO tall KeyCat ears, NO wired mouse).
  */
-export class KuroCatEngine3D {
+export class KuroCatEngine3D extends PetRuntimeHost {
   public showKeyBubbles = true;
   public privacyMode = false;
 
@@ -1414,7 +1415,11 @@ export class KuroCatEngine3D {
     this.wakeRendering();
   };
 
-  constructor(canvas: HTMLCanvasElement, options?: { embedded?: boolean; stageHost?: HandoverStageHost }) {
+  constructor(
+    canvas: HTMLCanvasElement,
+    options?: { embedded?: boolean; stageHost?: HandoverStageHost; runtime?: PetRuntimeInit },
+  ) {
+    super(options?.runtime);
     this.canvas = canvas;
     this.embedded = Boolean(options?.embedded);
     if (!this.embedded && options?.stageHost) {
@@ -1568,7 +1573,7 @@ export class KuroCatEngine3D {
     this.catRoot.add(this.collarGroup);
 
     // 3b) Optional Customizable 3D Cat Collar Name Tag
-    this.nameTag3d = new CatNameTag3D(this.collarR);
+    this.nameTag3d = new CatNameTag3D(this.collarR, this.runtimeParts());
     this.catRoot.add(this.nameTag3d.collarTagRoot);
 
     // 4) Head Mount (tracks exact head center y=HEAD_CY inside continuous body mesh!)
@@ -2753,11 +2758,11 @@ export class KuroCatEngine3D {
 
   public start(): void {
     if (this.disposed || this.rafId !== null || this.idleTimer !== null) return;
-    this.lastFrameMs = performance.now();
+    this.lastFrameMs = this.clock.now();
     this.nextActiveFrameMs = 0;
     this.directRafMs = null;
     this.isIdlePacing = false;
-    this.rafId = requestAnimationFrame(this.renderFrame);
+    this.rafId = this.timers.requestFrame(this.renderFrame);
   }
 
   public stop(): void {
@@ -2765,11 +2770,11 @@ export class KuroCatEngine3D {
     // advancing independently and reveal a stale character when we resume.
     if (this.isHandoverActive()) this.cancelHandover();
     if (this.rafId !== null) {
-      cancelAnimationFrame(this.rafId);
+      this.timers.cancelFrame(this.rafId);
       this.rafId = null;
     }
     if (this.idleTimer !== null) {
-      window.clearTimeout(this.idleTimer);
+      this.timers.clearTimeout(this.idleTimer);
       this.idleTimer = null;
     }
     this.isIdlePacing = false;
@@ -2782,10 +2787,10 @@ export class KuroCatEngine3D {
     if (this.gameActive === next) return;
     this.gameActive = next;
     if (!next && !this.disposed && this.idleTimer !== null && !this.isIdlePacing) {
-      window.clearTimeout(this.idleTimer);
+      this.timers.clearTimeout(this.idleTimer);
       this.idleTimer = null;
       this.nextActiveFrameMs = 0;
-      this.rafId = requestAnimationFrame(this.renderFrame);
+      this.rafId = this.timers.requestFrame(this.renderFrame);
     }
   }
 
@@ -2865,12 +2870,12 @@ export class KuroCatEngine3D {
     if (!this.isIdlePacing && this.nextActiveFrameMs > 0) {
       const margin = Math.min(2.2, this.refreshMs * 0.35);
       if (nowMs + margin < this.nextActiveFrameMs) {
-        this.rafId = requestAnimationFrame(this.renderFrame);
+        this.rafId = this.timers.requestFrame(this.renderFrame);
         return;
       }
     }
 
-    const workStart = performance.now();
+    const workStart = this.clock.now();
     const dt = Math.min(0.05, Math.max(0.001, (nowMs - this.lastFrameMs) / 1000));
     this.lastFrameMs = nowMs;
     this.update(dt);
@@ -2935,14 +2940,14 @@ export class KuroCatEngine3D {
         // compositor & Windows DWM/MPO/VRR stay idle instead of waking at 120-240 Hz over DirectX viewports.
         this.nextActiveFrameMs = 0;
         this.directRafMs = null;
-        const workMs = performance.now() - workStart;
+        const workMs = this.clock.now() - workStart;
         const sleepMs = Math.max(8, Math.round(42 - workMs - this.refreshMs * 0.35));
         this.rafId = null;
         this.isIdlePacing = false;
-        this.idleTimer = window.setTimeout(() => {
+        this.idleTimer = this.timers.setTimeout(() => {
           this.idleTimer = null;
           if (this.disposed) return;
-          this.rafId = requestAnimationFrame(this.renderFrame);
+          this.rafId = this.timers.requestFrame(this.renderFrame);
         }, sleepMs);
         return;
       }
@@ -2951,13 +2956,13 @@ export class KuroCatEngine3D {
       this.nextActiveFrameMs =
         prev > 0 && nowMs - prev < interval ? prev + interval : nowMs + interval;
       this.isIdlePacing = false;
-      this.rafId = requestAnimationFrame(this.renderFrame);
+      this.rafId = this.timers.requestFrame(this.renderFrame);
       return;
     }
 
     this.nextActiveFrameMs = 0;
     this.directRafMs = null;
-    const workMs = performance.now() - workStart;
+    const workMs = this.clock.now() - workStart;
     const targetMs = this.sleepAmt > 0.95
       ? (this.gameActive ? 110 : 85)
       : (this.gameActive ? 75 : 55);
@@ -2965,11 +2970,11 @@ export class KuroCatEngine3D {
 
     this.rafId = null;
     this.isIdlePacing = true;
-    this.idleTimer = window.setTimeout(() => {
+    this.idleTimer = this.timers.setTimeout(() => {
       this.idleTimer = null;
       this.isIdlePacing = false;
       if (this.disposed) return;
-      this.rafId = requestAnimationFrame(this.renderFrame);
+      this.rafId = this.timers.requestFrame(this.renderFrame);
     }, sleepMs);
   };
 
@@ -3094,7 +3099,7 @@ export class KuroCatEngine3D {
     this.setSeatedCatVisible(true);
     // Reclaim decoded handover bitmap working set shortly after returning to the 3D seated cat
     if (typeof window !== 'undefined' && this.onDeepSleep) {
-      window.setTimeout(() => {
+      this.timers.setTimeout(() => {
         if (!this.disposed && !this.film) {
           this.onDeepSleep?.();
         }
@@ -3321,7 +3326,7 @@ export class KuroCatEngine3D {
     this.curiousUntil = this.elapsed + 2.8;
     this.sCurious.kick(2.6);
     this.sEars.kick(2.9);
-    this.sRoll.kick((Math.random() < 0.5 ? -1 : 1) * 1.15);
+    this.sRoll.kick((this.rng.next() < 0.5 ? -1 : 1) * 1.15);
     this.sSquash.kick(0.45);
     this.nameTag3d.triggerGlint();
     this.nameTag3d.kickTag(1.15);
@@ -3640,7 +3645,7 @@ export class KuroCatEngine3D {
     this.isCross = false;
     const targetId = this.desk.getKeyById('enter') ? 'enter' : 'space';
     this.triggerTailKey(targetId, targetId === 'enter' ? 'Enter' : 'Space');
-    window.setTimeout(() => {
+    this.timers.setTimeout(() => {
       if (this.tailTap.keyId === targetId) this.tailTap.down = false;
     }, 180);
   }
@@ -3682,7 +3687,7 @@ export class KuroCatEngine3D {
     this.wakeRendering();
   }
 
-  private startIdleVignette(kind: IdleAct3D['kind'], durSec: number, side: -1 | 1 = Math.random() < 0.5 ? -1 : 1): void {
+  private startIdleVignette(kind: IdleAct3D['kind'], durSec: number, side: -1 | 1 = this.rng.next() < 0.5 ? -1 : 1): void {
     this.wake('gentle');
     this.wakeAt = -100;
     this.isCross = false;
@@ -3694,7 +3699,7 @@ export class KuroCatEngine3D {
     this.groomSparkleFired = false;
     this.kneadPhase = 0;
     this.idleAct = { kind, t0: this.elapsed, dur: durSec, side };
-    this.nextIdleAct = this.elapsed + durSec + 3.6 + Math.random() * 4.0;
+    this.nextIdleAct = this.elapsed + durSec + 3.6 + this.rng.next() * 4.0;
     this.wakeRendering();
   }
 
@@ -3790,7 +3795,7 @@ export class KuroCatEngine3D {
       if (!wasActive) {
         this.resetScruffShakeDetector();
         this.sScruff.kick(2.4);
-        this.sScruffSwing.kick((Math.random() < 0.5 ? -1 : 1) * 1.9);
+        this.sScruffSwing.kick((this.rng.next() < 0.5 ? -1 : 1) * 1.9);
       }
       this.wakeRendering();
     } else {
@@ -3912,7 +3917,7 @@ export class KuroCatEngine3D {
     this.kneadAmt = 0;
     this.resetPetRub();
     this.dizzyUntil = Math.max(this.dizzyUntil, this.elapsed + durSec);
-    this.sRoll.kick((Math.random() < 0.5 ? -1 : 1) * 1.45);
+    this.sRoll.kick((this.rng.next() < 0.5 ? -1 : 1) * 1.45);
     this.sEars.kick(-1.5);
     if (this.elapsed - this.lastDizzySfxAt > 2.4) {
       this.lastDizzySfxAt = this.elapsed;
@@ -3969,7 +3974,7 @@ export class KuroCatEngine3D {
     this.boopSneezeFired = false;
     this.sSquash.kick(-0.55);
     this.sPitch.kick(-1.1);
-    this.sRoll.kick((Math.random() < 0.5 ? -1 : 1) * 1.2);
+    this.sRoll.kick((this.rng.next() < 0.5 ? -1 : 1) * 1.2);
     this.sEars.kick(1.8);
     catAudio.playBoopSneeze();
     this.wakeRendering();
@@ -4650,7 +4655,7 @@ export class KuroCatEngine3D {
   public setTreatAutoDemo(enabled: boolean): void {
     const next = Boolean(enabled);
     this.treatAutoDemo = next;
-    this.treatAutoStartMs = performance.now();
+    this.treatAutoStartMs = this.clock.now();
     if (next && (!this.treatActive || this.treatPhase === 'idle' || this.treatPhase === 'afterglow')) {
       this.startTreatMode(this.treatFlavor);
     }
@@ -4671,7 +4676,7 @@ export class KuroCatEngine3D {
 
   private emitTreatStatus(force = false): void {
     if (!this.onTreatUpdate) return;
-    const nowMs = performance.now();
+    const nowMs = this.clock.now();
     if (!force && nowMs - this.treatLastEmitMs < 65) return;
     this.treatLastEmitMs = nowMs;
     this.onTreatUpdate(this.getTreatStatus());
@@ -4808,7 +4813,7 @@ export class KuroCatEngine3D {
     // 1) Resolve desired 3D treat tip position (either Auto-Demo choreography or live user pointer!)
     let squeezingNow = this.treatSqueezing;
     if (this.treatAutoDemo) {
-      const autoSec = (performance.now() - this.treatAutoStartMs) / 1000;
+      const autoSec = (this.clock.now() - this.treatAutoStartMs) / 1000;
       if (this.treatPhase === 'afterglow') {
         squeezingNow = false;
       } else if (autoSec < 0.85) {
@@ -4872,7 +4877,7 @@ export class KuroCatEngine3D {
           // Loop smoothly into a fresh Churu treat in auto-demo mode
           this.treatAmount = 1.0;
           this.treatPhase = 'tracking';
-          this.treatAutoStartMs = performance.now();
+          this.treatAutoStartMs = this.clock.now();
           this.treatNearTime = 0;
         } else {
           this.stopTreatMode();
@@ -4898,11 +4903,11 @@ export class KuroCatEngine3D {
       }
 
       if (t >= this.treatNextHeartAt) {
-        this.treatNextHeartAt = t + 0.36 + Math.random() * 0.20;
-        const side = Math.random() < 0.5 ? -1 : 1;
+        this.treatNextHeartAt = t + 0.36 + this.rng.next() * 0.20;
+        const side = this.rng.next() < 0.5 ? -1 : 1;
         const hPos = new THREE.Vector3(
-          this.treatMouthWorld.x + side * (0.34 + Math.random() * 0.16),
-          this.treatMouthWorld.y + 0.18 + Math.random() * 0.12,
+          this.treatMouthWorld.x + side * (0.34 + this.rng.next() * 0.16),
+          this.treatMouthWorld.y + 0.18 + this.rng.next() * 0.12,
           this.treatMouthWorld.z + 0.14,
         );
         this.spawnFx('heart', hPos, new THREE.Vector3(side * 0.10, 0.46, 0.02), 0.22, 1.35);
@@ -5053,10 +5058,10 @@ export class KuroCatEngine3D {
   private wakeRendering(): void {
     // Only interrupt idle/sleep timers so active 60 FPS / 30 FPS pacing is never defeated by high-Hz mouse storms!
     if (this.idleTimer === null || !this.isIdlePacing) return;
-    window.clearTimeout(this.idleTimer);
+    this.timers.clearTimeout(this.idleTimer);
     this.idleTimer = null;
     this.isIdlePacing = false;
-    this.rafId = requestAnimationFrame(this.renderFrame);
+    this.rafId = this.timers.requestFrame(this.renderFrame);
   }
 
   private wake(mode: 'gentle' | 'abrupt' = 'gentle'): void {
@@ -5115,7 +5120,7 @@ export class KuroCatEngine3D {
     if (this.showKeyBubbles) {
       this.spawnKeyPopup(keyId, bubbleLabel, 1);
     }
-    window.setTimeout(() => {
+    this.timers.setTimeout(() => {
       if (!this.tailTap.down) this.desk.setKeyDown(keyId, false);
     }, 170);
   }
@@ -5339,7 +5344,7 @@ export class KuroCatEngine3D {
         this.spawnFx(
           'sneeze',
           spPos,
-          new THREE.Vector3(s * 0.45, -0.10 + Math.random() * 0.12, 0.42),
+          new THREE.Vector3(s * 0.45, -0.10 + this.rng.next() * 0.12, 0.42),
           0.16 - Math.abs(s) * 0.03,
           0.38,
         );
@@ -5355,11 +5360,11 @@ export class KuroCatEngine3D {
     this.chinAmt += ((chinActive ? 1 : 0) - this.chinAmt) * approach(10, dt);
     if (this.chinAmt < 0.004 && !chinActive) this.chinAmt = 0;
     if (chinActive && this.chinAmt > 0.42 && t >= this.nextHeartAt) {
-      this.nextHeartAt = t + 0.44 + Math.random() * 0.24;
+      this.nextHeartAt = t + 0.44 + this.rng.next() * 0.24;
       this.headMount.updateMatrixWorld(false);
-      const side = Math.random() < 0.5 ? -1 : 1;
+      const side = this.rng.next() < 0.5 ? -1 : 1;
       const hPos = this.tmpFxPos
-        .set(side * (0.42 + Math.random() * 0.14), 0.06 + Math.random() * 0.12, 0.26)
+        .set(side * (0.42 + this.rng.next() * 0.14), 0.06 + this.rng.next() * 0.12, 0.26)
         .applyMatrix4(this.headMount.matrixWorld)
         .clone();
       this.spawnFx('heart', hPos, new THREE.Vector3(side * 0.08, 0.44, 0.02), 0.22, 1.45);
@@ -5473,7 +5478,7 @@ export class KuroCatEngine3D {
       !this.isCross &&
       !curiousNow
     ) {
-      const hour = new Date().getHours();
+      const hour = this.clock.wallHour();
       const isLateNight = hour >= 23 || hour < 5;
       const dozeStartSec = this.embedded ? 13.5 : isLateNight ? 16.0 : 20.5;
       const yawnStartSec = this.embedded ? 10.0 : isLateNight ? 11.5 : 14.5;
@@ -5486,18 +5491,18 @@ export class KuroCatEngine3D {
       } else if (!this.dozeDoneThisIdle && idleSec > dozeStartSec && idleSec < sleepAfterSec - 1.5) {
         this.dozeDoneThisIdle = true;
         this.dozeJoltFired = false;
-        this.idleAct = { kind: 'doze', t0: t, dur: 3.5, side: Math.random() < 0.5 ? -1 : 1 };
+        this.idleAct = { kind: 'doze', t0: t, dur: 3.5, side: this.rng.next() < 0.5 ? -1 : 1 };
         this.nextIdleAct = t + 4.8;
       } else if (!this.yawnDoneThisIdle && idleSec > yawnStartSec && idleSec < dozeStartSec) {
         this.yawnDoneThisIdle = true;
-        this.idleAct = { kind: 'yawn', t0: t, dur: 2.5, side: Math.random() < 0.5 ? -1 : 1 };
+        this.idleAct = { kind: 'yawn', t0: t, dur: 2.5, side: this.rng.next() < 0.5 ? -1 : 1 };
         this.nextIdleAct = t + 4.2;
       } else if (t >= this.nextIdleAct && idleSec > 2.6) {
         const pool: IdleAct3D['kind'][] =
           idleSec > 7.5
             ? ['tilt', 'ear', 'slowBlink', 'look', 'tail', 'groom', 'groom', 'stretch', 'knead', 'yawn']
             : ['tilt', 'tilt', 'ear', 'slowBlink', 'look', 'tail'];
-        const kind = pool[Math.floor(Math.random() * pool.length)];
+        const kind = pool[Math.floor(this.rng.next() * pool.length)];
         const durMap: Record<IdleAct3D['kind'], number> = {
           tilt: 1.9,
           ear: 0.46,
@@ -5513,8 +5518,8 @@ export class KuroCatEngine3D {
         this.dozeJoltFired = false;
         this.groomSparkleFired = false;
         this.kneadPhase = 0;
-        this.idleAct = { kind, t0: t, dur: durMap[kind], side: Math.random() < 0.5 ? -1 : 1 };
-        this.nextIdleAct = t + durMap[kind] + 3.2 + Math.random() * 4.2;
+        this.idleAct = { kind, t0: t, dur: durMap[kind], side: this.rng.next() < 0.5 ? -1 : 1 };
+        this.nextIdleAct = t + durMap[kind] + 3.2 + this.rng.next() * 4.2;
       }
     }
     const act = this.idleAct;
@@ -6014,7 +6019,7 @@ export class KuroCatEngine3D {
     if (t >= this.nextBlink) {
       const bt = t - this.nextBlink;
       if (bt < 0.14) blinkClose = Math.sin((bt / 0.14) * Math.PI);
-      else this.nextBlink = t + 2.8 + Math.random() * 3.8;
+      else this.nextBlink = t + 2.8 + this.rng.next() * 3.8;
     }
     if (act && act.kind === 'slowBlink') {
       blinkClose = Math.max(blinkClose, Math.sin(actU * Math.PI));

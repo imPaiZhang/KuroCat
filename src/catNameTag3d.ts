@@ -1,3 +1,4 @@
+import { PetRuntimeHost, type PetRuntimeInit } from './pet/runtime';
 import * as THREE from 'three';
 import {
   buildFishTagBackCanvas,
@@ -195,7 +196,7 @@ function createStudioTagFaceMat(
  * Lightweight 3D 小鱼干猫牌 (Little Fish Cat Name Tag) mounted directly on KuroCat's catRoot.
  * Scales 100% proportionally in sync whenever the user zooms/scales the cat or resizes the window.
  */
-export class CatNameTag3D {
+export class CatNameTag3D extends PetRuntimeHost {
   public readonly collarTagRoot = new THREE.Group();
   public readonly hitMeshes: THREE.Object3D[] = [];
 
@@ -229,7 +230,8 @@ export class CatNameTag3D {
   private lastBuildKey = '';
   private lastStrapKey = '';
 
-  constructor(collarRadius: number) {
+  constructor(collarRadius: number, runtime?: PetRuntimeInit) {
+    super(runtime);
     this.collarR = collarRadius;
     this.collarTagRoot.add(this.strapGroup);
     this.pendantAnchor.add(this.pendantPivot);
@@ -298,7 +300,7 @@ export class CatNameTag3D {
   }
 
   public kickTag(strength = 1.0): void {
-    const dir = Math.random() < 0.5 ? -1 : 1;
+    const dir = this.rng.next() < 0.5 ? -1 : 1;
     this.sSwingZ.kick(dir * 3.2 * strength);
     this.sSwingX.kick(2.4 * strength);
     this.sBellZ.kick(-dir * 4.2 * strength);

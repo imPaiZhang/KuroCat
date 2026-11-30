@@ -1,3 +1,4 @@
+import { PetRuntimeHost, type PetRuntimeInit } from './pet/runtime';
 import { catAudio } from './audio';
 
 export type AgentStatusKind = 'working' | 'thinking' | 'waiting' | 'done' | 'error' | 'idle';
@@ -148,9 +149,11 @@ export interface AgentCompanionOptions {
   is3DTarget: () => boolean;
   allowSound: () => boolean;
   onLayoutChange?: () => void;
+  /** Clock / RNG / timers (P1 · B1); omitted ⇒ globals. */
+  runtime?: PetRuntimeInit;
 }
 
-export class AgentCompanionController {
+export class AgentCompanionController extends PetRuntimeHost {
   private readonly bubbleEl: HTMLDivElement | null;
   private readonly getTarget: () => AgentCompanionTarget | null;
   private readonly is3DTarget: () => boolean;
@@ -174,6 +177,7 @@ export class AgentCompanionController {
   private lastSoundAt = 0;
 
   constructor(opts: AgentCompanionOptions) {
+    super(opts.runtime);
     this.bubbleEl = opts.bubbleEl;
     this.getTarget = opts.getTarget;
     this.is3DTarget = opts.is3DTarget;
@@ -202,7 +206,7 @@ export class AgentCompanionController {
   public notifyRealUserInput(): void {
     if (!this.autoTyping) return;
     // Slightly longer than 2D's 2200ms mouse hold so user mouse/keyboard input never fights auto-typing (#128)
-    this.realUserInputUntil = performance.now() + 2400;
+    this.realUserInputUntil = this.clock.now() + 2400;
     this.releaseAllVirtualKeys();
   }
 
@@ -211,7 +215,7 @@ export class AgentCompanionController {
 
     const sessionKey = (ev.session || ev.source || 'AI').trim() || 'AI';
     const displayLabel = resolveDisplayLabel(ev.session, ev.source, sessionKey);
-    const nowPerf = performance.now();
+    const nowPerf = this.clock.now();
 
     // Out-of-order protection (#128): drop older hook events delivered out-of-sequence by parallel processes
     let guard = this.sessionGuards.get(sessionKey);
@@ -432,14 +436,14 @@ export class AgentCompanionController {
           target.triggerTailPatDemo();
         } else {
           target.onKeyDown(0x0d, false);
-          window.setTimeout(() => target.onKeyUp(0x0d), 140);
+          this.timers.setTimeout(() => target.onKeyUp(0x0d), 140);
         }
         break;
     }
   }
 
   private playNoticeThrottled(kind: 'done' | 'waiting' | 'error'): void {
-    const now = performance.now();
+    const now = this.clock.now();
     if (now - this.lastSoundAt < 1200) return;
     this.lastSoundAt = now;
     catAudio.playAgentNotice(kind);
@@ -448,14 +452,14 @@ export class AgentCompanionController {
   private startAutoTyping(): void {
     if (this.autoTyping) return;
     this.autoTyping = true;
-    this.burstRemaining = 5 + Math.floor(Math.random() * 7);
+    this.burstRemaining = 5 + Math.floor(this.rng.next() * 7);
     this.scheduleNextVirtualKey(40);
   }
 
   private stopAutoTyping(): void {
     this.autoTyping = false;
     if (this.typeTimer !== null) {
-      window.clearTimeout(this.typeTimer);
+      this.timers.clearTimeout(this.typeTimer);
       this.typeTimer = null;
     }
     this.releaseAllVirtualKeys();
@@ -463,7 +467,7 @@ export class AgentCompanionController {
 
   private releaseAllVirtualKeys(): void {
     for (const id of this.releaseTimers) {
-      window.clearTimeout(id);
+      this.timers.clearTimeout(id);
     }
     this.releaseTimers.clear();
     const target = this.getTarget();
@@ -476,13 +480,13 @@ export class AgentCompanionController {
   private scheduleNextVirtualKey(delayMs: number): void {
     if (!this.autoTyping) return;
     if (this.typeTimer !== null) {
-      window.clearTimeout(this.typeTimer);
+      this.timers.clearTimeout(this.typeTimer);
     }
-    this.typeTimer = window.setTimeout(() => {
+    this.typeTimer = this.timers.setTimeout(() => {
       this.typeTimer = null;
       if (!this.autoTyping) return;
 
-      const now = performance.now();
+      const now = this.clock.now();
       if (this.privacyPaused || now < this.realUserInputUntil) {
         this.scheduleNextVirtualKey(260);
         return;
@@ -490,11 +494,11 @@ export class AgentCompanionController {
 
       const target = this.getTarget();
       if (target) {
-        const vk = CODING_VKS[Math.floor(Math.random() * CODING_VKS.length)];
+        const vk = CODING_VKS[Math.floor(this.rng.next() * CODING_VKS.length)];
         target.onKeyDown(vk, false);
         this.heldVirtualVks.add(vk);
-        const holdMs = 55 + Math.floor(Math.random() * 55);
-        const rid = window.setTimeout(() => {
+        const holdMs = 55 + Math.floor(this.rng.next() * 55);
+        const rid = this.timers.setTimeout(() => {
           this.releaseTimers.delete(rid);
           if (this.heldVirtualVks.delete(vk)) {
             this.getTarget()?.onKeyUp(vk);
@@ -505,10 +509,10 @@ export class AgentCompanionController {
 
       this.burstRemaining -= 1;
       if (this.burstRemaining <= 0) {
-        this.burstRemaining = 5 + Math.floor(Math.random() * 8);
-        this.scheduleNextVirtualKey(260 + Math.floor(Math.random() * 340));
+        this.burstRemaining = 5 + Math.floor(this.rng.next() * 8);
+        this.scheduleNextVirtualKey(260 + Math.floor(this.rng.next() * 340));
       } else {
-        this.scheduleNextVirtualKey(75 + Math.floor(Math.random() * 105));
+        this.scheduleNextVirtualKey(75 + Math.floor(this.rng.next() * 105));
       }
     }, delayMs);
   }
@@ -546,11 +550,11 @@ export class AgentCompanionController {
 
   private armTtl(entry: SessionBubble, ms: number): void {
     if (entry.ttlTimer !== null) {
-      window.clearTimeout(entry.ttlTimer);
+      this.timers.clearTimeout(entry.ttlTimer);
       entry.ttlTimer = null;
     }
     const ttl = Math.max(600, Math.min(300_000, ms));
-    entry.ttlTimer = window.setTimeout(() => {
+    entry.ttlTimer = this.timers.setTimeout(() => {
       entry.ttlTimer = null;
       this.removeBubble(entry.key, true);
     }, ttl);
@@ -613,14 +617,14 @@ export class AgentCompanionController {
     const entry = this.bubbles.get(key);
     if (!entry) return;
     if (entry.ttlTimer !== null) {
-      window.clearTimeout(entry.ttlTimer);
+      this.timers.clearTimeout(entry.ttlTimer);
       entry.ttlTimer = null;
     }
     this.bubbles.delete(key);
     const el = entry.el;
     if (animate) {
       el.classList.add('leaving');
-      window.setTimeout(() => {
+      this.timers.setTimeout(() => {
         el.remove();
         this.onLayoutChange?.();
       }, 180);
