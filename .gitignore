@@ -19,3 +19,7 @@ android/app/src/main/assets/web/
 *.keystore
 *.apk
 *.aab
+
+# behaviour baseline (P1 B0)
+dist-baseline/
+tests/baseline/out/

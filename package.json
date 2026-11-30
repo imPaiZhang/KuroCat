@@ -12,7 +12,11 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
-    "tauri:build": "tauri build"
+    "tauri:build": "tauri build",
+    "baseline:build": "vite build --config tests/baseline/vite.config.ts",
+    "baseline:record": "node tests/baseline/record.mjs",
+    "baseline:check": "node tests/baseline/check.mjs",
+    "baseline:typecheck": "tsc --noEmit -p tests/baseline/tsconfig.json"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.2.0",
@@ -21,6 +25,9 @@
   "devDependencies": {
     "@tauri-apps/cli": "^2.2.7",
     "@types/three": "^0.187.0",
+    "pixelmatch": "7.1.0",
+    "playwright": "1.65.1",
+    "pngjs": "7.0.0",
     "typescript": "^5.7.2",
     "vite": "^6.0.7"
   }
