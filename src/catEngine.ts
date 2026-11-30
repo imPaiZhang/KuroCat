@@ -1462,7 +1462,11 @@ export class KuroCatEngine extends PetRuntimeHost {
     this.squashSpring.kick(1.85);
 
     const activelyMousing =
-      this.brain.mouseLeftDown || this.brain.mouseRightDown || now - this.brain.lastMouseMoveAt < MOUSE_BUSY_MS.cat;
+      this.brain.mouseLeftDown ||
+      this.brain.mouseRightDown ||
+      now - this.brain.lastMouseMoveAt < MOUSE_BUSY_MS.cat ||
+      // 拍板 19 (P1/B5b): a finger on the trackpad counts as a busy mouse hand (as in 3D). Sprite avatar unchanged (B6).
+      (this.catBreed !== 'dafeiyu' && this.scene2d.pad.enabled && this.scene2d.pad.points.length > 0);
     const rawKeyPt = this.scene2d.getKeyWorldCenter(spec);
     this.nameTag2d.onTypingImpulse(rawKeyPt.x < this.scene2d.kbCenterX ? -1 : 1);
     const useTail = this.shouldUseTailForKey(spec, rawKeyPt, activelyMousing, prevAnyKeyAt, now);
