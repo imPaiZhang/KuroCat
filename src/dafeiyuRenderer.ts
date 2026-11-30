@@ -1,3 +1,4 @@
+import { PetRuntimeHost, type PetRuntimeInit } from './pet/runtime';
 import idleUrl from './assets/dafeiyu/notail_idle.webp';
 import blinkUrl from './assets/dafeiyu/notail_blink.webp';
 import shyUrl from './assets/dafeiyu/notail_shy.webp';
@@ -95,7 +96,7 @@ interface FloatingParticle {
  * calm hysteresis-locked typing-speed cheek blush, 3-limb simultaneous mouse+keyboard+tail
  * support, and adorable hands-covering-eyes password privacy mode.
  */
-export class DaFeiYuRenderer {
+export class DaFeiYuRenderer extends PetRuntimeHost {
   private sprites: Record<'idle' | 'blink' | 'shy' | 'happy', HTMLImageElement> | null = null;
   private hairBangsCanvas: HTMLCanvasElement | null = null;
   private hairBangsAttempted = false;
@@ -110,7 +111,7 @@ export class DaFeiYuRenderer {
   private blushLevel = 0;
   private moodTier: 0 | 1 | 2 = 0;
   private moodChangedAt = -10000;
-  private nextBlinkAt = performance.now() + 3600 + Math.random() * 2600;
+  private nextBlinkAt = this.clock.now() + 3600 + this.rng.next() * 2600;
   private blinkUntil = 0;
 
   // Live2D eye gaze offset in native 224x278 sprite pixel coordinates
@@ -163,7 +164,8 @@ export class DaFeiYuRenderer {
   private ripples: WaterRipple[] = [];
   private particles: FloatingParticle[] = [];
 
-  constructor() {
+  constructor(runtime?: PetRuntimeInit) {
+    super(runtime);
     // Sprites are lazy-loaded on first render so default cat skins never decode 4 PNGs into RAM.
   }
 
@@ -217,7 +219,7 @@ export class DaFeiYuRenderer {
     this.leftHand.lastAt = -10000;
   }
 
-  public onMouseAction(now: number = performance.now()): void {
+  public onMouseAction(now: number = this.clock.now()): void {
     this.lastMouseClickAt = now;
   }
 
@@ -230,7 +232,7 @@ export class DaFeiYuRenderer {
 
   public triggerTailPreview(pt: { x: number; y: number }, layout: DaFeiYuLayout): void {
     if (layout.privacyMode) return;
-    const now = performance.now();
+    const now = this.clock.now();
     this.lastKeyGazeAt = now;
     this.lastKeyPtX = pt.x;
     this.lastKeyPtY = pt.y;
@@ -256,7 +258,7 @@ export class DaFeiYuRenderer {
     useTail: boolean,
   ): void {
     if (layout.privacyMode || repeat) return;
-    const now = performance.now();
+    const now = this.clock.now();
     this.lastKeyAt = now;
     this.lastKeyGazeAt = now;
     this.lastKeyPtX = pt.x;
@@ -322,7 +324,7 @@ export class DaFeiYuRenderer {
   }
 
   public onKeyUp(vk: number): void {
-    const now = performance.now();
+    const now = this.clock.now();
     this.leftHand.heldVks.delete(vk);
     this.rightHand.heldVks.delete(vk);
     if (this.tail.heldVks.has(vk)) {
@@ -336,12 +338,12 @@ export class DaFeiYuRenderer {
   private spawnParticles(x: number, y: number, count: number, onlyDrop: boolean): void {
     for (let i = 0; i < count; i++) {
       this.particles.push({
-        x: x + (Math.random() - 0.5) * (onlyDrop ? 28 : 48),
-        y: y + (Math.random() - 0.5) * 16,
-        vx: (Math.random() - 0.5) * (onlyDrop ? 2.2 : 0.8),
-        vy: -1.1 - Math.random() * 1.2,
+        x: x + (this.rng.next() - 0.5) * (onlyDrop ? 28 : 48),
+        y: y + (this.rng.next() - 0.5) * 16,
+        vx: (this.rng.next() - 0.5) * (onlyDrop ? 2.2 : 0.8),
+        vy: -1.1 - this.rng.next() * 1.2,
         life: 1,
-        kind: onlyDrop ? 'drop' : Math.random() > 0.45 ? 'heart' : 'drop',
+        kind: onlyDrop ? 'drop' : this.rng.next() > 0.45 ? 'heart' : 'drop',
       });
     }
   }
@@ -407,14 +409,14 @@ export class DaFeiYuRenderer {
     // Natural calm blinking every 4.5 - 7.2s
     if (now >= this.nextBlinkAt) {
       this.blinkUntil = now + 135;
-      this.nextBlinkAt = now + 4500 + Math.random() * 2700;
+      this.nextBlinkAt = now + 4500 + this.rng.next() * 2700;
     }
 
     const metrics = resolveBigFishLayoutMetrics(layout);
     const charX = metrics.charX;
-    if (isHappy && Math.random() < 0.06) {
+    if (isHappy && this.rng.next() < 0.06) {
       this.spawnParticles(charX + this.bodyShiftX, 120, 1, false);
-    } else if (!layout.privacyMode && this.moodTier === 2 && Math.random() < 0.025) {
+    } else if (!layout.privacyMode && this.moodTier === 2 && this.rng.next() < 0.025) {
       this.spawnParticles(charX + this.bodyShiftX, 124, 1, false);
     }
 

@@ -1,3 +1,4 @@
+import { PetRuntimeHost } from './pet/runtime';
 import {
   DEFAULT_CAT_NAME_TAG,
   NAME_TAG_MATERIALS,
@@ -36,7 +37,7 @@ function traceFishPath2D(ctx: CanvasRenderingContext2D, w: number, h: number): v
  * Lightweight 2D 小鱼干猫牌 (Little Fish Cat Name Tag) drawn inside KuroCat's scaled logical space.
  * Scales 100% proportionally in sync whenever the user zooms/scales the cat.
  */
-export class CatNameTag2D {
+export class CatNameTag2D extends PetRuntimeHost {
   private config: CatNameTagConfig = { ...DEFAULT_CAT_NAME_TAG };
   private swingAngle = 0;
   private swingVel = 0;
@@ -72,7 +73,7 @@ export class CatNameTag2D {
   }
 
   public kick(strength = 1.0): void {
-    const dir = Math.random() < 0.5 ? -1 : 1;
+    const dir = this.rng.next() < 0.5 ? -1 : 1;
     this.swingVel += dir * 2.7 * strength;
     this.bellVel -= dir * 3.5 * strength;
   }

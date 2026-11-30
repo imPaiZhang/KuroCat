@@ -1,3 +1,4 @@
+import { GLOBAL_CLOCK, type Clock } from './pet/runtime';
 export interface PadPoint {
   id: number;
   x: number;
@@ -59,6 +60,13 @@ export function drawClickMark(ctx: CanvasRenderingContext2D, radius: number): vo
 }
 
 export class Trackpad {
+  /** Injected clock (P1 · B1); defaults to performance.now(). */
+  private readonly clock: Clock;
+
+  constructor(clock: Clock = GLOBAL_CLOCK) {
+    this.clock = clock;
+  }
+
   enabled = false;
   points: readonly PadPoint[] = [];
   private clickPoint?: PadPoint;
@@ -84,7 +92,7 @@ export class Trackpad {
     this.lastWheelAt = -Infinity;
   }
 
-  setContacts(points: readonly PadPoint[], now = performance.now()): void {
+  setContacts(points: readonly PadPoint[], now = this.clock.now()): void {
     this.points = points;
     const centroid = contactCentroid(points);
     if (centroid) {
@@ -94,7 +102,7 @@ export class Trackpad {
     }
   }
 
-  onPointerMove(nx: number, ny: number, now = performance.now()): void {
+  onPointerMove(nx: number, ny: number, now = this.clock.now()): void {
     if (!this.enabled) return;
     this.fallbackPoint = {
       id: -1,
@@ -105,7 +113,7 @@ export class Trackpad {
     this.wheelOffsetY = 0;
   }
 
-  onScroll(delta: number, now = performance.now()): void {
+  onScroll(delta: number, now = this.clock.now()): void {
     if (!this.enabled || !Number.isFinite(delta) || delta === 0) return;
     if (this.points.length > 0 || now - this.lastNativeAt < NATIVE_CONTACT_GRACE_MS) {
       return;
@@ -120,16 +128,16 @@ export class Trackpad {
     }
   }
 
-  press(point?: PadPoint, now = performance.now()): void {
+  press(point?: PadPoint, now = this.clock.now()): void {
     this.clickPoint = point ?? contactCentroid(this.points) ?? this.getTarget(now);
     this.clickedAt = now;
   }
 
   get pressed(): boolean {
-    return performance.now() - this.clickedAt < PRESS_MS;
+    return this.clock.now() - this.clickedAt < PRESS_MS;
   }
 
-  clickMark(now = performance.now()) {
+  clickMark(now = this.clock.now()) {
     const progress = (now - this.clickedAt) / MARK_MS;
     if (!this.enabled || !this.clickPoint || progress < 0 || progress >= 1) return;
     return {
@@ -139,7 +147,7 @@ export class Trackpad {
     };
   }
 
-  getTarget(now = performance.now()): PadPoint | undefined {
+  getTarget(now = this.clock.now()): PadPoint | undefined {
     // 1) Live multitouch contacts (1 finger, 2-finger scroll/thumb-rest, 3-finger swipe, click-and-drag)
     const live = contactCentroid(this.points);
     if (live) return live;

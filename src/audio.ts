@@ -1,3 +1,4 @@
+import { GLOBAL_RNG, PetRuntimeHost, type Rng } from './pet/runtime';
 import purrMp3Url from './assets/audio/purr.mp3?url';
 import tailPokeYowlMp3Url from './assets/audio/tail_poke_yowl.mp3?url';
 import handoverYowlMp3Url from './assets/audio/handover_yowl.mp3?url';
@@ -45,7 +46,7 @@ function getTypingSoundUrl(slot: TypingSoundSlot): string | undefined {
   return TYPING_SOUND_URLS[`./assets/audio/typing/${slot}.mp3`];
 }
 
-class CatAudio {
+class CatAudio extends PetRuntimeHost {
   private ctx: AudioContext | null = null;
   private enabled = true;
   private idlePurrEnabled = false;
@@ -262,7 +263,7 @@ class CatAudio {
     // Bluetooth headsets fire several devicechange events while the profile settles (A2DP/HFP),
     // so coalesce them into a single rebuild.
     if (this.rebuildTimer !== null) return;
-    this.rebuildTimer = window.setTimeout(() => {
+    this.rebuildTimer = this.timers.setTimeout(() => {
       this.rebuildTimer = null;
       if (typeof document !== 'undefined' && document.hidden) {
         this.pendingRebuildOnActivity = true;
@@ -274,7 +275,7 @@ class CatAudio {
 
   private checkContextHealth(ctx: AudioContext): boolean {
     if (typeof document !== 'undefined' && document.hidden) return false;
-    const realNow = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const realNow = this.clock.now();
     if (this.pendingRebuildOnActivity) {
       this.pendingRebuildOnActivity = false;
       this.lastForcedRebuildMs = realNow;
@@ -350,7 +351,7 @@ class CatAudio {
 
   private clearIdleCloseTimer(): void {
     if (this.idleCloseTimer !== null && typeof window !== 'undefined') {
-      window.clearTimeout(this.idleCloseTimer);
+      this.timers.clearTimeout(this.idleCloseTimer);
     }
     this.idleCloseTimer = null;
   }
@@ -360,7 +361,7 @@ class CatAudio {
     this.clearIdleCloseTimer();
     // Reclaim Chromium's ~8 MB AudioService helper process after complete audio silence
     const delayMs = this.typingSoundEnabled ? 90_000 : 30_000;
-    this.idleCloseTimer = window.setTimeout(() => {
+    this.idleCloseTimer = this.timers.setTimeout(() => {
       this.idleCloseTimer = null;
       if (!this.ctx) return;
       if (this.currentIntensity > 0.01 || this.purrSource || this.tailYowlSource || this.yowlSource) {
@@ -373,7 +374,7 @@ class CatAudio {
 
   private clearPurrStopTimer(): void {
     if (this.purrStopTimer !== null && typeof window !== 'undefined') {
-      window.clearTimeout(this.purrStopTimer);
+      this.timers.clearTimeout(this.purrStopTimer);
     }
     this.purrStopTimer = null;
   }
@@ -555,7 +556,7 @@ class CatAudio {
    * Lightweight dual-phase glottal-pulse fallback buffer (~3.7 s seamless loop) used only for the
    * first ~15 ms while the real CC0 cat purr MP3 decodes asynchronously, or on restricted backends.
    */
-  private static buildGlottalFallbackBuffer(ctx: AudioContext): AudioBuffer {
+  private static buildGlottalFallbackBuffer(ctx: AudioContext, rng: Rng = GLOBAL_RNG): AudioBuffer {
     const sr = ctx.sampleRate;
     const cycleDur = 1.85;
     const totalDur = cycleDur * 2;
@@ -581,7 +582,7 @@ class CatAudio {
         isExhale = true;
         env = Math.pow(Math.sin(((cycPos - 0.52) / 0.43) * Math.PI), 0.58);
       }
-      jitter = jitter * 0.9992 + (Math.random() * 2 - 1) * 0.045;
+      jitter = jitter * 0.9992 + (rng.next() * 2 - 1) * 0.045;
       phase += ((isExhale ? 27.6 : 25.2) + jitter * 1.4) / sr;
       if (phase >= 1) phase -= 1;
 
@@ -592,7 +593,7 @@ class CatAudio {
         glottal = Math.cos(0.5 * Math.PI * ((phase - 0.38) / 0.16));
       }
       const click = phase > 0.48 && phase < 0.62 ? Math.sin(((phase - 0.48) / 0.14) * Math.PI) * 0.30 : 0;
-      const air = (Math.random() * 2 - 1) * (0.07 + 0.14 * glottal) * (isExhale ? 1.15 : 0.85);
+      const air = (rng.next() * 2 - 1) * (0.07 + 0.14 * glottal) * (isExhale ? 1.15 : 0.85);
       const raw = ((glottal - 0.28) * 1.15 + click + air) * env;
 
       lp1 += (raw - lp1) * 0.065;
@@ -662,7 +663,7 @@ class CatAudio {
     if (this.purrSource || !this.purrFilter) return;
     const buf =
       this.purrBuffer ??
-      (this.purrFallbackBuffer ??= CatAudio.buildGlottalFallbackBuffer(ctx));
+      (this.purrFallbackBuffer ??= CatAudio.buildGlottalFallbackBuffer(ctx, this.rng));
     const src = ctx.createBufferSource();
     src.buffer = buf;
     src.loop = true;
@@ -671,7 +672,7 @@ class CatAudio {
     src.playbackRate.value = rate;
     src.connect(this.purrFilter);
     const offset =
-      randomOffset && buf.duration > 0.25 ? Math.random() * (buf.duration - 0.15) : 0;
+      randomOffset && buf.duration > 0.25 ? this.rng.next() * (buf.duration - 0.15) : 0;
     src.start(0, offset);
     this.purrSource = src;
   }
@@ -796,7 +797,7 @@ class CatAudio {
     if (!this.typingSoundEnabled) return;
     const ctx = this.ensureAudioContext();
     if (!ctx) return;
-    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const nowMs = this.clock.now();
     if (
       this.typingBuffers ||
       this.typingDecodePromise ||
@@ -833,7 +834,7 @@ class CatAudio {
           // Back off briefly instead of permanently poisoning this AudioContext (#119)
           this.typingDecodeFailedCtx = targetCtx;
           this.typingDecodeRetryAfterMs =
-            (typeof performance !== 'undefined' ? performance.now() : Date.now()) + 5000;
+            this.clock.now() + 5000;
         }
       }
     })()
@@ -848,7 +849,7 @@ class CatAudio {
   }
 
   private randRange(min: number, max: number): number {
-    return min + Math.random() * (max - min);
+    return min + this.rng.next() * (max - min);
   }
 
   private playTypingSlot(slot: TypingSoundSlot, gain: number, playbackRate: number, pan: number): void {
@@ -999,7 +1000,7 @@ class CatAudio {
         this.applyPurrParams(this.ctx, 0, tone, 0.22);
         this.clearPurrStopTimer();
         if (typeof window !== 'undefined' && this.purrSource) {
-          this.purrStopTimer = window.setTimeout(() => {
+          this.purrStopTimer = this.timers.setTimeout(() => {
             this.purrStopTimer = null;
             if (this.currentIntensity <= 0.01) {
               this.stopPurrSource();
@@ -1052,7 +1053,7 @@ class CatAudio {
       const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
       const data = buf.getChannelData(0);
       for (let i = 0; i < bufLen; i++) {
-        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufLen * 0.45));
+        data[i] = (this.rng.next() * 2 - 1) * Math.exp(-i / (bufLen * 0.45));
       }
       const src = ctx.createBufferSource();
       src.buffer = buf;
@@ -1085,7 +1086,7 @@ class CatAudio {
   }
 
   private prewarmTailPokeYowlBuffer(ctx: AudioContext): void {
-    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const nowMs = this.clock.now();
     if (
       this.tailYowlBuffer ||
       this.tailYowlDecodePromise ||
@@ -1106,7 +1107,7 @@ class CatAudio {
         if (this.ctx === targetCtx) {
           this.tailYowlDecodeFailedCtx = targetCtx;
           this.tailYowlDecodeRetryAfterMs =
-            (typeof performance !== 'undefined' ? performance.now() : Date.now()) + 5000;
+            this.clock.now() + 5000;
         }
       }
     })()
@@ -1202,7 +1203,7 @@ class CatAudio {
           this.playDecodedTailYowlBuffer(ctx, this.tailYowlBuffer, onYowlStart);
           return;
         }
-        const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        const nowMs = this.clock.now();
         if (this.tailYowlDecodeFailedCtx !== ctx || nowMs >= this.tailYowlDecodeRetryAfterMs) {
           this.prewarmTailPokeYowlBuffer(ctx);
           const pending = this.tailYowlDecodePromise;
@@ -1405,13 +1406,13 @@ class CatAudio {
       for (let i = 0; i < bufLen; i++) {
         const u = i / bufLen;
         const env = Math.sin(u * Math.PI);
-        data[i] = (Math.random() * 2 - 1) * env;
+        data[i] = (this.rng.next() * 2 - 1) * env;
       }
       const noise = ctx.createBufferSource();
       noise.buffer = noiseBuf;
       const bp = ctx.createBiquadFilter();
       bp.type = 'bandpass';
-      const jitter = 0.9 + Math.random() * 0.22;
+      const jitter = 0.9 + this.rng.next() * 0.22;
       bp.frequency.setValueAtTime(1650 * jitter, t0);
       bp.frequency.exponentialRampToValueAtTime(980 * jitter, t0 + dur);
       bp.Q.setValueAtTime(2.6, t0);
