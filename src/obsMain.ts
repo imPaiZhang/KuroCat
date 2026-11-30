@@ -1,4 +1,5 @@
 import type { PadPoint } from './trackpad';
+import { PetHost2D, PetHost3D } from './pet/host';
 import {
   DEFAULT_TAIL_KEY_IDS,
   KuroCatEngine,
@@ -22,7 +23,7 @@ import {
   type NameTagMaterial,
 } from './catNameTag';
 import { isKeyboardLayoutId, normalizeKeyboardLayout, type KeyboardLayoutId } from './keyboardLayout';
-import type { CollarColorId, KuroCatEngine3D } from './catEngine3d';
+import type { CollarColorId } from './catEngine3d';
 import type { GamepadInputState } from './keyboard3d';
 
 type ObsRenderMode = '2d' | '3d';
@@ -92,9 +93,9 @@ const liveSwatchButtons = Array.from(
   document.querySelectorAll<HTMLButtonElement>('#live-toolbar [data-chroma]'),
 );
 const agentBubbleEl = document.getElementById('agent-bubble') as HTMLDivElement | null;
-const engine = new KuroCatEngine(canvas);
+const engine = new PetHost2D(new KuroCatEngine(canvas));
 
-let engine3d: KuroCatEngine3D | null = null;
+let engine3d: PetHost3D | null = null;
 let loading3d: Promise<void> | null = null;
 let lastPadPoints: readonly PadPoint[] = [];
 let active3d = false;
@@ -138,7 +139,6 @@ function syncObsAgentBubbleLayout(): void {
 const obsAgentCompanion = new AgentCompanionController({
   bubbleEl: agentBubbleEl,
   getTarget: () => (active3d && engine3d ? engine3d : engine),
-  is3DTarget: () => Boolean(active3d && engine3d),
   allowSound: () => false,
   onLayoutChange: () => requestAnimationFrame(syncObsAgentBubbleLayout),
 });
@@ -442,7 +442,7 @@ function syncObs3D(
   if (!loading3d) {
     loading3d = import('./catEngine3d')
       .then(({ KuroCatEngine3D }) => {
-        engine3d = new KuroCatEngine3D(canvas3d, { embedded: false });
+        engine3d = new PetHost3D(new KuroCatEngine3D(canvas3d, { embedded: false }));
         engine3d.setChromaKeyBg(getActiveChromaHex());
         window.addEventListener('resize', () => engine3d?.resize());
         applyState();
@@ -701,11 +701,7 @@ async function connectTauriLive(): Promise<void> {
       }),
       listen<PetInteractionEvent>('kuro-pet-interaction', (ev) => {
         if (!ev.payload || privacyActive) return;
-        applyPetInteraction(
-          active3d && engine3d ? engine3d : engine,
-          Boolean(active3d && engine3d),
-          ev.payload,
-        );
+        applyPetInteraction(active3d && engine3d ? engine3d : engine, ev.payload);
       }),
     ]);
   } catch (err) {
@@ -807,11 +803,7 @@ function connectStream(): void {
     try {
       if (privacyActive) return;
       const payload = JSON.parse((ev as MessageEvent).data) as PetInteractionEvent;
-      applyPetInteraction(
-        active3d && engine3d ? engine3d : engine,
-        Boolean(active3d && engine3d),
-        payload,
-      );
+      applyPetInteraction(active3d && engine3d ? engine3d : engine, payload);
     } catch {}
   });
 
