@@ -15,8 +15,12 @@
  * Still coupled through `this.host` (B4a boundary, see notes/p1-b4a-report.md): Avatar springs and FX
  * particles kicked/spawned on state edges, spinePoint()/getTreatMouth2D() for FX & treat anchors,
  * treat prop / lick envelopes, catTail hold sets, render pacing (wakeAction/wakeAmbient), the sprite
- * avatar (dafeiyu) and onTreatUpdate/onInteractionSync callbacks. B4b moves limb assignment (onKeyDown,
- * updatePaw, shouldUseTailForKey) and turns the edge side effects into Intents.
+ * avatar (dafeiyu) and onTreatUpdate/onInteractionSync callbacks.
+ *
+ * P1 / B4b: the limb choices (key → paw/tail, pointer → left paw, gamepad third-hand tail, the per-frame
+ * paw mode of updatePaw) are pure functions in ./limbs2d.ts. The wrappers at the end of this class feed
+ * them the Brain state; `stepLimbs()` fills `frame.limbs`. The engine (Avatar) applies the decisions and
+ * keeps the IK / drawing.
  */
 import { catAudio, sampleTailYowlMouth } from '../audio';
 import type { PetTapZone } from '../petInteraction';
@@ -33,6 +37,18 @@ import type {
 import type { PetRuntime } from '../pet/runtime';
 import { PetRuntimeHost } from '../pet/runtime';
 import { Spring } from '../pet/spring';
+import {
+  assignGamepadTail,
+  gamepadTailGate,
+  latestHeldKeyFor,
+  limbCommand,
+  limbModeForPaw,
+  selectPawMode,
+  type HeldKeyEntry,
+  type PawDecision,
+  type PawSide,
+  type PawSnapshot,
+} from './limbs2d';
 
 /** Same curve as the local helper in the original update() (used by gazeBasis). */
 const smoothstep = (a: number, b: number, x: number) => {
@@ -797,6 +813,9 @@ export class Brain2D extends PetRuntimeHost {
     { side: 'left' | 'right'; specId: string; x: number; y: number; at: number }
   >();
   catTailHeldAt = new Map<number, number>();
+  /** Gamepad third hand: the tail is on a gamepad control (moved from the engine in B4b, name unchanged). */
+  gpTailWasActive = false;
+  gpTailLastTargetKey = '';
 
   public setEyeGazeMode(mode: 'screen' | 'window'): void {
     this.eyeGazeMode = mode === 'window' ? 'window' : 'screen';
@@ -1842,6 +1861,116 @@ export class Brain2D extends PetRuntimeHost {
   }
 
   /** End of the engine's update(): snapshot the continuous params / input / state. Pure: reads only. */
+  // ───────────── P1/B4b: limb choices (pure functions in ./limbs2d.ts) ─────────────
+
+  /** Latest held key booked for this paw side (was KuroCatEngine.latestHeldKeyFor). */
+  latestHeldKeyFor(side: PawSide): HeldKeyEntry | null {
+    return latestHeldKeyFor(this.heldKeys.values(), side);
+  }
+
+  /** May the gamepad put the tail on a control this frame? */
+  gamepadTailGate(gamepadActive: boolean): boolean {
+    return gamepadTailGate({
+      gamepadActive,
+      privacyMode: this.privacyMode,
+      asleep: this.asleep,
+      peekAmount: this.peekAmount,
+    });
+  }
+
+  /** Gamepad third-hand tail allocation; updates gpTailWasActive / gpTailLastTargetKey. */
+  assignGamepadTail(
+    gated: boolean,
+    limbsTail: boolean,
+    tailKey: string,
+  ): { claim: boolean; switched: boolean; release: boolean } {
+    const r = assignGamepadTail(
+      { gpTailWasActive: this.gpTailWasActive, gpTailLastTargetKey: this.gpTailLastTargetKey },
+      gated,
+      limbsTail,
+      tailKey,
+    );
+    this.gpTailWasActive = r.gpTailWasActive;
+    this.gpTailLastTargetKey = r.gpTailLastTargetKey;
+    return { claim: r.claim, switched: r.switched, release: r.release };
+  }
+
+  /**
+   * Per-frame paw modes (the mode-choosing half of the old updatePaw) for both paws, from the Brain
+   * state and the paws as the previous step left them; also fills `frame.limbs`. Called by the
+   * engine right before it runs the paw IK, at the spot the old updatePaw calls were.
+   */
+  stepLimbs(
+    now: number,
+    dt: number,
+    left: PawSnapshot,
+    right: PawSnapshot,
+    scene: {
+      isSprite: boolean;
+      gamepadActive: boolean;
+      padHolding: boolean;
+      tabletActive: boolean;
+      tailActive: boolean;
+      tailPressed: boolean;
+      tailKeyId: string | undefined;
+    },
+  ): { left: PawDecision; right: PawDecision } {
+    const base = {
+      now,
+      dt,
+      isSprite: scene.isSprite,
+      privacyClose: this.privacyClose,
+      privacyMode: this.privacyMode,
+      peekAmount: this.peekAmount,
+      scruffAmount: this.scruffAmount,
+      treatActive: this.treatActive,
+      treatPhase: this.treatPhase,
+      idleAct: this.idleAct,
+      groomAmount: this.groomAmount,
+      gamepadActive: scene.gamepadActive,
+      asleep: this.asleep,
+      stretchAmount: this.stretchAmount,
+      kneadAmount: this.kneadAmount,
+      mouseLeftDown: this.mouseLeftDown,
+      mouseRightDown: this.mouseRightDown,
+      mouseMiddleDown: this.mouseMiddleDown,
+      padHolding: scene.padHolding,
+      lastMouseMoveAt: this.lastMouseMoveAt,
+      lastAnyKeyAt: this.lastAnyKeyAt,
+      heldKeyCount: this.heldKeys.size,
+    };
+    const l = selectPawMode({ ...base, heldKey: this.latestHeldKeyFor('left') }, left);
+    const r = selectPawMode({ ...base, heldKey: this.latestHeldKeyFor('right') }, right);
+    const frame = this.frame;
+    if (frame) {
+      const prev = this.prevLimbs;
+      const ctx = {
+        tabletActive: scene.tabletActive,
+        isSprite: scene.isSprite,
+        treatSwatSide: this.treatSwatSide,
+        treatPhase: this.treatPhase,
+      };
+      const paw = (d: PawDecision, prevCmd: typeof prev.leftHand) =>
+        limbCommand(limbModeForPaw(d, ctx), prevCmd, now, {
+          keyId: d.mode === 'poke' && d.heldKey ? d.heldKey.specId : undefined,
+          pressed: d.mode === 'poke' ? d.heldKey != null : undefined,
+        });
+      frame.limbs = {
+        leftHand: paw(l, prev.leftHand),
+        rightHand: paw(r, prev.rightHand),
+        tail: limbCommand(scene.tailActive ? 'strike' : 'tailSway', prev.tail, now, {
+          keyId: scene.tailActive ? scene.tailKeyId : undefined,
+          pressed: scene.tailActive ? scene.tailPressed : undefined,
+        }),
+      };
+      this.prevLimbs = frame.limbs;
+    }
+    return { left: l, right: r };
+  }
+
+  /** Last frame's limb commands (only to carry `since`; not part of the behaviour state). */
+  prevLimbs: BrainFrame['limbs'] = {};
+
   publish(now: number): void {
     const frame = this.frame;
     if (!frame) return;

@@ -26,6 +26,17 @@ import { PetRuntimeHost, type PetRuntimeInit } from './pet/runtime';
 import { Spring } from './pet/spring';
 import { Brain2D } from './brain/brain2d';
 import {
+  assignKeyLimb,
+  catHandBusy,
+  keySplitCol,
+  pointerClaim,
+  pointerRelease,
+  shouldUseTailForKey,
+  strikeCommand,
+  type PawDecision,
+} from './brain/limbs2d';
+import type { PawMode } from './pet/types';
+import {
   KEYBOARD_HIT_HALF_HEIGHT_RATIO,
   KEYBOARD_HIT_HALF_WIDTH_RATIO,
   Scene2D,
@@ -43,8 +54,6 @@ export {
   type TailKeyMode,
 };
 
-const EDGE_PROTECTED_WASD_IDS = new Set(['q', 'w', 'e', 'a', 's', 'd', 'z', 'x', 'c', 'space']);
-
 export interface Vec2 {
   x: number;
   y: number;
@@ -60,8 +69,6 @@ interface SmearFrame {
 
 export type CatHitZone = 'nose' | 'chin' | 'tail' | 'head' | 'body' | null;
 export type PeekEdge = 'none' | 'left' | 'right';
-
-type PawMode = 'idle' | 'curled' | 'poke' | 'mouse' | 'gamepad' | 'privacy' | 'groom' | 'stretch' | 'knead' | 'scruff' | 'peek' | 'treat';
 
 interface PawState {
   side: 'left' | 'right';
@@ -229,8 +236,7 @@ export class KuroCatEngine extends PetRuntimeHost {
     if (points.length) {
       this.brain.wakeCat(now, 'abrupt', false);
       this.brain.lastMouseMoveAt = now;
-      this.leftPaw.mode = 'mouse';
-      this.leftPaw.lastActiveAt = now;
+      this.applyPointerClaim(now);
     }
     this.wakeAction();
   }
@@ -631,6 +637,7 @@ export class KuroCatEngine extends PetRuntimeHost {
     return zone;
   }
 
+  /** Gathers the inputs for the Brain's tail-as-third-hand choice (src/brain/limbs2d.ts). */
   private shouldUseTailForKey(
     spec: KeySpec,
     targetPoint: Vec2,
@@ -638,49 +645,31 @@ export class KuroCatEngine extends PetRuntimeHost {
     prevAnyKeyAt: number,
     now: number,
   ): boolean {
-    if (this.brain.tailKeyMode === 'off') return false;
-    if (this.brain.tailKeyMode === 'custom') {
-      return this.brain.tailKeyIdSet.has(spec.id);
-    }
-    if (this.brain.tailKeyMode === 'edge') {
-      if (EDGE_PROTECTED_WASD_IDS.has(spec.id)) return false;
-      const edgeThresholdX = this.scene2d.edgeTailThresholdX();
-      return targetPoint.x >= edgeThresholdX;
-    }
+    return shouldUseTailForKey({
+      tailKeyMode: this.brain.tailKeyMode,
+      tailKeyIdSet: this.brain.tailKeyIdSet,
+      specId: spec.id,
+      keyX: targetPoint.x,
+      edgeThresholdX: () => this.scene2d.edgeTailThresholdX(),
+      activelyMousing,
+      busy: () =>
+        this.catBreed === 'dafeiyu'
+          ? this.dafeiyu.getHandBusyState(now)
+          : catHandBusy(this.brain.heldKeys.values(), this.rightPaw, now),
+      typingEnergy: this.brain.typingEnergy,
+      prevAnyKeyAt,
+      recentKeyCount: this.brain.recentKeyTimes.length,
+      now,
+    });
+  }
 
-    // 'smart' (第三只手 · 智能忙碌时出尾):
-    // 1) Both hands occupied -> tail leaps in as a real third hand for any extra key!
-    let leftHeld = 0;
-    let rightHeld = 0;
-    let rightBusy = false;
-    if (this.catBreed === 'dafeiyu') {
-      const busy = this.dafeiyu.getHandBusyState(now);
-      leftHeld = busy.leftHeld;
-      rightHeld = busy.rightHeld;
-      rightBusy = busy.rightBusy;
-    } else {
-      for (const h of this.brain.heldKeys.values()) {
-        if (h.side === 'left') leftHeld += 1;
-        else rightHeld += 1;
-      }
-      rightBusy =
-        rightHeld > 0 || (this.rightPaw.mode === 'poke' && now - this.rightPaw.lastActiveAt < 135);
-    }
-
-    const thirdHandBusy =
-      (activelyMousing && rightBusy) ||
-      (leftHeld > 0 && rightHeld > 0) ||
-      leftHeld + rightHeld >= 2;
-    if (thirdHandBusy) return true;
-
-    // 2) Satisfying punctuation flourish: tail slaps Enter / Numpad Enter right after typing a burst!
-    if (
-      (spec.id === 'enter' || spec.id === 'np_ent') &&
-      (this.brain.typingEnergy > 0.24 || (now - prevAnyKeyAt < 450 && this.brain.recentKeyTimes.length >= 2))
-    ) {
-      return true;
-    }
-    return false;
+  /** Avatar side of a pointer claim: the Brain picks the paw + mode, the paw records the touch. */
+  private applyPointerClaim(now: number): PawState {
+    const claim = pointerClaim();
+    const paw = claim.side === 'left' ? this.leftPaw : this.rightPaw;
+    paw.mode = claim.mode;
+    paw.lastActiveAt = now;
+    return paw;
   }
 
   private syncLayoutPositions(): void {
@@ -761,8 +750,9 @@ export class KuroCatEngine extends PetRuntimeHost {
       this.brain.lastMouseMoveAt = -10000;
       this.brain.lastMouseClickAt = -10000;
       this.scene2d.mouseBadges.length = 0;
-      if (this.leftPaw.mode === 'mouse') {
-        this.leftPaw.mode = 'idle';
+      const released = pointerRelease(this.leftPaw);
+      if (released) {
+        this.leftPaw.mode = released;
       }
     }
     this.syncLayoutPositions();
@@ -782,7 +772,7 @@ export class KuroCatEngine extends PetRuntimeHost {
         this.scene2d.gpBounce = 0;
         this.scene2d.gpTapL = 0;
         this.scene2d.gpTapR = 0;
-        this.gpTailWasActive = false;
+        this.brain.gpTailWasActive = false;
         if (this.catTail.heldVks.size === 0) {
           this.catTail.active = false;
         }
@@ -919,8 +909,6 @@ export class KuroCatEngine extends PetRuntimeHost {
     };
   }
 
-  private gpTailWasActive = false;
-  private gpTailLastTargetKey = '';
   private eyeLookX = 0;
   private eyeLookY = 0;
   faceTurnX = 0;
@@ -1562,24 +1550,17 @@ export class KuroCatEngine extends PetRuntimeHost {
       return;
     }
 
-    const splitCol =
-      this.scene2d.keyboardLayout === '108'
-        ? isCatFacing
-          ? 12.2
-          : 8.4
-        : this.scene2d.keyboardLayout === '98'
-          ? isCatFacing
-            ? 10.6
-            : 8.0
-          : 7.5;
-
+    const splitCol = keySplitCol(this.scene2d.keyboardLayout, isCatFacing);
+    const assigned = assignKeyLimb({
+      isSpace: spec.id === 'space',
+      activelyMousing,
+      screenKeyCol,
+      splitCol,
+      lastSpacePaw: this.brain.lastSpacePaw,
+    });
+    this.brain.lastSpacePaw = assigned.lastSpacePaw;
+    chosen = assigned.side === 'left' ? this.leftPaw : this.rightPaw;
     if (spec.id === 'space') {
-      if (activelyMousing) {
-        chosen = this.rightPaw;
-      } else {
-        this.brain.lastSpacePaw = this.brain.lastSpacePaw === 'left' ? 'right' : 'left';
-        chosen = this.brain.lastSpacePaw === 'left' ? this.leftPaw : this.rightPaw;
-      }
       const spaceU = isCatFacing
         ? chosen.side === 'left'
           ? spec.uStart + spec.uWidth * 0.68
@@ -1589,12 +1570,6 @@ export class KuroCatEngine extends PetRuntimeHost {
           : spec.uStart + spec.uWidth * 0.68;
       const rY = spec.rowY ?? spec.row;
       targetPoint = this.scene2d.projectKeyboardPoint(spaceU, rY + 0.50);
-    } else if (activelyMousing) {
-      chosen = this.rightPaw;
-    } else if (screenKeyCol < splitCol) {
-      chosen = this.leftPaw;
-    } else {
-      chosen = this.rightPaw;
     }
 
     const sideSign = chosen.side === 'left' ? -1 : 1;
@@ -1605,8 +1580,10 @@ export class KuroCatEngine extends PetRuntimeHost {
       this.typingSwayVel += (keyBias * 2.1 + Math.cos(this.typingGroovePhase) * 1.65) * (0.9 + this.brain.typingEnergy * 0.45);
     }
 
+    const other = chosen.side === 'left' ? this.rightPaw : this.leftPaw;
+    const strike = strikeCommand(chosen, other, activelyMousing);
     const prevShoulder = this.getLiveShoulder(chosen, 0);
-    if (chosen.mode === 'poke' && Math.hypot(targetPoint.x - chosen.pos.x, targetPoint.y - chosen.pos.y) > 22) {
+    if (strike.fromPoke && Math.hypot(targetPoint.x - chosen.pos.x, targetPoint.y - chosen.pos.y) > 22) {
       chosen.smears.push({
         sx: prevShoulder.x,
         sy: prevShoulder.y,
@@ -1617,13 +1594,13 @@ export class KuroCatEngine extends PetRuntimeHost {
       if (chosen.smears.length > 3) chosen.smears.shift();
     }
 
-    if (chosen.mode === 'curled' || chosen.mode === 'idle') {
+    if (strike.fromRest) {
       const startPt = this.getLiveCurledPawPos(chosen, 0);
       chosen.pos = { x: startPt.x, y: startPt.y };
       chosen.vel = { x: 0, y: 0 };
     }
     const clampedTarget = this.scene2d.clampToKeyboardSurface(targetPoint);
-    chosen.mode = 'poke';
+    chosen.mode = strike.mode;
     chosen.target = clampedTarget;
     chosen.pokeTime = 0;
     chosen.impactSquash = 0.85;
@@ -1636,9 +1613,8 @@ export class KuroCatEngine extends PetRuntimeHost {
       at: now,
     });
 
-    const other = chosen.side === 'left' ? this.rightPaw : this.leftPaw;
-    if (other.mode === 'idle' && !activelyMousing) {
-      other.mode = 'curled';
+    if (strike.otherMode) {
+      other.mode = strike.otherMode;
       other.lastActiveAt = now;
     }
 
@@ -1726,8 +1702,7 @@ export class KuroCatEngine extends PetRuntimeHost {
     this.scene2d.tabletTargetPenY = (Math.max(0, Math.min(1, ny)) - 0.5) * 2;
     this.brain.lastMouseMoveAt = now;
 
-    this.leftPaw.mode = 'mouse';
-    this.leftPaw.lastActiveAt = now;
+    this.applyPointerClaim(now);
   }
 
   public onMouseDown(button: string, point?: PadPoint): void {
@@ -1757,9 +1732,8 @@ export class KuroCatEngine extends PetRuntimeHost {
     this.brain.lastMouseClickAt = now;
     this.dafeiyu.resetLeftHandForMouse();
     this.dafeiyu.onMouseAction(now);
-    this.leftPaw.mode = 'mouse';
-    this.leftPaw.impactSquash = 0.72;
-    this.leftPaw.lastActiveAt = now;
+    const clickPaw = this.applyPointerClaim(now);
+    clickPaw.impactSquash = 0.72;
   }
 
   public onMouseUp(button: string): void {
@@ -1789,8 +1763,7 @@ export class KuroCatEngine extends PetRuntimeHost {
     this.brain.lastMouseClickAt = now;
     this.dafeiyu.resetLeftHandForMouse();
     this.dafeiyu.onMouseAction(now);
-    this.leftPaw.mode = 'mouse';
-    this.leftPaw.lastActiveAt = now;
+    this.applyPointerClaim(now);
   }
 
   isCursorNearDafeiyuPeekHead(relX: number, relY: number): boolean {
@@ -1970,36 +1943,29 @@ export class KuroCatEngine extends PetRuntimeHost {
       this.dafeiyu.update(dt, now, this.buildDaFeiYuLayout());
     } else {
       // Plan A Gamepad 3-limb coordination: route signature 2D cat tail onto 3rd+ simultaneous control!
-      if (this.scene2d.gamepadActive && !this.brain.privacyMode && !this.brain.asleep && this.brain.peekAmount < 0.22) {
-        const limbs = this.scene2d.computeGamepad2DLimbs();
-        if (limbs.tail) {
-          if (!this.catTail.active && this.catTail.reach < 0.08) {
-            const hipRight = this.spinePoint(0.84, 0);
-            this.catTail.tipX = hipRight.x + 126;
-            this.catTail.tipY = hipRight.y - 37;
-          }
-          const switched = !this.gpTailWasActive || limbs.tailKey !== this.gpTailLastTargetKey;
-          this.catTail.active = true;
-          this.catTail.targetX = limbs.tail.x;
-          this.catTail.targetY = limbs.tail.y;
-          this.catTail.patAt = now;
-          this.catTail.releaseAt = now + 80;
-          if (switched) {
-            this.catTail.tapAt = now;
-            this.catTail.impactSquash = 1.0;
-          }
-          this.gpTailWasActive = true;
-          this.gpTailLastTargetKey = limbs.tailKey;
-        } else if (this.gpTailWasActive) {
-          this.gpTailWasActive = false;
-          this.gpTailLastTargetKey = '';
-          if (this.catTail.heldVks.size === 0) {
-            this.catTail.releaseAt = now;
-          }
+      // P1/B4b: the Brain decides (gamepadTailGate / assignGamepadTail); the Avatar moves the tail.
+      const gpTailGated = this.brain.gamepadTailGate(this.scene2d.gamepadActive);
+      const gpLimbs = gpTailGated ? this.scene2d.computeGamepad2DLimbs() : null;
+      const gpTail = this.brain.assignGamepadTail(gpTailGated, Boolean(gpLimbs?.tail), gpLimbs?.tailKey ?? '');
+      if (gpTail.claim && gpLimbs?.tail) {
+        if (!this.catTail.active && this.catTail.reach < 0.08) {
+          const hipRight = this.spinePoint(0.84, 0);
+          this.catTail.tipX = hipRight.x + 126;
+          this.catTail.tipY = hipRight.y - 37;
         }
-      } else if (this.gpTailWasActive) {
-        this.gpTailWasActive = false;
-        this.gpTailLastTargetKey = '';
+        this.catTail.active = true;
+        this.catTail.targetX = gpLimbs.tail.x;
+        this.catTail.targetY = gpLimbs.tail.y;
+        this.catTail.patAt = now;
+        this.catTail.releaseAt = now + 80;
+        if (gpTail.switched) {
+          this.catTail.tapAt = now;
+          this.catTail.impactSquash = 1.0;
+        }
+      } else if (gpTail.release) {
+        if (this.catTail.heldVks.size === 0) {
+          this.catTail.releaseAt = now;
+        }
       }
 
       // Update plush cat tail key-patting physics for keys near the tail (and Plan A gamepad 3rd-hand!)
@@ -2010,9 +1976,9 @@ export class KuroCatEngine extends PetRuntimeHost {
       const tailAge = Math.max(0, now - this.catTail.tapAt);
       const sinceLastPat = now - this.catTail.patAt;
       const tailPressing =
-        this.catTail.active && (this.catTail.heldVks.size > 0 || this.gpTailWasActive || sinceLastPat < 155);
+        this.catTail.active && (this.catTail.heldVks.size > 0 || this.brain.gpTailWasActive || sinceLastPat < 155);
       const sinceTailRelease =
-        this.catTail.heldVks.size > 0 || this.gpTailWasActive
+        this.catTail.heldVks.size > 0 || this.brain.gpTailWasActive
           ? 0
           : Math.max(0, now - Math.max(this.catTail.patAt + (this.scene2d.gamepadActive ? 60 : 155), this.catTail.releaseAt));
       const releaseHoldMs = this.scene2d.gamepadActive ? 130 : 460;
@@ -2204,8 +2170,18 @@ export class KuroCatEngine extends PetRuntimeHost {
 
     this.scene2d.updateKeyAnims(dt);
 
-    this.updatePaw(this.leftPaw, dt, now);
-    this.updatePaw(this.rightPaw, dt, now);
+    // P1/B4b: the Brain picks both paw modes (and fills frame.limbs); the Avatar does targets + IK.
+    const pawDecisions = this.brain.stepLimbs(now, dt, this.leftPaw, this.rightPaw, {
+      isSprite: this.catBreed === 'dafeiyu',
+      gamepadActive: this.scene2d.gamepadActive,
+      padHolding: this.scene2d.pad.enabled && this.scene2d.pad.points.length > 0,
+      tabletActive: this.scene2d.tabletActive,
+      tailActive: this.catTail.active,
+      tailPressed: this.catTail.heldVks.size > 0 || this.brain.gpTailWasActive,
+      tailKeyId: this.latestTailKeyId(),
+    });
+    this.updatePaw(this.leftPaw, dt, now, pawDecisions.left);
+    this.updatePaw(this.rightPaw, dt, now, pawDecisions.right);
 
     this.scene2d.updateBubbles(dt, now);
 
@@ -2213,244 +2189,200 @@ export class KuroCatEngine extends PetRuntimeHost {
     this.brain.publish(now);
   }
 
-  private latestHeldKeyFor(
-    side: 'left' | 'right',
-  ): { side: 'left' | 'right'; specId: string; x: number; y: number; at: number } | null {
-    let best: { side: 'left' | 'right'; specId: string; x: number; y: number; at: number } | null =
-      null;
-    for (const entry of this.brain.heldKeys.values()) {
-      if (entry.side === side && (!best || entry.at >= best.at)) {
-        best = entry;
+  /** Key id the tail is holding (latest pressed), for BrainFrame.limbs.tail; read-only. */
+  private latestTailKeyId(): string | undefined {
+    let bestVk = -1;
+    let bestAt = -Infinity;
+    for (const vk of this.catTail.heldVks) {
+      const at = this.brain.catTailHeldAt.get(vk) ?? -Infinity;
+      if (at >= bestAt) {
+        bestAt = at;
+        bestVk = vk;
       }
     }
-    return best;
+    if (bestVk < 0) return this.brain.gpTailWasActive ? this.brain.gpTailLastTargetKey || undefined : undefined;
+    return resolveKeyByVk(bestVk, this.scene2d.keyboardLayout)?.id;
   }
 
-  private updatePaw(paw: PawState, dt: number, now: number): void {
+  /**
+   * Avatar half of the old updatePaw (P1/B4b): the mode comes from the Brain (`d`, see
+   * src/brain/limbs2d.ts selectPawMode); this computes the pose target, then the follow / blend /
+   * smear IK below — all unchanged.
+   */
+  private updatePaw(paw: PawState, dt: number, now: number, d: PawDecision): void {
     const liveMouseX = this.scene2d.mouseBaseX + this.scene2d.mouseOffsetX;
     const liveMouseY = this.scene2d.mouseBaseY + this.scene2d.mouseOffsetY;
-    const heldKey = this.latestHeldKeyFor(paw.side);
     const sideSign = paw.side === 'left' ? -1 : 1;
     const act = this.brain.idleAct;
     const actU = act ? Math.max(0, Math.min(1, (now - act.t0) / act.dur)) : 0;
 
-    // Special posture overrides: privacy paw-over-eyes > scruffed dangle > edge-peek grip > groom face-wash > gamepad > stretch > knead
-    if (this.brain.privacyClose > 0.05 && this.catBreed !== 'dafeiyu' && this.brain.peekAmount < 0.25) {
-      paw.mode = 'privacy';
-      const breathNow = Math.sin(this.breathPhase);
-      const headPt = this.spinePoint(0.24, breathNow);
-      const wShift = this.faceTurnX * 0.72;
-      const cos = Math.cos(this.headTilt);
-      const sin = Math.sin(this.headTilt);
-      const spacing = this.customSkin ? this.customSkin.contour.eyeSpacing : 1.0;
-      const eyeOffY = this.customSkin ? this.customSkin.contour.eyeOffsetY * 11.0 : 0;
-      const shyPulse = Math.max(0, 1 - (now - this.brain.privacyTypingAt) / 260);
-      const shyBob = Math.sin(shyPulse * Math.PI) * 3.2;
-      const lx = wShift + sideSign * (22.5 * spacing - shyBob * 0.35);
-      const ly = -1 + eyeOffY + 1.5 - shyBob;
-      paw.target = {
-        x: headPt.x + lx * cos - ly * sin,
-        y: headPt.y + lx * sin + ly * cos,
-      };
-    } else if (this.brain.scruffAmount > 0.14 && !this.brain.privacyMode) {
-      paw.mode = 'scruff';
-      const chestSp = this.spinePoint(0.72, 0);
-      const clampedSwing = Math.max(-1.6, Math.min(1.6, this.brain.scruffSwing));
-      const dangleSway = clampedSwing * 7.5 + Math.sin(this.elapsed * 5.2 + sideSign * 0.7) * 2.5;
-      paw.target = {
-        x: chestSp.x + sideSign * 22 + dangleSway,
-        y: chestSp.y + 8 + Math.abs(clampedSwing) * 2.0,
-      };
-    } else if (
-      this.brain.treatActive &&
-      this.catBreed !== 'dafeiyu' &&
-      this.brain.peekAmount < 0.22 &&
-      (this.brain.treatPhase === 'licking' ||
-        this.brain.treatPhase === 'impatient' ||
-        this.brain.treatPhase === 'approach' ||
-        this.brain.treatPhase === 'tracking')
-    ) {
-      paw.mode = 'treat';
-      const mouth = this.getTreatMouth2D();
-      if (this.brain.treatPhase === 'licking') {
-        // Lift BOTH cute plush 2D paws to embrace & steady the Churu squeeze tube!
-        const onLeft = this.treatTipX < mouth.x - 20;
-        const angle = onLeft ? Math.PI - 0.56 : 0.56;
-        const gripX = this.treatTipX + Math.cos(angle) * 28;
-        const gripY = this.treatTipY + Math.sin(angle) * 28;
-        const pulse = Math.sin(this.treatLickPhase + (paw.side === 'left' ? 0 : Math.PI)) * 2.4;
+    paw.mode = d.mode;
+    paw.pokeTime = d.pokeTime;
+    if (d.touched) paw.lastActiveAt = now;
+
+    switch (d.pose) {
+      case 'privacy': {
+        const breathNow = Math.sin(this.breathPhase);
+        const headPt = this.spinePoint(0.24, breathNow);
+        const wShift = this.faceTurnX * 0.72;
+        const cos = Math.cos(this.headTilt);
+        const sin = Math.sin(this.headTilt);
+        const spacing = this.customSkin ? this.customSkin.contour.eyeSpacing : 1.0;
+        const eyeOffY = this.customSkin ? this.customSkin.contour.eyeOffsetY * 11.0 : 0;
+        const shyPulse = Math.max(0, 1 - (now - this.brain.privacyTypingAt) / 260);
+        const shyBob = Math.sin(shyPulse * Math.PI) * 3.2;
+        const lx = wShift + sideSign * (22.5 * spacing - shyBob * 0.35);
+        const ly = -1 + eyeOffY + 1.5 - shyBob;
         paw.target = {
-          x: gripX + sideSign * 19,
-          y: gripY + 4 + pulse,
+          x: headPt.x + lx * cos - ly * sin,
+          y: headPt.y + lx * sin + ly * cos,
         };
-      } else if (this.brain.treatPhase === 'impatient' && ((this.brain.treatSwatSide < 0 && paw.side === 'left') || (this.brain.treatSwatSide > 0 && paw.side === 'right'))) {
-        const swatU = Math.max(0, Math.min(1, 1 - (this.brain.treatSwatUntil - now) / 950));
-        const swing = Math.sin(swatU * Math.PI * 2) * (1 - swatU * 0.35);
-        paw.target = {
-          x: this.scene2d.catCenterX + sideSign * 30 + (this.treatTipX - (this.scene2d.catCenterX + sideSign * 30)) * Math.max(0, swing),
-          y: this.scene2d.catBaseY - 12 + (this.treatTipY - (this.scene2d.catBaseY - 12)) * Math.abs(swing),
-        };
-      } else {
-        // Excited alternating paw hops in anticipation!
-        const phase = this.treatPawBouncePhase + (paw.side === 'left' ? 0 : Math.PI);
-        const hop = Math.max(0, Math.sin(phase));
-        const rimY = this.scene2d.kbCenterY - this.scene2d.kbHeight * 0.38;
-        paw.target = {
-          x: this.scene2d.catCenterX + sideSign * 28,
-          y: rimY - 6 - hop * (this.brain.treatPhase === 'approach' ? 16 : 9),
-        };
+        break;
       }
-    } else if (this.brain.peekAmount > 0.22) {
-      // Keep internal paw anchor parked cleanly at seated idle base so exiting side-peek never flashes a floating arm!
-      paw.mode = 'peek';
-      const baseSp = this.spinePoint(1.0, 0);
-      paw.target = { x: baseSp.x + sideSign * 19, y: baseSp.y };
-      paw.idleWeight = 1;
-    } else if (
-      act &&
-      act.kind === 'groom' &&
-      ((act.side < 0 && paw.side === 'left') || (act.side > 0 && paw.side === 'right')) &&
-      this.brain.groomAmount > 0.08 &&
-      !heldKey
-    ) {
-      paw.mode = 'groom';
-      const headPt = this.spinePoint(0.24, 0);
-      const mouthX = headPt.x + this.faceTurnX * 0.55 + sideSign * 14;
-      const mouthY = headPt.y + 20;
-      if (actU < 0.44) {
-        // Phase 1: raise paw to mouth & bob gently while licking
-        const lickBeat = actU > 0.12 ? Math.sin((((actU - 0.12) / 0.32) * 2 % 1) * Math.PI) : 0;
+      case 'scruff': {
+        const chestSp = this.spinePoint(0.72, 0);
+        const clampedSwing = Math.max(-1.6, Math.min(1.6, this.brain.scruffSwing));
+        const dangleSway = clampedSwing * 7.5 + Math.sin(this.elapsed * 5.2 + sideSign * 0.7) * 2.5;
         paw.target = {
-          x: mouthX,
-          y: mouthY - lickBeat * 5.5,
+          x: chestSp.x + sideSign * 22 + dangleSway,
+          y: chestSp.y + 8 + Math.abs(clampedSwing) * 2.0,
         };
-      } else {
-        // Phase 2: lift high over ear & wipe smoothly down across cheek twice!
-        const wp = Math.min(1.999, ((actU - 0.44) / 0.40) * 2);
-        const frac = wp % 1;
-        if (frac < 0.35) {
-          const u = frac / 0.35;
+        break;
+      }
+      case 'treat': {
+        const mouth = this.getTreatMouth2D();
+        if (this.brain.treatPhase === 'licking') {
+          // Lift BOTH cute plush 2D paws to embrace & steady the Churu squeeze tube!
+          const onLeft = this.treatTipX < mouth.x - 20;
+          const angle = onLeft ? Math.PI - 0.56 : 0.56;
+          const gripX = this.treatTipX + Math.cos(angle) * 28;
+          const gripY = this.treatTipY + Math.sin(angle) * 28;
+          const pulse = Math.sin(this.treatLickPhase + (paw.side === 'left' ? 0 : Math.PI)) * 2.4;
           paw.target = {
-            x: mouthX + sideSign * 26 * u,
-            y: mouthY - 52 * u,
+            x: gripX + sideSign * 19,
+            y: gripY + 4 + pulse,
+          };
+        } else if (this.brain.treatPhase === 'impatient' && ((this.brain.treatSwatSide < 0 && paw.side === 'left') || (this.brain.treatSwatSide > 0 && paw.side === 'right'))) {
+          const swatU = Math.max(0, Math.min(1, 1 - (this.brain.treatSwatUntil - now) / 950));
+          const swing = Math.sin(swatU * Math.PI * 2) * (1 - swatU * 0.35);
+          paw.target = {
+            x: this.scene2d.catCenterX + sideSign * 30 + (this.treatTipX - (this.scene2d.catCenterX + sideSign * 30)) * Math.max(0, swing),
+            y: this.scene2d.catBaseY - 12 + (this.treatTipY - (this.scene2d.catBaseY - 12)) * Math.abs(swing),
           };
         } else {
-          const u = (frac - 0.35) / 0.65;
+          // Excited alternating paw hops in anticipation!
+          const phase = this.treatPawBouncePhase + (paw.side === 'left' ? 0 : Math.PI);
+          const hop = Math.max(0, Math.sin(phase));
+          const rimY = this.scene2d.kbCenterY - this.scene2d.kbHeight * 0.38;
           paw.target = {
-            x: headPt.x + sideSign * (42 - u * 16),
-            y: headPt.y - 34 + u * 50,
+            x: this.scene2d.catCenterX + sideSign * 28,
+            y: rimY - 6 - hop * (this.brain.treatPhase === 'approach' ? 16 : 9),
           };
         }
+        break;
       }
-    } else if (
-      this.scene2d.gamepadActive &&
-      this.catBreed !== 'dafeiyu' &&
-      !this.brain.privacyMode &&
-      !this.brain.asleep
-    ) {
-      paw.mode = 'gamepad';
-      const limbs = this.scene2d.computeGamepad2DLimbs();
-      paw.target = paw.side === 'left' ? limbs.left : limbs.right;
-    } else if (this.brain.stretchAmount > 0.10 && !heldKey && paw.mode !== 'mouse') {
-      paw.mode = 'stretch';
-      const kbTopY = this.scene2d.kbCenterY - this.scene2d.kbHeight * 0.28;
-      const reach = this.brain.stretchAmount;
-      paw.target = {
-        x: this.scene2d.catCenterX + sideSign * (24 + reach * 34),
-        y: this.scene2d.catBaseY + reach * (kbTopY - this.scene2d.catBaseY + 12),
-      };
-    } else if (this.brain.kneadAmount > 0.10 && !heldKey && paw.mode !== 'mouse') {
-      paw.mode = 'knead';
-      const phase = this.brain.kneadPhase + (paw.side === 'left' ? 0 : Math.PI);
-      const lift = Math.max(0, Math.sin(phase));
-      const press = Math.max(0, -Math.sin(phase));
-      const rimY = this.scene2d.kbCenterY - this.scene2d.kbHeight * 0.36;
-      paw.target = {
-        x: this.scene2d.catCenterX + sideSign * 28,
-        y: rimY - lift * 13 + press * 3.5,
-      };
-      if (press > 0.72) {
-        paw.impactSquash = Math.max(paw.impactSquash, press * 0.55);
+      case 'peek': {
+        // Keep internal paw anchor parked cleanly at seated idle base so exiting side-peek never flashes a floating arm!
+        const baseSp = this.spinePoint(1.0, 0);
+        paw.target = { x: baseSp.x + sideSign * 19, y: baseSp.y };
+        paw.idleWeight = 1;
+        break;
       }
-    } else if (
-      paw.mode === 'privacy' ||
-      paw.mode === 'scruff' ||
-      paw.mode === 'peek' ||
-      paw.mode === 'groom' ||
-      paw.mode === 'gamepad' ||
-      paw.mode === 'stretch' ||
-      paw.mode === 'knead' ||
-      paw.mode === 'treat'
-    ) {
-      paw.mode = heldKey ? 'poke' : 'idle';
-    }
-
-    if (paw.mode === 'mouse') {
-      if (this.scene2d.tabletActive && this.catBreed !== 'dafeiyu') {
-        const tm = this.scene2d.getTablet2DMetrics();
-        paw.target = {
-          x: tm.nibX + 8.5,
-          y: tm.nibY - 12.5 + this.scene2d.mouseLeftPress * 3.2,
-        };
-      } else {
-        const lrBias = this.scene2d.mouseLeftPress - this.scene2d.mouseRightPress;
-        const anyClickPress = Math.max(this.scene2d.mouseLeftPress, this.scene2d.mouseRightPress, this.scene2d.mouseMiddlePress);
-        // Mouse always stays cat-facing (#92): palm heel at TOP, LMB = inner/+X, RMB = outer/-X
-        paw.target = this.scene2d.pad.enabled
-          ? this.scene2d.padWorldPoint()
-          : {
-              x: liveMouseX + 1.2 + lrBias * 6.4,
-              y: liveMouseY - 11.5 + anyClickPress * 3.6,
+      case 'groom': {
+        const headPt = this.spinePoint(0.24, 0);
+        const mouthX = headPt.x + this.faceTurnX * 0.55 + sideSign * 14;
+        const mouthY = headPt.y + 20;
+        if (actU < 0.44) {
+          // Phase 1: raise paw to mouth & bob gently while licking
+          const lickBeat = actU > 0.12 ? Math.sin((((actU - 0.12) / 0.32) * 2 % 1) * Math.PI) : 0;
+          paw.target = {
+            x: mouthX,
+            y: mouthY - lickBeat * 5.5,
+          };
+        } else {
+          // Phase 2: lift high over ear & wipe smoothly down across cheek twice!
+          const wp = Math.min(1.999, ((actU - 0.44) / 0.40) * 2);
+          const frac = wp % 1;
+          if (frac < 0.35) {
+            const u = frac / 0.35;
+            paw.target = {
+              x: mouthX + sideSign * 26 * u,
+              y: mouthY - 52 * u,
             };
-      }
-      const stillHolding =
-        this.brain.mouseLeftDown ||
-        this.brain.mouseRightDown ||
-        this.brain.mouseMiddleDown ||
-        (this.scene2d.pad.enabled && this.scene2d.pad.points.length > 0) ||
-        now - this.brain.lastMouseMoveAt < 2200;
-      if (!stillHolding) {
-        paw.mode = heldKey ? 'poke' : 'idle';
-      }
-    } else if (
-      paw.mode !== 'privacy' &&
-      paw.mode !== 'scruff' &&
-      paw.mode !== 'peek' &&
-      paw.mode !== 'groom' &&
-      paw.mode !== 'gamepad' &&
-      paw.mode !== 'stretch' &&
-      paw.mode !== 'knead' &&
-      paw.mode !== 'treat'
-    ) {
-      if (heldKey) {
-        // Keep paw pressed down onto the held keycap until keyUp (Fixes #3)
-        paw.mode = 'poke';
-        paw.target = { x: heldKey.x, y: heldKey.y };
-        paw.pokeTime = Math.min(paw.pokeTime + dt, 0.10);
-        paw.lastActiveAt = now;
-      } else if (paw.mode === 'poke') {
-        paw.pokeTime += dt;
-        if (paw.pokeTime > 0.13) {
-          if (paw.side === 'left' && (this.brain.mouseLeftDown || this.brain.mouseRightDown || now - this.brain.lastMouseMoveAt < 450)) {
-            paw.mode = 'mouse';
-          } else if (now - this.brain.lastAnyKeyAt < 650 || this.brain.heldKeys.size > 0) {
-            paw.mode = 'curled';
           } else {
-            paw.mode = 'idle';
+            const u = (frac - 0.35) / 0.65;
+            paw.target = {
+              x: headPt.x + sideSign * (42 - u * 16),
+              y: headPt.y - 34 + u * 50,
+            };
           }
         }
-      } else if (paw.mode === 'curled') {
-        if (now - this.brain.lastAnyKeyAt > 680 && this.brain.heldKeys.size === 0) {
-          paw.mode = 'idle';
-        }
+        break;
       }
-
-      if (paw.mode === 'curled') {
+      case 'gamepad': {
+        const limbs = this.scene2d.computeGamepad2DLimbs();
+        paw.target = paw.side === 'left' ? limbs.left : limbs.right;
+        break;
+      }
+      case 'stretch': {
+        const kbTopY = this.scene2d.kbCenterY - this.scene2d.kbHeight * 0.28;
+        const reach = this.brain.stretchAmount;
+        paw.target = {
+          x: this.scene2d.catCenterX + sideSign * (24 + reach * 34),
+          y: this.scene2d.catBaseY + reach * (kbTopY - this.scene2d.catBaseY + 12),
+        };
+        break;
+      }
+      case 'knead': {
+        const phase = this.brain.kneadPhase + (paw.side === 'left' ? 0 : Math.PI);
+        const lift = Math.max(0, Math.sin(phase));
+        const press = Math.max(0, -Math.sin(phase));
+        const rimY = this.scene2d.kbCenterY - this.scene2d.kbHeight * 0.36;
+        paw.target = {
+          x: this.scene2d.catCenterX + sideSign * 28,
+          y: rimY - lift * 13 + press * 3.5,
+        };
+        if (press > 0.72) {
+          paw.impactSquash = Math.max(paw.impactSquash, press * 0.55);
+        }
+        break;
+      }
+      case 'mouse': {
+        if (this.scene2d.tabletActive && this.catBreed !== 'dafeiyu') {
+          const tm = this.scene2d.getTablet2DMetrics();
+          paw.target = {
+            x: tm.nibX + 8.5,
+            y: tm.nibY - 12.5 + this.scene2d.mouseLeftPress * 3.2,
+          };
+        } else {
+          const lrBias = this.scene2d.mouseLeftPress - this.scene2d.mouseRightPress;
+          const anyClickPress = Math.max(this.scene2d.mouseLeftPress, this.scene2d.mouseRightPress, this.scene2d.mouseMiddlePress);
+          // Mouse always stays cat-facing (#92): palm heel at TOP, LMB = inner/+X, RMB = outer/-X
+          paw.target = this.scene2d.pad.enabled
+            ? this.scene2d.padWorldPoint()
+            : {
+                x: liveMouseX + 1.2 + lrBias * 6.4,
+                y: liveMouseY - 11.5 + anyClickPress * 3.6,
+              };
+        }
+        break;
+      }
+      case 'held': {
+        // Keep paw pressed down onto the held keycap until keyUp (Fixes #3)
+        const heldKey = d.heldKey!;
+        paw.target = { x: heldKey.x, y: heldKey.y };
+        break;
+      }
+      case 'curled':
         paw.target = this.getLiveCurledPawPos(paw, 0);
-      } else if (paw.mode === 'idle') {
+        break;
+      case 'idle': {
         const baseSp = this.spinePoint(1.0, 0);
         paw.target = { x: baseSp.x + (paw.side === 'left' ? -19 : 19), y: baseSp.y };
+        break;
       }
+      case 'keep':
+        break;
     }
 
     // Unconditionally stable, framerate-independent tracking (ZERO Euler spring overshoot at any FPS!)

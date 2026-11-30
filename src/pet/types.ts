@@ -137,6 +137,73 @@ export interface LimbCommand {
 }
 
 /**
+ * 2D 猫爪的现行模式（原 catEngine.ts 里的 `type PawMode`，B4b 搬到这里，名字不变）。
+ * 引擎（Avatar）的 PawState.mode 仍用它；Brain 的纯函数（src/brain/limbs2d.ts）也用它做判定，
+ * 然后按下表投影成物种无关的 LimbMode 写进 BrainFrame.limbs。
+ */
+export type PawMode =
+  | 'idle' | 'curled' | 'poke' | 'mouse' | 'gamepad' | 'privacy' | 'groom' | 'stretch' | 'knead'
+  | 'scruff' | 'peek' | 'treat';
+
+/**
+ * PawMode → LimbMode 对照表（P1/B4b）。
+ *
+ * | PawMode  | LimbMode        | 说明 |
+ * |----------|-----------------|------|
+ * | idle     | rest            | 坐姿垂爪（target = 脊柱底 ±19） |
+ * | curled   | curl            | 打字间隙收爪在胸前 |
+ * | poke     | strike          | 按键（按住时 pressed=true、keyId=按住的键） |
+ * | mouse    | mouse / stylus  | 握鼠标、触控板；数位板开启时（猫，非精灵）投影成 stylus |
+ * | gamepad  | gamepad         | 握手柄 |
+ * | privacy  | privacyCover    | 隐私捂眼 |
+ * | groom    | groom           | 洗脸小动作（只有 idleAct.side 那只） |
+ * | stretch  | stretch         | 伸懒腰 |
+ * | knead    | knead           | 踩奶 |
+ * | scruff   | scruffDangle    | 被拎后颈时垂爪 |
+ * | peek     | peekGrip        | 贴边偷看（2D 爪子停在坐姿位，画面上不出现） |
+ * | treat    | treatHold / treatSwat | 猫条：impatient 阶段、treatSwatSide 那只爪投影成 treatSwat，其余 treatHold |
+ *
+ * LimbMode 里 tailSway / tailThump / tailCurlSleep 只给尾巴用，没有 PawMode 对应；
+ * 2D 尾巴在 BrainFrame.limbs.tail 里只区分 strike（拍键/手柄第三只手）与 tailSway（其余），
+ * 拍桌与睡眠卷尾仍是 Avatar 内部动画（B7 再拆）。
+ */
+export const PAW_TO_LIMB_MODE: Readonly<Record<PawMode, LimbMode>> = {
+  idle: 'rest',
+  curled: 'curl',
+  poke: 'strike',
+  mouse: 'mouse',
+  gamepad: 'gamepad',
+  privacy: 'privacyCover',
+  groom: 'groom',
+  stretch: 'stretch',
+  knead: 'knead',
+  scruff: 'scruffDangle',
+  peek: 'peekGrip',
+  treat: 'treatHold',
+};
+
+/** LimbMode → PawMode 反查（2D 猫爪能表达的部分；尾巴专用模式为 null）。 */
+export const LIMB_TO_PAW_MODE: Readonly<Record<LimbMode, PawMode | null>> = {
+  rest: 'idle',
+  curl: 'curled',
+  strike: 'poke',
+  mouse: 'mouse',
+  stylus: 'mouse',
+  gamepad: 'gamepad',
+  privacyCover: 'privacy',
+  scruffDangle: 'scruff',
+  peekGrip: 'peek',
+  groom: 'groom',
+  stretch: 'stretch',
+  knead: 'knead',
+  treatHold: 'treat',
+  treatSwat: 'treat',
+  tailSway: null,
+  tailThump: null,
+  tailCurlSleep: null,
+};
+
+/**
  * BrainFrame —— Brain 每帧的输出（P1/B4a 定稿）。
  *
  * 由 `Brain2D.step(dt, now)` 在每帧 update 里创建，Avatar/Scene 只读，不回写。
