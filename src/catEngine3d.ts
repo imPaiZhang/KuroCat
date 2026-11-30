@@ -19,6 +19,7 @@ import { WAG_DEFAULT_MS, WAG_RATE, WagState } from './brain/wag';
 import { PetRub } from './brain/petRub';
 import type { FxCue, ImmediateIntent } from './brain/intents';
 import { applyIntent3D, type Port3DTarget } from './brain/port3d';
+import { moodTiming, stepCross, stepCurious, stepIdleScheduler, stepSleep, type MoodCtx, type MoodState } from './brain/mood';
 import { CastHandover } from './siameseHandover';
 import { castContact, isCastSkin } from './handoverLite/cast';
 import siameseYowl from './handoverLite/yowl.json';
@@ -5064,6 +5065,52 @@ export class KuroCatEngine3D extends PetRuntimeHost {
 
   // ───────────── P1/B5b: intent protocol v3 — 3D port (src/brain/port3d.ts) ─────────────
 
+  /**
+   * The shared mood core's state (2D field names) as a view onto this engine's own fields — built per call
+   * from accessors, so the engine gains no field and the 3D legacy state hash keeps its keys and values.
+   */
+  private moodState3D(): MoodState {
+    const e = this;
+    return {
+      get asleep() { return e.asleep; },
+      set asleep(v) { e.asleep = v; },
+      get sleepAmount() { return e.sleepAmt; },
+      set sleepAmount(v) { e.sleepAmt = v; },
+      get isCross() { return e.isCross; },
+      set isCross(v) { e.isCross = v; },
+      get annoy() { return e.annoy; },
+      set annoy(v) { e.annoy = v; },
+      get lastPokeAt() { return e.lastPoke; },
+      set lastPokeAt(v) { e.lastPoke = v; },
+      get crossSince() { return e.crossSince; },
+      set crossSince(v) { e.crossSince = v; },
+      get crossHuffDir() { return e.crossHuffDir; },
+      set crossHuffDir(v) { e.crossHuffDir = v; },
+      get curiousUntil() { return e.curiousUntil; },
+      set curiousUntil(v) { e.curiousUntil = v; },
+      get idleAct() { return e.idleAct; },
+      set idleAct(v) { e.idleAct = v; },
+      get nextIdleActAt() { return e.nextIdleAct; },
+      set nextIdleActAt(v) { e.nextIdleAct = v; },
+      get dozeDoneThisIdle() { return e.dozeDoneThisIdle; },
+      set dozeDoneThisIdle(v) { e.dozeDoneThisIdle = v; },
+      get yawnDoneThisIdle() { return e.yawnDoneThisIdle; },
+      set yawnDoneThisIdle(v) { e.yawnDoneThisIdle = v; },
+      get dozeJoltFired() { return e.dozeJoltFired; },
+      set dozeJoltFired(v) { e.dozeJoltFired = v; },
+      get groomSparkleSpawned() { return e.groomSparkleFired; },
+      set groomSparkleSpawned(v) { e.groomSparkleFired = v; },
+      get kneadPhase() { return e.kneadPhase; },
+      set kneadPhase(v) { e.kneadPhase = v; },
+      get lastInputAt() { return e.lastInput; },
+      set lastInputAt(v) { e.lastInput = v; },
+      get lastAnyKeyAt() { return e.lastKey; },
+      set lastAnyKeyAt(v) { e.lastKey = v; },
+      get pointerSamples() { return e.pointerSamples; },
+      set pointerSamples(v) { e.pointerSamples = v; },
+    };
+  }
+
   /** Emit one semantic FX through the 3D port (same path Brain2D's intents will take). */
   private fx3D(cue: FxCue): void {
     this.applyIntent3D({ type: 'fx', cue, at: this.clock.now() });
@@ -5102,8 +5149,9 @@ export class KuroCatEngine3D extends PetRuntimeHost {
       restartThump: () => {
         e.thumpPhase = 0;
       },
-      setNextZzzAt: (atMs) => {
-        e.nextZ = e.elapsed + (atMs - e.clock.now()) / 1000;
+      setNextZzzAt: (at) => {
+        // 3D brain time is still `elapsed` seconds (B5b-6): the mood core emits zzzAt on that clock.
+        e.nextZ = at;
       },
       releaseAllKeyVisuals: () => e.desk.releaseAllKeys(),
       treatStatus: (status) => e.onTreatUpdate?.(status),
@@ -5456,25 +5504,40 @@ export class KuroCatEngine3D extends PetRuntimeHost {
 
     const sleepAfterSec = sleepAfterMs(this.embedded) / 1000;
     const idleSec = t - this.lastInput;
-    const blockingSleep =
-      scruffWanted ||
-      dizzyActive ||
-      peekWanted ||
-      boopActive ||
-      chinActive ||
-      this.treatActive ||
-      this.petRub.petBlocksSleep ||
-      (this.desk.pad.enabled && this.desk.pad.points.length > 0) ||
-      (this.idleAct !== null && ['doze', 'yawn', 'stretch', 'groom', 'knead'].includes(this.idleAct.kind));
-    if (!this.asleep && !this.privacyMode && !blockingSleep && idleSec > sleepAfterSec) {
-      this.asleep = true;
-      this.isCross = false;
-      this.idleAct = null;
-      this.nextZ = t + 0.9;
-    }
-    const wantSleep = this.asleep && !this.privacyMode && !scruffWanted && !dizzyActive ? 1 : 0;
-    this.sleepAmt += (wantSleep - this.sleepAmt) * approach(wantSleep ? 1.5 : 6.5, dt);
-    if (this.sleepAmt < 0.002 && !wantSleep) this.sleepAmt = 0;
+    // P1/B5b: the shared mood core (src/brain/mood.ts, same code as Brain2D) on this engine's fields.
+    const moodState = this.moodState3D();
+    const mood: MoodCtx = {
+      now: t,
+      dt,
+      T: moodTiming('s'),
+      rng: this.rng,
+      wallHour: () => this.clock.wallHour(),
+      isCatMode: true,
+      privacyMode: this.privacyMode,
+      embedded: this.embedded,
+      sleepAfter: sleepAfterSec,
+      scruffWanted,
+      peekWanted,
+      dizzyActive,
+      boopActive,
+      chinActive,
+      treatActive: this.treatActive,
+      treatTracking: this.treatPhase === 'tracking' || this.treatPhase === 'approach',
+      petBlocks: this.petRub.petBlocksSleep,
+      trackpadTouching: this.desk.pad.enabled && this.desk.pad.points.length > 0,
+      recentKeyCount: this.typingMeter.recentKeyTimes.length,
+      cursorOnRight: this.cursorNdc.x >= 0,
+      emit: (intent) => this.applyIntent3D(intent),
+      pokeAnnoy: (amount) => this.pokeAnnoy(amount),
+      takeHeartyKnead: () => {
+        if (this.petRub.hadHeartyPet && t * 1000 - this.petRub.petEndedAt > 1200 && t * 1000 - this.petRub.petEndedAt < 6000) {
+          this.petRub.hadHeartyPet = false;
+          return true;
+        }
+        return false;
+      },
+    };
+    stepSleep(moodState, mood);
 
     this.privacyClose += ((this.privacyMode ? 1 : 0) - this.privacyClose) * approach(14, dt);
 
