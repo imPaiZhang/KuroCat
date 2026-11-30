@@ -8,12 +8,12 @@ import {
   resolveKeyByVk,
 } from './keyboardLayout';
 import type { PadPoint } from './trackpad';
-import { catAudio, sampleTailYowlMouth } from './audio';
+import { catAudio } from './audio';
 import { resolveCustomSkin, type CatSkinConfig, type ResolvedSkin } from './catSkins';
 import { DaFeiYuRenderer, type DaFeiYuLayout } from './dafeiyuRenderer';
 import { GAMEPAD_BTN, type GamepadInputState } from './gamepadTypes';
-import type { PetInteractionEvent, PetTapZone } from './petInteraction';
-import type { TreatFlavor, TreatPhase, TreatStatusSnapshot } from './treatTypes';
+import type { PetInteractionEvent } from './petInteraction';
+import type { TreatStatusSnapshot } from './treatTypes';
 import {
   DEFAULT_TAIL_KEY_IDS,
   TAIL_KEY_PRESETS,
@@ -23,6 +23,8 @@ import {
 import type { CatNameTagConfig } from './catNameTag';
 import { CatNameTag2D } from './catNameTag2d';
 import { PetRuntimeHost, type PetRuntimeInit } from './pet/runtime';
+import { Spring } from './pet/spring';
+import { Brain2D } from './brain/brain2d';
 import {
   KEYBOARD_HIT_HALF_HEIGHT_RATIO,
   KEYBOARD_HIT_HALF_WIDTH_RATIO,
@@ -77,43 +79,6 @@ interface PawState {
   smears: SmearFrame[];
 }
 
-/**
- * 240Hz sub-stepped second-order damped harmonic spring.
- * Damping < 1 creates subtle organic weight & follow-through overshoot at any frame rate.
- */
-class Spring {
-  public x: number;
-  public v = 0;
-  public hz: number;
-  public damping: number;
-
-  constructor(initial = 0, hz = 2.4, damping = 0.72) {
-    this.x = initial;
-    this.hz = hz;
-    this.damping = damping;
-  }
-
-  public step(target: number, dt: number): number {
-    const w = 2 * Math.PI * this.hz;
-    const n = Math.max(1, Math.ceil(dt * 240));
-    const h = dt / n;
-    for (let i = 0; i < n; i++) {
-      this.v += (w * w * (target - this.x) - 2 * this.damping * w * this.v) * h;
-      this.x += this.v * h;
-    }
-    return this.x;
-  }
-
-  public kick(dv: number): void {
-    this.v += dv;
-  }
-
-  public set(val: number): void {
-    this.x = val;
-    this.v = 0;
-  }
-}
-
 function parseHexRgb(color: string): [number, number, number] | null {
   const c = color.trim();
   const hex = c.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
@@ -164,7 +129,7 @@ function colorWithAlpha(color: string, alpha: number): string {
   return c;
 }
 
-interface CatFxParticle {
+export interface CatFxParticle {
   kind: 'bang' | 'dust' | 'z' | 'heart' | 'sparkle' | 'sneeze';
   x: number;
   y: number;
@@ -175,7 +140,7 @@ interface CatFxParticle {
   lifetime: number;
 }
 
-interface IdleFidget {
+export interface IdleFidget {
   kind: 'tilt' | 'ear' | 'slowBlink' | 'look' | 'tail' | 'doze' | 'yawn' | 'stretch' | 'groom' | 'knead';
   t0: number;
   dur: number;
@@ -215,6 +180,8 @@ const TAIL_CROSS_BLEND_RATE = 9;
 export class KuroCatEngine extends PetRuntimeHost {
   /** P1/B3: desk scene (keyboard, mouse, trackpad, tablet, gamepad, props, bubbles, layout). First field on purpose: later field initialisers may read it. */
   public readonly scene2d: Scene2D = new Scene2D(this, this.runtimeParts());
+  /** P1/B4a: behaviour brain (input state, mood state machine, timers, treat phase machine). Second field: the engine field initialisers after it may read it; it consumes no RNG at construction. */
+  public readonly brain: Brain2D = new Brain2D(this, this.runtimeParts());
   /** Public config kept on the engine API; the value lives in the Scene (P1/B3). */
   public get keyboardLayout(): KeyboardLayoutId {
     return this.scene2d.keyboardLayout;
@@ -243,10 +210,9 @@ export class KuroCatEngine extends PetRuntimeHost {
   private lastActionAt = 0;
   private lastAmbientAt = 0;
   private lastTime = 0;
-  private elapsed = 0;
+  elapsed = 0;
 
   public showKeyBubbles = true;
-  public privacyMode = false;
   public onAfterRender: (() => void) | null = null;
   public catBreed: CatBreed = 'black';
   public customSkin: ResolvedSkin | null = null;
@@ -261,21 +227,19 @@ export class KuroCatEngine extends PetRuntimeHost {
     const now = this.clock.now();
     this.scene2d.pad.setContacts(points, now);
     if (points.length) {
-      this.wakeCat(now, 'abrupt', false);
-      this.lastMouseMoveAt = now;
+      this.brain.wakeCat(now, 'abrupt', false);
+      this.brain.lastMouseMoveAt = now;
       this.leftPaw.mode = 'mouse';
       this.leftPaw.lastActiveAt = now;
     }
     this.wakeAction();
   }
-  public tailKeyMode: TailKeyMode = 'smart';
-  tailKeyIdSet = new Set<string>(DEFAULT_TAIL_KEY_IDS);
   private renderScale = 1.0;
   chromaKeyBg: string | null = null;
-  private embedded = false;
-  private dafeiyu = new DaFeiYuRenderer(this.runtimeParts());
-  private readonly nameTag2d = new CatNameTag2D(this.runtimeParts());
-  private catTail = {
+  embedded = false;
+  dafeiyu = new DaFeiYuRenderer(this.runtimeParts());
+  readonly nameTag2d = new CatNameTag2D(this.runtimeParts());
+  catTail = {
     heldVks: new Set<number>(),
     targetX: 320,
     targetY: 345,
@@ -290,76 +254,20 @@ export class KuroCatEngine extends PetRuntimeHost {
     active: false,
   };
   private tailCrossLeft = 0;
-  privacyClose = 0;
-  privacyTypingAt = -10000;
-  private lastMouseNX = 0.5;
-  private hasGlobalScreenCursor = false;
-  private eyeGazeMode: 'screen' | 'window' = 'screen';
   private lastDt = 1 / 60;
   public onTreatUpdate: ((status: TreatStatusSnapshot) => void) | null = null;
-  private treatActive = false;
-  treatFlavor: TreatFlavor = 'tuna';
-  treatPhase: TreatPhase = 'idle';
-  treatAmount = 1.0;
-  private treatFedCount = 0;
-  private treatAutoDemo = false;
-  private treatAutoStartMs = 0;
-  treatSqueezing = false;
-  private treatHasPointer = false;
-  private treatPointerClientX = 0;
-  private treatPointerClientY = 0;
   treatTipX = 310;
   treatTipY = 148;
   treatGoalX = 310;
   treatGoalY = 148;
-  private treatNearTime = 0;
-  private treatSwatUntil = -10000;
-  private treatSwatSide: -1 | 1 = 1;
-  private treatAfterglowUntil = -10000;
-  private treatLickAmt = 0;
-  private treatBlissAmt = 0;
-  private treatImpatientAmt = 0;
+  treatLickAmt = 0;
+  treatBlissAmt = 0;
+  treatImpatientAmt = 0;
   treatPopScale = 0;
   treatLickPhase = 0;
-  private treatPawBouncePhase = 0;
-  private treatSniffPhase = 0;
-  private treatLastLickCycle = 0;
-  private treatNextHeartAt = 0;
-  private treatLastEmitMs = 0;
-
-  public setPrivacyMode(active: boolean): void {
-    this.wakeAction();
-    this.privacyMode = active;
-    this.dafeiyu.onPrivacyModeChanged(active);
-    if (active) {
-      this.dizzyUntil = -10000;
-      this.dizzyAmount = 0;
-      this.tailYowlStartAt = -10000;
-      this.tailYowlAmount = 0;
-      this.tailYowlWidth = 1;
-      this.resetScruffShakeDetector();
-      this.heldKeys.clear();
-      this.catTail.heldVks.clear();
-      this.catTailHeldAt.clear();
-      this.catTail.active = false;
-      this.scene2d.bubbles.length = 0;
-      for (const anim of this.scene2d.keyAnims.values()) {
-        anim.pressed = false;
-        anim.pressAmount = 0;
-      }
-    }
-  }
-
-  public onPrivacyTyping(): void {
-    this.privacyTypingAt = this.clock.now();
-    this.wakeAction(this.privacyTypingAt);
-    if (this.catBreed === 'dafeiyu') {
-      this.dafeiyu.onPrivacyTyping();
-    } else {
-      this.squashSpring.kick(0.65);
-    }
-  }
-
+  treatPawBouncePhase = 0;
+  treatSniffPhase = 0;
+  treatLastLickCycle = 0;
   public setRenderScale(scale: number): void {
     this.renderScale = Math.max(0.2, Math.min(1.5, scale));
     this.wakeAction();
@@ -375,99 +283,6 @@ export class KuroCatEngine extends PetRuntimeHost {
 
   // ---- Interactive "喂猫条" (Churu Cat Treat) Public API & 2D Engine ----
 
-  public startTreatMode(flavor?: TreatFlavor): void {
-    if (this.catBreed === 'dafeiyu') return;
-    if (flavor) {
-      this.treatFlavor = flavor;
-    }
-    const now = this.clock.now();
-    this.wakeAction(now);
-    this.lastInputAt = now;
-    this.asleep = false;
-    this.isCross = false;
-    this.annoy = 0;
-    this.idleAct = null;
-    this.treatActive = true;
-    this.treatAmount = 1.0;
-    this.treatPhase = 'tracking';
-    this.treatNearTime = 0;
-    this.treatSwatUntil = -10000;
-    this.treatAfterglowUntil = -10000;
-    this.treatLastLickCycle = Math.floor(this.treatLickPhase / (Math.PI * 2));
-    this.treatNextHeartAt = now + 260;
-    const mouth = this.getTreatMouth2D();
-    this.treatGoalX = mouth.x + 88;
-    this.treatGoalY = mouth.y - 12;
-    if (this.treatPopScale < 0.05) {
-      this.treatTipX = this.treatGoalX;
-      this.treatTipY = this.treatGoalY;
-    }
-    this.emitTreatStatus(true);
-  }
-
-  public stopTreatMode(): void {
-    const wasActive = this.treatActive || this.treatPhase !== 'idle' || this.treatAutoDemo;
-    this.treatActive = false;
-    this.treatAutoDemo = false;
-    this.treatSqueezing = false;
-    this.treatHasPointer = false;
-    this.treatPhase = 'idle';
-    this.treatNearTime = 0;
-    this.treatSwatUntil = -10000;
-    this.treatAfterglowUntil = -10000;
-    if (wasActive) {
-      this.wakeAction();
-      this.emitTreatStatus(true);
-    }
-  }
-
-  public setTreatFlavor(flavor: TreatFlavor): void {
-    this.treatFlavor = flavor;
-    this.wakeAction();
-    this.emitTreatStatus(true);
-  }
-
-  public setTreatPointer(clientX: number, clientY: number, squeezing: boolean): void {
-    this.treatPointerClientX = clientX;
-    this.treatPointerClientY = clientY;
-    this.treatHasPointer = true;
-    this.treatSqueezing = Boolean(squeezing);
-    if (this.treatActive) {
-      this.lastInputAt = this.clock.now();
-      this.wakeAction();
-    }
-  }
-
-  public setTreatAutoDemo(enabled: boolean): void {
-    const next = Boolean(enabled);
-    this.treatAutoDemo = next;
-    this.treatAutoStartMs = this.clock.now();
-    if (next && (!this.treatActive || this.treatPhase === 'idle' || this.treatPhase === 'afterglow')) {
-      this.startTreatMode(this.treatFlavor);
-    }
-    this.wakeAction();
-    this.emitTreatStatus(true);
-  }
-
-  public getTreatStatus(): TreatStatusSnapshot {
-    return {
-      active: this.treatActive,
-      phase: this.treatPhase,
-      amount: Math.max(0, Math.min(1, this.treatAmount)),
-      flavor: this.treatFlavor,
-      fedCount: this.treatFedCount,
-      autoDemo: this.treatAutoDemo,
-    };
-  }
-
-  private emitTreatStatus(force = false): void {
-    if (!this.onTreatUpdate) return;
-    const nowMs = this.clock.now();
-    if (!force && nowMs - this.treatLastEmitMs < 65) return;
-    this.treatLastEmitMs = nowMs;
-    this.onTreatUpdate(this.getTreatStatus());
-  }
-
   getTreatMouth2D(): { x: number; y: number } {
     if (this.catBreed === 'dafeiyu') {
       return { x: this.scene2d.catCenterX, y: this.scene2d.catTopY + this.scene2d.catHeight * 0.44 };
@@ -479,200 +294,8 @@ export class KuroCatEngine extends PetRuntimeHost {
     };
   }
 
-  private updateTreatState2D(dt: number, now: number): void {
-    const rate = (k: number) => 1 - Math.exp(-k * dt);
-    if (!this.treatActive) {
-      this.treatPopScale += (0 - this.treatPopScale) * rate(14);
-      if (this.treatPopScale < 0.005) this.treatPopScale = 0;
-      this.treatLickAmt += (0 - this.treatLickAmt) * rate(14);
-      this.treatBlissAmt += (0 - this.treatBlissAmt) * rate(9);
-      this.treatImpatientAmt += (0 - this.treatImpatientAmt) * rate(12);
-      return;
-    }
-
-    if (this.privacyMode || this.peekEdge !== 'none') {
-      this.stopTreatMode();
-      return;
-    }
-
-    this.lastInputAt = now;
-    const mouth = this.getTreatMouth2D();
-    let squeezingNow = this.treatSqueezing;
-
-    if (this.treatAutoDemo) {
-      const autoSec = (now - this.treatAutoStartMs) / 1000;
-      if (this.treatPhase === 'afterglow') {
-        squeezingNow = false;
-      } else if (autoSec < 0.85) {
-        const u = autoSec / 0.85;
-        this.treatGoalX = mouth.x + 92 + Math.sin(u * Math.PI * 2) * 18;
-        this.treatGoalY = mouth.y - 12 + Math.cos(u * Math.PI * 2) * 14;
-        squeezingNow = false;
-      } else if (autoSec < 1.25) {
-        const u = Math.max(0, Math.min(1, (autoSec - 0.85) / 0.40));
-        const su = u * u * (3 - 2 * u);
-        this.treatGoalX = mouth.x + 92 * (1 - su) + 4 * su;
-        this.treatGoalY = mouth.y + 2 * (1 - su) + 4 * su;
-        squeezingNow = false;
-      } else {
-        this.treatGoalX = mouth.x + 3 + Math.sin(this.treatLickPhase * 0.25) * 3.0;
-        this.treatGoalY = mouth.y + 4;
-        squeezingNow = true;
-      }
-    } else if (this.treatHasPointer) {
-      const rect = this.canvas.getBoundingClientRect();
-      if (rect.width > 4 && rect.height > 4) {
-        const { offsetX, offsetY, uniformScale } = this.getViewportTransform();
-        if (uniformScale > 0.001) {
-          const pxCanvas = ((this.treatPointerClientX - rect.left) / rect.width) * this.canvas.width;
-          const pyCanvas = ((this.treatPointerClientY - rect.top) / rect.height) * this.canvas.height;
-          const lx = (pxCanvas - offsetX) / uniformScale;
-          const ly = (pyCanvas - offsetY) / uniformScale;
-          this.treatGoalX = Math.max(24, Math.min(this.scene2d.logicalW - 24, lx));
-          this.treatGoalY = Math.max(24, Math.min(this.scene2d.logicalH - 54, ly));
-        }
-      }
-    }
-
-    const prevPhase = this.treatPhase;
-    const dist = Math.hypot(this.treatGoalX - mouth.x, this.treatGoalY - mouth.y);
-    const nearMouth = dist < 82;
-
-    if (this.treatPhase === 'afterglow') {
-      if (now >= this.treatAfterglowUntil) {
-        if (this.treatAutoDemo) {
-          this.treatAmount = 1.0;
-          this.treatPhase = 'tracking';
-          this.treatAutoStartMs = now;
-          this.treatNearTime = 0;
-        } else {
-          this.stopTreatMode();
-          return;
-        }
-      }
-    } else if (nearMouth && squeezingNow && this.treatAmount > 0.001) {
-      this.treatPhase = 'licking';
-      this.treatNearTime = 0;
-      this.treatSwatUntil = -10000;
-      this.treatGoalX = this.treatGoalX * 0.42 + (mouth.x + 4) * 0.58;
-      this.treatGoalY = this.treatGoalY * 0.42 + (mouth.y + 6) * 0.58;
-
-      this.treatAmount = Math.max(0, this.treatAmount - dt * 0.235);
-      this.treatLickPhase = (this.treatLickPhase + dt * 15.8) % (Math.PI * 200);
-      const lickCycle = Math.floor(this.treatLickPhase / (Math.PI * 2));
-      if (lickCycle !== this.treatLastLickCycle) {
-        this.treatLastLickCycle = lickCycle;
-        catAudio.playTreatLick();
-        this.squashSpring.kick(0.35);
-      }
-
-      if (now >= this.treatNextHeartAt) {
-        this.treatNextHeartAt = now + 360 + this.rng.next() * 200;
-        const side = this.rng.next() < 0.5 ? -1 : 1;
-        this.fxParticles.push({
-          kind: 'heart',
-          x: mouth.x + side * (36 + this.rng.next() * 14),
-          y: mouth.y - 16 + this.rng.next() * 10,
-          vx: side * 10,
-          vy: -36 - this.rng.next() * 12,
-          size: 13 + this.rng.next() * 3,
-          createdAt: now,
-          lifetime: 1350,
-        });
-      }
-
-      if (this.treatAmount <= 0.001) {
-        this.treatAmount = 0;
-        this.treatPhase = 'afterglow';
-        this.treatAfterglowUntil = now + 2550;
-        this.treatFedCount += 1;
-        catAudio.playTreatFinish();
-        this.squashSpring.kick(-0.85);
-        for (const side of [-1, 0, 1] as const) {
-          this.fxParticles.push({
-            kind: side === 0 ? 'sparkle' : 'heart',
-            x: mouth.x + side * 38,
-            y: mouth.y - 24 - (side === 0 ? 14 : 0),
-            vx: side * 24,
-            vy: -44,
-            size: side === 0 ? 13 : 14,
-            createdAt: now,
-            lifetime: 1450,
-          });
-        }
-        this.emitTreatStatus(true);
-      }
-    } else if (nearMouth) {
-      this.treatNearTime += dt;
-      if (this.treatNearTime > 3.0 && now > this.treatSwatUntil + 1400) {
-        this.treatSwatUntil = now + 950;
-        this.treatSwatSide = this.treatGoalX < mouth.x ? -1 : 1;
-        this.treatNearTime = 1.2;
-        catAudio.playTreatSwat();
-        this.squashSpring.kick(0.55);
-        this.fxParticles.push({
-          kind: 'sparkle',
-          x: this.treatTipX,
-          y: this.treatTipY - 12,
-          vx: this.treatSwatSide * 18,
-          vy: -22,
-          size: 11,
-          createdAt: now,
-          lifetime: 550,
-        });
-      }
-      this.treatPhase = now < this.treatSwatUntil ? 'impatient' : 'approach';
-    } else {
-      this.treatNearTime = Math.max(0, this.treatNearTime - dt * 1.4);
-      this.treatPhase = now < this.treatSwatUntil ? 'impatient' : 'tracking';
-    }
-
-    if (this.treatPhase === 'afterglow') {
-      this.treatLickPhase = (this.treatLickPhase + dt * 7.8) % (Math.PI * 200);
-    } else if (this.treatPhase !== 'licking') {
-      this.treatPawBouncePhase = (this.treatPawBouncePhase + dt * (this.treatPhase === 'approach' ? 9.5 : 6.4)) % (Math.PI * 2);
-      this.treatSniffPhase = (this.treatSniffPhase + dt * 13.0) % (Math.PI * 2);
-    }
-
-    const isLicking = this.treatPhase === 'licking';
-    const isAfterglow = this.treatPhase === 'afterglow';
-    const isImpatient = this.treatPhase === 'impatient';
-    this.treatLickAmt += ((isLicking ? 1 : 0) - this.treatLickAmt) * rate(isLicking ? 18 : 12);
-    this.treatBlissAmt += ((isLicking || isAfterglow ? 1 : 0) - this.treatBlissAmt) * rate(12);
-    this.treatImpatientAmt += ((isImpatient ? 1 : 0) - this.treatImpatientAmt) * rate(16);
-    const wantPop = isAfterglow ? 0 : 1;
-    this.treatPopScale += (wantPop - this.treatPopScale) * rate(wantPop ? 18 : 14);
-
-    const follow = rate(isLicking ? 24 : 20);
-    this.treatTipX += (this.treatGoalX - this.treatTipX) * follow;
-    this.treatTipY += (this.treatGoalY - this.treatTipY) * follow;
-    if (isImpatient) {
-      const swatWave = Math.sin(Math.max(0, Math.min(1, (this.treatSwatUntil - now) / 950)) * Math.PI);
-      this.treatTipX += this.treatSwatSide * swatWave * 4.5;
-    }
-
-    if (prevPhase !== this.treatPhase || isLicking) {
-      this.emitTreatStatus(prevPhase !== this.treatPhase);
-    }
-  }
-
   public getLogicalSize(): { w: number; h: number } {
     return { w: this.scene2d.logicalW, h: this.scene2d.logicalH };
-  }
-
-  public setTailKeyConfig(mode: TailKeyMode, keyIds: readonly string[]): void {
-    const valid: TailKeyMode =
-      mode === 'custom' || mode === 'edge' || mode === 'off' ? mode : 'smart';
-    this.tailKeyMode = valid;
-    this.tailKeyIdSet = new Set(
-      (Array.isArray(keyIds) ? keyIds : []).map((id) => String(id).trim().toLowerCase()).filter(Boolean),
-    );
-    if (this.tailKeyMode === 'off') {
-      this.catTail.active = false;
-      this.catTail.heldVks.clear();
-      this.catTailHeldAt.clear();
-    }
-    this.wakeAction();
   }
 
   public setTailPickerActive(active: boolean, selection?: ReadonlySet<string>): void {
@@ -696,7 +319,7 @@ export class KuroCatEngine extends PetRuntimeHost {
     const spec = layout.keys.find((k) => k.id === specId);
     if (!spec) return;
     const now = this.clock.now();
-    this.wakeCat(now);
+    this.brain.wakeCat(now);
     const anim = this.scene2d.keyAnims.get(spec.id);
     if (anim) {
       anim.pressAmount = 1;
@@ -776,7 +399,7 @@ export class KuroCatEngine extends PetRuntimeHost {
   public hitTestKeyAtClientPoint(clientX: number, clientY: number): KeySpec | null {
     if (
       !this.scene2d.tailPickerActive &&
-      (this.privacyMode || this.scene2d.gamepadActive || this.peekAmount > 0.35 || this.isDragging)
+      (this.brain.privacyMode || this.scene2d.gamepadActive || this.brain.peekAmount > 0.35 || this.brain.isDragging)
     ) {
       return null;
     }
@@ -806,7 +429,7 @@ export class KuroCatEngine extends PetRuntimeHost {
     if (uniformScale <= 0.001) return null;
     const rawX = (canvasX - offsetX) / uniformScale;
     const rawY = (canvasY - offsetY) / uniformScale;
-    if (this.peekAmount > 0.01) {
+    if (this.brain.peekAmount > 0.01) {
       // Inverse of peek render transform: translate(pivot+tx, pivot+ty) * rotate(rot) * translate(-pivot)
       const { tx, ty, rot, pivotX, pivotY } = this.peekTransform;
       const dx = rawX - (pivotX + tx);
@@ -821,52 +444,12 @@ export class KuroCatEngine extends PetRuntimeHost {
     return { x: rawX, y: rawY };
   }
 
-  public setPeekEdge(edge: PeekEdge): void {
-    const next: PeekEdge = edge === 'left' || edge === 'right' ? edge : 'none';
-    const hadPreview = this.peekPreviewEdge !== 'none';
-    this.peekPreviewEdge = 'none';
-    if (next !== this.peekEdge) {
-      this.peekEdge = next;
-      if (next !== 'none') {
-        this.peekVisualEdge = next;
-        this.isCross = false;
-        this.annoy = 0;
-        this.idleAct = null;
-        this.asleep = false;
-        this.peekSpring.kick(1.4);
-      } else {
-        this.squashSpring.kick(2.6);
-        catAudio.playSoftLand();
-      }
-      this.wakeAction();
-    } else if (hadPreview) {
-      this.wakeAction();
-    }
-  }
-
-  /** Live drag preview: cat preemptively tucks desk & peeks its head while still dragged at a screen edge (Option 2, no neon bar!). */
-  public setPeekPreview(edge: PeekEdge): void {
-    const next: PeekEdge = edge === 'left' || edge === 'right' ? edge : 'none';
-    if (next !== this.peekPreviewEdge) {
-      this.peekPreviewEdge = next;
-      if (next !== 'none') {
-        this.peekVisualEdge = next;
-        this.earPerkSpring.kick(1.6);
-      }
-      this.wakeAction();
-    }
-  }
-
-  public getPeekEdge(): PeekEdge {
-    return this.peekEdge;
-  }
-
   private getDafeiyuPivotX(): number {
     return this.scene2d.keyboardLayout === '108' ? 268 : this.scene2d.keyboardLayout === '98' ? 232 : 192;
   }
 
-  private computePeekTransform2D(): { tx: number; ty: number; rot: number; pivotX: number; pivotY: number } {
-    const p = Math.max(0, Math.min(1, this.peekAmount));
+  computePeekTransform2D(): { tx: number; ty: number; rot: number; pivotX: number; pivotY: number } {
+    const p = Math.max(0, Math.min(1, this.brain.peekAmount));
     const isDafeiyu = this.catBreed === 'dafeiyu';
     const headY = this.scene2d.catTopY + 0.24 * this.scene2d.catHeight;
     const pivotX = isDafeiyu ? this.getDafeiyuPivotX() : this.scene2d.catCenterX;
@@ -881,14 +464,14 @@ export class KuroCatEngine extends PetRuntimeHost {
     const topEdge = -offsetY / s;
     const bottomEdge = (this.canvas.height - offsetY) / s;
     const midY = (topEdge + bottomEdge) * 0.5;
-    const extraPop = this.peekHover * 14;
+    const extraPop = this.brain.peekHover * 14;
     const edgeInset = isDafeiyu ? 64 : 44;
     const tiltRad = isDafeiyu ? 1.18 : 1.28;
 
     let goalTx = 0;
     let goalTy = 0;
     let goalRot = 0;
-    if (this.peekVisualEdge === 'left') {
+    if (this.brain.peekVisualEdge === 'left') {
       // Sideways wall-peek from the left edge: torso tucks cleanly off-edge, ONLY head, BOTH ears/hood & gripping paws/hands show!
       goalTx = leftEdge + edgeInset + extraPop - pivotX;
       goalTy = midY - pivotY;
@@ -914,7 +497,7 @@ export class KuroCatEngine extends PetRuntimeHost {
     if (rect.width < 2 || rect.height < 2) return null;
     let vx = lx;
     let vy = ly;
-    if (this.peekAmount > 0.01) {
+    if (this.brain.peekAmount > 0.01) {
       const { tx, ty, rot, pivotX, pivotY } = this.peekTransform;
       const dx = lx - pivotX;
       const dy = ly - pivotY;
@@ -949,7 +532,7 @@ export class KuroCatEngine extends PetRuntimeHost {
         tailPts: [],
       };
     }
-    const breath = Math.sin(this.breathPhase) * (1.0 + this.sleepAmount * 0.65);
+    const breath = Math.sin(this.breathPhase) * (1.0 + this.brain.sleepAmount * 0.65);
     const headPt = this.spinePoint(0.24, breath);
     const wShift = this.faceTurnX * 0.72;
     const cos = Math.cos(this.headTilt);
@@ -973,7 +556,7 @@ export class KuroCatEngine extends PetRuntimeHost {
 
   public hitTestCatZoneLogical(lx: number, ly: number): CatHitZone {
     if (this.catBreed === 'dafeiyu') {
-      if (this.peekAmount > 0.35) {
+      if (this.brain.peekAmount > 0.35) {
         const pivotX = this.getDafeiyuPivotX();
         const pivotY = 176;
         const dx = (lx - pivotX) / 94;
@@ -991,7 +574,7 @@ export class KuroCatEngine extends PetRuntimeHost {
       return dx * dx + dy * dy <= 1.0;
     };
     if (inEllipse(z.nose)) return 'nose';
-    if (this.peekAmount < 0.55 && z.tailPts.length > 0) {
+    if (this.brain.peekAmount < 0.55 && z.tailPts.length > 0) {
       const hitPts = (pts: readonly Vec2[], rad: number) => {
         for (let i = 0; i < pts.length; i++) {
           const pt = pts[i];
@@ -1009,7 +592,7 @@ export class KuroCatEngine extends PetRuntimeHost {
       };
       if (
         hitPts(z.tailPts, 36) ||
-        (this.tailLastPokePts.length > 0 && this.clock.now() - this.tailLastPokeAt < 3000 && hitPts(this.tailLastPokePts, 42))
+        (this.tailLastPokePts.length > 0 && this.clock.now() - this.brain.tailLastPokeAt < 3000 && hitPts(this.tailLastPokePts, 42))
       ) {
         return 'tail';
       }
@@ -1041,254 +624,11 @@ export class KuroCatEngine extends PetRuntimeHost {
     return this.nameTag2d.hitTestLogical(pt.x, pt.y);
   }
 
-  public callCatByName(): void {
-    if (this.privacyMode) return;
-    const now = this.clock.now();
-    this.wakeCat(now, 'gentle');
-    this.squashSpring.kick(2.0);
-    this.earTwitchLeft = 1;
-    this.earTwitchRight = 0.85;
-    this.curiousUntil = now + 2800;
-    this.nameTag2d.triggerGlint();
-    this.nameTag2d.kick(1.15);
-    const head = this.spinePoint(0.20, 0);
-    for (const s of [-1, 1] as const) {
-      this.fxParticles.push({
-        kind: 'heart',
-        x: head.x + s * 42,
-        y: head.y - 34,
-        vx: s * 14,
-        vy: -42,
-        size: 13,
-        createdAt: now,
-        lifetime: 1050,
-      });
-      this.fxParticles.push({
-        kind: 'sparkle',
-        x: head.x - s * 54,
-        y: head.y - 16,
-        vx: -s * 8,
-        vy: -24,
-        size: 11,
-        createdAt: now,
-        lifetime: 780,
-      });
-    }
-    this.wakeAction();
-  }
-
   public onCatTapAtClientPoint(clientX: number, clientY: number): CatHitZone {
     const zone = this.hitTestCatZoneAtClientPoint(clientX, clientY);
-    if (!zone || this.privacyMode) return zone;
-    this.applyRemoteTap(zone);
+    if (!zone || this.brain.privacyMode) return zone;
+    this.brain.applyRemoteTap(zone);
     return zone;
-  }
-
-  public applyRemoteTap(zone: PetTapZone): void {
-    if (!zone || this.privacyMode) return;
-    if (zone === 'tail') {
-      this.triggerTailPokeDemo();
-    } else if (zone === 'nose' || zone === 'head' || zone === 'chin') {
-      if (this.catBreed === 'dafeiyu') {
-        this.wakeCat(this.clock.now(), 'gentle');
-        this.petEnergy = Math.max(this.petEnergy, 0.72);
-        this.squashSpring.kick(1.2);
-        this.wakeAction();
-      } else {
-        // Hover-rub handles petting/chin-scratch; direct click on face/head immediately triggers cross-eyed boop!
-        this.triggerBoopDemo();
-      }
-    } else if (zone === 'body') {
-      this.wakeCat(this.clock.now(), 'gentle');
-      this.squashSpring.kick(1.8);
-      if (this.rng.next() < 0.5) this.earTwitchLeft = 1;
-      else this.earTwitchRight = 1;
-      this.wakeAction();
-    }
-  }
-
-  public applyRemotePet(zone: 'head' | 'chin', _petX = 0): void {
-    if (this.privacyMode) return;
-    const now = this.clock.now();
-    if (zone === 'chin' && this.catBreed !== 'dafeiyu') {
-      this.chinScratchEnergy = Math.min(1.4, Math.max(this.chinScratchEnergy + 0.42, 0.92));
-      this.nextHeartAt = Math.min(this.nextHeartAt, now + 140);
-    } else {
-      this.petEnergy = Math.min(1, Math.max(this.petEnergy + 0.34, 0.72));
-      if (this.petEnergy > 0.55) {
-        this.hadHeartyPet = true;
-      }
-    }
-    this.wakeCat(now, 'gentle');
-    this.wakeAt = -10000;
-    this.isCross = false;
-    this.annoy = 0;
-    this.wakeAction(now);
-  }
-
-  public setDragging(dragging: boolean, velX = 0): void {
-    const now = this.clock.now();
-    const wasActive = this.isDragging || now < this.scruffDemoUntil;
-    this.isDragging = Boolean(dragging);
-    if (dragging) {
-      this.scruffDemoUntil = -10000;
-      this.wakeCat(now, 'gentle');
-      this.wakeAt = -10000;
-      this.isCross = false;
-      this.annoy = 0;
-      this.idleAct = null;
-      this.curiousUntil = -10000;
-      this.tailYowlStartAt = -10000;
-      this.tailYowlAmount = 0;
-      this.tailYowlWidth = 1;
-      this.scruffDragVelX = Math.max(-2.8, Math.min(2.8, velX));
-      if (!wasActive) {
-        this.resetScruffShakeDetector();
-        this.scruffSpring.kick(2.6);
-        this.scruffSwingSpring.kick((this.rng.next() < 0.5 ? -1 : 1) * 1.9);
-      }
-      this.wakeAction(now);
-    } else {
-      this.scruffDemoUntil = -10000;
-      this.scruffDragVelX = 0;
-      this.resetScruffShakeDetector();
-      if (wasActive && this.scruffAmount > 0.22) {
-        this.onScruffLand(now);
-      }
-      this.wakeAction(now);
-    }
-  }
-
-  public updateDragVelocity(velX: number, velY = 0): void {
-    if (!this.isDragging) return;
-    const clampedX = Math.max(-2.8, Math.min(2.8, velX));
-    const clampedY = Math.max(-2.8, Math.min(2.8, velY));
-    this.scruffDragVelX = this.scruffDragVelX * 0.40 + clampedX * 0.60;
-    this.scruffSwingSpring.kick(-clampedX * 2.1);
-    if (this.catBreed !== 'dafeiyu' && !this.privacyMode) {
-      this.recordScruffShake(clampedX, clampedY, this.clock.now());
-    }
-    this.wakeAction();
-  }
-
-  private resetScruffShakeDetector(): void {
-    this.scruffShakeXDir = 0;
-    this.scruffShakeXOpp = 0;
-    this.scruffShakeXTimes = [];
-    this.scruffShakeYDir = 0;
-    this.scruffShakeYOpp = 0;
-    this.scruffShakeYTimes = [];
-    this.scruffShakeLastAt = -10000;
-  }
-
-  private recordScruffShake(velX: number, velY: number, now: number): void {
-    if (now - this.scruffShakeLastAt > 700) {
-      this.scruffShakeXDir = 0;
-      this.scruffShakeXOpp = 0;
-      this.scruffShakeYDir = 0;
-      this.scruffShakeYOpp = 0;
-    }
-    this.scruffShakeLastAt = now;
-
-    const checkAxis = (
-      vel: number,
-      dir: -1 | 0 | 1,
-      opp: number,
-      times: number[],
-    ): { dir: -1 | 0 | 1; opp: number; times: number[]; triggered: boolean } => {
-      const mag = Math.abs(vel);
-      if (mag < 0.08) return { dir, opp, times, triggered: false };
-      const sign: -1 | 1 = vel > 0 ? 1 : -1;
-      if (dir === 0) {
-        const nextOpp = opp + mag;
-        if (nextOpp >= 0.80) return { dir: sign, opp: 0, times, triggered: false };
-        return { dir: 0, opp: nextOpp, times, triggered: false };
-      }
-      if (sign === dir) {
-        return { dir, opp: Math.max(0, opp - mag * 0.5), times, triggered: false };
-      }
-      const nextOpp = opp + mag;
-      if (nextOpp >= 1.15) {
-        const lastTs = times.length > 0 ? times[times.length - 1] : -10000;
-        const recent = times.filter((ts) => now - ts <= 2400);
-        if (now - lastTs >= 90) {
-          recent.push(now);
-        }
-        const triggered = recent.length >= 3;
-        return {
-          dir: sign,
-          opp: 0,
-          times: triggered ? recent.slice(-2) : recent,
-          triggered,
-        };
-      }
-      return { dir, opp: nextOpp, times, triggered: false };
-    };
-
-    const rx = checkAxis(velX, this.scruffShakeXDir, this.scruffShakeXOpp, this.scruffShakeXTimes);
-    this.scruffShakeXDir = rx.dir;
-    this.scruffShakeXOpp = rx.opp;
-    this.scruffShakeXTimes = rx.times;
-
-    const ry = checkAxis(velY, this.scruffShakeYDir, this.scruffShakeYOpp, this.scruffShakeYTimes);
-    this.scruffShakeYDir = ry.dir;
-    this.scruffShakeYOpp = ry.opp;
-    this.scruffShakeYTimes = ry.times;
-
-    if (rx.triggered || ry.triggered) {
-      this.triggerDizzyDemo(3800);
-      this.onInteractionSync?.({ kind: 'emotion', emotion: 'dizzy', source: 'desktop' });
-    }
-  }
-
-  private onScruffLand(now: number): void {
-    this.wakeAction(now);
-    if (now < this.dizzyUntil) {
-      this.dizzyUntil = Math.max(this.dizzyUntil, now + 2800);
-    }
-    this.squashSpring.kick(4.6);
-    this.deskHopSpring.kick(-16);
-    catAudio.playSoftLand();
-    const basePt = this.spinePoint(1.0, 0);
-    for (const s of [-1, 1] as const) {
-      this.fxParticles.push({
-        kind: 'dust',
-        x: basePt.x + s * 44,
-        y: basePt.y - 2,
-        vx: s * 42,
-        vy: -16 - this.rng.next() * 10,
-        size: 6.2,
-        createdAt: now,
-        lifetime: 440,
-      });
-    }
-  }
-
-  public getStateSummary(): { mood: string; activeIdle: string | null; peekEdge: PeekEdge } {
-    const now = this.clock.now();
-    const previewActive = this.peekPreviewEdge !== 'none';
-    const scruffActive = !previewActive && (this.isDragging || now < this.scruffDemoUntil || this.scruffAmount > 0.35);
-    let mood = '平静待机 🐾';
-    if (this.privacyMode) mood = '隐私防偷窥 🙈';
-    else if (previewActive) {
-      mood = this.peekVisualEdge === 'left' ? '松手贴左边偷看 👀' : '松手贴右边偷看 👀';
-    } else if (this.dizzyAmount > 0.15) mood = '被晃晕啦 😵‍💫';
-    else if (scruffActive) mood = '被拎起后颈皮 🫳';
-    else if (this.peekAmount > 0.45) {
-      mood = this.peekVisualEdge === 'left' ? '左侧贴边偷看 👀' : '右侧贴边偷看 👀';
-    } else if (this.boopAmount > 0.15) mood = '戳鼻头斗鸡眼 🤧';
-    else if (this.isCross) mood = '生气飞机耳 💢';
-    else if (this.tailGlanceAmount > 0.25) mood = '被戳尾巴警惕 ⚡';
-    else if (this.chinAmount > 0.25) mood = '挠下巴超享受 💛';
-    else if (this.sleepAmount > 0.5) mood = '打瞌睡 Zzz';
-    else if (this.idleAct?.kind === 'doze') mood = '点头钓鱼犯困 😵‍💫';
-    else if (this.idleAct?.kind === 'yawn') mood = '打哈欠 🥱';
-    else if (this.idleAct?.kind === 'stretch') mood = '伸大懒腰 🐱';
-    else if (this.idleAct?.kind === 'groom') mood = '舔爪洗脸 🐾';
-    else if (this.idleAct?.kind === 'knead') mood = '键盘踩奶 🍞';
-    else if (now < this.curiousUntil) mood = '好奇大圆瞳 ✨';
-    else if (this.squintAmount > 0.35) mood = '摸头呼噜中 💛';
-    return { mood, activeIdle: this.idleAct?.kind ?? null, peekEdge: this.peekEdge };
   }
 
   private shouldUseTailForKey(
@@ -1298,11 +638,11 @@ export class KuroCatEngine extends PetRuntimeHost {
     prevAnyKeyAt: number,
     now: number,
   ): boolean {
-    if (this.tailKeyMode === 'off') return false;
-    if (this.tailKeyMode === 'custom') {
-      return this.tailKeyIdSet.has(spec.id);
+    if (this.brain.tailKeyMode === 'off') return false;
+    if (this.brain.tailKeyMode === 'custom') {
+      return this.brain.tailKeyIdSet.has(spec.id);
     }
-    if (this.tailKeyMode === 'edge') {
+    if (this.brain.tailKeyMode === 'edge') {
       if (EDGE_PROTECTED_WASD_IDS.has(spec.id)) return false;
       const edgeThresholdX = this.scene2d.edgeTailThresholdX();
       return targetPoint.x >= edgeThresholdX;
@@ -1319,7 +659,7 @@ export class KuroCatEngine extends PetRuntimeHost {
       rightHeld = busy.rightHeld;
       rightBusy = busy.rightBusy;
     } else {
-      for (const h of this.heldKeys.values()) {
+      for (const h of this.brain.heldKeys.values()) {
         if (h.side === 'left') leftHeld += 1;
         else rightHeld += 1;
       }
@@ -1336,7 +676,7 @@ export class KuroCatEngine extends PetRuntimeHost {
     // 2) Satisfying punctuation flourish: tail slaps Enter / Numpad Enter right after typing a burst!
     if (
       (spec.id === 'enter' || spec.id === 'np_ent') &&
-      (this.typingEnergy > 0.24 || (now - prevAnyKeyAt < 450 && this.recentKeyTimes.length >= 2))
+      (this.brain.typingEnergy > 0.24 || (now - prevAnyKeyAt < 450 && this.brain.recentKeyTimes.length >= 2))
     ) {
       return true;
     }
@@ -1375,8 +715,8 @@ export class KuroCatEngine extends PetRuntimeHost {
     this.customSkin = resolved.customSkin;
     if (resolved.breed === 'dafeiyu') {
       catAudio.setPurrIntensity(0);
-      if (this.treatActive) {
-        this.stopTreatMode();
+      if (this.brain.treatActive) {
+        this.brain.stopTreatMode();
       }
     }
     this.syncLayoutPositions();
@@ -1411,15 +751,15 @@ export class KuroCatEngine extends PetRuntimeHost {
     if (this.scene2d.mouseVisible === next) return;
     this.scene2d.mouseVisible = next;
     if (!next) {
-      this.mouseLeftDown = false;
-      this.mouseRightDown = false;
-      this.mouseMiddleDown = false;
+      this.brain.mouseLeftDown = false;
+      this.brain.mouseRightDown = false;
+      this.brain.mouseMiddleDown = false;
       this.scene2d.mouseLeftPress = 0;
       this.scene2d.mouseRightPress = 0;
       this.scene2d.mouseMiddlePress = 0;
       this.scene2d.mouseScrollFlash = 0;
-      this.lastMouseMoveAt = -10000;
-      this.lastMouseClickAt = -10000;
+      this.brain.lastMouseMoveAt = -10000;
+      this.brain.lastMouseClickAt = -10000;
       this.scene2d.mouseBadges.length = 0;
       if (this.leftPaw.mode === 'mouse') {
         this.leftPaw.mode = 'idle';
@@ -1493,7 +833,7 @@ export class KuroCatEngine extends PetRuntimeHost {
     if (hasInput) {
       const now = this.clock.now();
       this.scene2d.gpLastInputAt = now;
-      this.wakeCat(now, 'gentle');
+      this.brain.wakeCat(now, 'gentle');
       if (newlyPressed !== 0 || ltNew || rtNew) {
         this.squashSpring.kick(0.75);
       }
@@ -1516,9 +856,9 @@ export class KuroCatEngine extends PetRuntimeHost {
         anim.pressed = false;
         anim.pressAmount = 0;
       }
-      this.heldKeys.clear();
+      this.brain.heldKeys.clear();
       this.catTail.heldVks.clear();
-      this.catTailHeldAt.clear();
+      this.brain.catTailHeldAt.clear();
       this.leftPaw.pos = { x: this.scene2d.catCenterX - 18, y: this.scene2d.catBaseY };
       this.leftPaw.target = { x: this.scene2d.catCenterX - 18, y: this.scene2d.catBaseY };
       this.rightPaw.pos = { x: this.scene2d.catCenterX + 18, y: this.scene2d.catBaseY };
@@ -1531,17 +871,17 @@ export class KuroCatEngine extends PetRuntimeHost {
     const mx = this.scene2d.mouseBaseX + this.scene2d.mouseOffsetX;
     const my = this.scene2d.mouseBaseY + this.scene2d.mouseOffsetY;
     // Mouse always stays cat-facing (#92) even when keyboard faces the viewer
-    const localBtnX = this.mouseLeftDown ? -6.5 : this.mouseRightDown ? 6.5 : 0;
+    const localBtnX = this.brain.mouseLeftDown ? -6.5 : this.brain.mouseRightDown ? 6.5 : 0;
     const localBtnY = -10.5;
     const ang = this.scene2d.kbTiltRad + Math.PI;
     const c = Math.cos(ang);
     const s = Math.sin(ang);
     const padPoint = this.scene2d.padWorldPoint();
     let cursorPt: { x: number; y: number } | null = null;
-    if (this.hasPointerPosition) {
-      const rawX = this.cursorRelX * this.scene2d.logicalW;
-      const rawY = this.cursorRelY * this.scene2d.logicalH;
-      if (this.peekAmount > 0.01) {
+    if (this.brain.hasPointerPosition) {
+      const rawX = this.brain.cursorRelX * this.scene2d.logicalW;
+      const rawY = this.brain.cursorRelY * this.scene2d.logicalH;
+      if (this.brain.peekAmount > 0.01) {
         const { tx, ty, rot, pivotX, pivotY } = this.peekTransform;
         const dx = rawX - (pivotX + tx);
         const dy = rawY - (pivotY + ty);
@@ -1565,156 +905,59 @@ export class KuroCatEngine extends PetRuntimeHost {
       mouseBtnX: this.scene2d.pad.enabled && !this.scene2d.tabletActive ? padPoint.x : mx + localBtnX * c - localBtnY * s,
       mouseBtnY: this.scene2d.pad.enabled && !this.scene2d.tabletActive ? padPoint.y : my + localBtnX * s + localBtnY * c,
       cursor: cursorPt,
-      mouseNX: this.lastMouseNX,
-      mouseLeft: this.scene2d.mouseVisible ? this.mouseLeftDown : false,
-      mouseRight: this.scene2d.mouseVisible ? this.mouseRightDown : false,
-      mouseActiveAt: this.scene2d.mouseVisible ? this.lastMouseMoveAt : -10000,
-      mouseClickAt: this.scene2d.mouseVisible ? this.lastMouseClickAt : -10000,
-      petEnergy: this.petEnergy,
-      privacyMode: this.privacyMode,
-      privacyTypingAt: this.privacyTypingAt,
+      mouseNX: this.brain.lastMouseNX,
+      mouseLeft: this.scene2d.mouseVisible ? this.brain.mouseLeftDown : false,
+      mouseRight: this.scene2d.mouseVisible ? this.brain.mouseRightDown : false,
+      mouseActiveAt: this.scene2d.mouseVisible ? this.brain.lastMouseMoveAt : -10000,
+      mouseClickAt: this.scene2d.mouseVisible ? this.brain.lastMouseClickAt : -10000,
+      petEnergy: this.brain.petEnergy,
+      privacyMode: this.brain.privacyMode,
+      privacyTypingAt: this.brain.privacyTypingAt,
       is108: this.scene2d.keyboardLayout === '108',
       keyboardLayout: this.scene2d.keyboardLayout,
-      peekAmount: Math.max(0, Math.min(1, this.peekAmount)),
+      peekAmount: Math.max(0, Math.min(1, this.brain.peekAmount)),
     };
   }
 
   private gpTailWasActive = false;
   private gpTailLastTargetKey = '';
-  mouseLeftDown = false;
-  mouseRightDown = false;
-  mouseMiddleDown = false;
-  private mouseDownAt: Record<'left' | 'right' | 'middle', number> = {
-    left: 0,
-    right: 0,
-    middle: 0,
-  };
-  private lastMouseClickAt = -10000;
-  private lastMouseMoveAt = -10000;
-  private lastMouseNY = 0.5;
-  private lastCursorEyeAt = -10000;
-  // Cursor & 100% live eye tracking + 2.5D head turn
-  private cursorRelX = 0.5;
-  private cursorRelY = 0.5;
-  private hasPointerPosition = false;
-  private cursorOverCat = false;
   private eyeLookX = 0;
   private eyeLookY = 0;
-  private faceTurnX = 0;
+  faceTurnX = 0;
 
   // Staggered 240Hz spring hierarchy: eyes fastest (9.5Hz near-critically damped -> liquid silky!) -> ears (5.2Hz) -> head (2.6Hz) -> spine (1.9Hz)
   private eyeXSpring = new Spring(0, 9.5, 0.96);
   private eyeYSpring = new Spring(0, 9.5, 0.96);
-  private earPerkSpring = new Spring(0, 5.2, 0.36);
-  private headTiltSpring = new Spring(0, 2.6, 0.62);
+  earPerkSpring = new Spring(0, 5.2, 0.36);
+  headTiltSpring = new Spring(0, 2.6, 0.62);
   private faceTurnSpring = new Spring(0, 2.9, 0.74);
   private spineLeanSpring = new Spring(0, 1.9, 0.72);
   private hunchSpring = new Spring(0, 2.0, 0.68);
-  private squashSpring = new Spring(0, 2.6, 0.54);
-  private curiousSpring = new Spring(0, 3.8, 0.72);
-  private crossSpring = new Spring(0, 1.9, 0.86);
-  private deskHopSpring = new Spring(0, 9.2, 0.34);
+  squashSpring = new Spring(0, 2.6, 0.54);
+  deskHopSpring = new Spring(0, 9.2, 0.34);
   private headsetSpring = new Spring(0, 5.4, 0.70);
-  private scruffSpring = new Spring(0, 5.0, 0.72);
-  private scruffSwingSpring = new Spring(0, 2.9, 0.24);
-  private tailRecoilSpring = new Spring(0, 7.6, 0.42);
-  private peekSpring = new Spring(0, 4.4, 0.72);
-  private peekHoverSpring = new Spring(0, 5.8, 0.74);
+  tailRecoilSpring = new Spring(0, 7.6, 0.42);
   private headphonesOn = false;
 
-  // Alive cat emotional state machine: curious (laser-pointer eyes), sleepy loaf (Zzz), idle fidgets, cross (airplane ears + tail desk-thump!)
-  private lastInputAt = this.clock.now();
-  private asleep = false;
-  private sleepAmount = 0;
-  private breathPhase = 0;
-  private tailDriftPhase = 0;
-  private wakeAt = -10000;
-  private nextZAt = 0;
-  private pointerSamples: Array<{ t: number; dist: number }> = [];
-  private lastPointerSampleX: number | null = null;
-  private lastPointerSampleY: number | null = null;
-  private lastPointerSampleAt = -10000;
-  private curiousUntil = -10000;
-  private curiousAmount = 0;
-  private annoy = 0;
-  private lastPokeAt = -10000;
-  private isCross = false;
-  private crossSince = -10000;
-  private crossAmount = 0;
-  private crossHuffDir: -1 | 1 = -1;
-  private thumpPhase = 0;
+  breathPhase = 0;
+  tailDriftPhase = 0;
+  nextZAt = 0;
+  thumpPhase = 0;
   private thumpLift = 0;
   private thumpLash = 0;
   private lastSlamAt = -10000;
   deskHopY = 0;
-  private idleAct: IdleFidget | null = null;
-  private nextIdleActAt = this.clock.now() + 4500;
-  private fxParticles: CatFxParticle[] = [];
+  fxParticles: CatFxParticle[] = [];
 
-  // New rich idle vignettes (doze nod-off, yawn, stretch, groom face-wash, biscuit knead)
-  private dozeLidClose = 0;
-  private dozeNod = 0;
-  private dozeJoltFired = false;
-  private yawnAmount = 0;
-  private stretchAmount = 0;
-  private groomAmount = 0;
-  private groomLickAmount = 0;
-  private groomEarPressLeft = 0;
-  private groomEarPressRight = 0;
-  private groomSparkleSpawned = false;
-  private kneadAmount = 0;
-  private kneadPhase = 0;
-  private hadHeartyPet = false;
-  private petEndedAt = -10000;
-  private yawnDoneThisIdle = false;
-  private dozeDoneThisIdle = false;
+  dizzyPhase = 0;
+  dizzyWobblePhase = 0;
+  dizzyStarPhase = 0;
+  boopShake = 0;
+  tailRecoil = 0;
+  tailLastPokePts: Vec2[] = [];
+  liveTailCurvePts: Vec2[] = [];
 
-  // New interactive states: scruffed drag + body-zone boop / chin scratch / tail poke
-  private isDragging = false;
-  private scruffDemoUntil = -10000;
-  private scruffAmount = 0;
-  private scruffSwing = 0;
-  private scruffDragVelX = 0;
-  private dizzyUntil = -10000;
-  private dizzyAmount = 0;
-  private dizzyPhase = 0;
-  private dizzyWobblePhase = 0;
-  private dizzyStarPhase = 0;
-  private lastDizzySfxAt = -10000;
-  private scruffShakeXDir: -1 | 0 | 1 = 0;
-  private scruffShakeXOpp = 0;
-  private scruffShakeXTimes: number[] = [];
-  private scruffShakeYDir: -1 | 0 | 1 = 0;
-  private scruffShakeYOpp = 0;
-  private scruffShakeYTimes: number[] = [];
-  private scruffShakeLastAt = -10000;
-  private boopStartAt = -10000;
-  private boopUntil = -10000;
-  private boopAmount = 0;
-  private boopCrossEye = 0;
-  private boopSneezeFired = false;
-  private boopShake = 0;
-  private chinScratchEnergy = 0;
-  private chinAmount = 0;
-  private nextHeartAt = 0;
-  private tailRecoil = 0;
-  private tailGlanceUntil = -10000;
-  private tailGlanceAmount = 0;
-  private tailPokeTimes: number[] = [];
-  private tailLastPokePts: Vec2[] = [];
-  private tailLastPokeAt = -10000;
-  private tailYowlStartAt = -10000;
-  private tailYowlAmount = 0;
-  private tailYowlWidth = 1;
-  private liveTailCurvePts: Vec2[] = [];
-
-  // Screen-edge peek mode (cat hides keyboard & torso off-edge, peeking ONLY its head & gripping paws!)
-  private peekEdge: PeekEdge = 'none';
-  private peekPreviewEdge: PeekEdge = 'none';
-  private peekVisualEdge: 'left' | 'right' = 'left';
-  private peekAmount = 0;
-  private peekHover = 0;
-  private peekTransform = { tx: 0, ty: 0, rot: 0, pivotX: 196, pivotY: 136 };
+  peekTransform = { tx: 0, ty: 0, rot: 0, pivotX: 196, pivotY: 136 };
 
   // Spine-shear deformation state (exact measured flexible cat spine + playful typing body/head sway!)
   private spineLean = 0;    // -1 (mouse lean: head shifts -46px left while hips stay anchored!) .. +1
@@ -1732,34 +975,11 @@ export class KuroCatEngine extends PetRuntimeHost {
   private blinkProgress = 0;
   private isBlinking = false;
 
-  private lastPetCursorX: number | null = null;
-  private lastPetCursorY: number | null = null;
-  private petAnchorX: number | null = null;
-  private petAnchorY: number | null = null;
-  private petStrokeDirX = 0;
-  private petStrokeDirY = 0;
-  private petStrokeTravel = 0;
-  private petReverseTravel = 0;
-  private petStrokeCount = 0;
-  private lastPetMoveAt = -10000;
-  private petEnergy = 0;
-  private squintAmount = 0;
-  private earTwitchLeft = 0;
-  private earTwitchRight = 0;
-  private recentKeyTimes: number[] = [];
-  private typingEnergy = 0;
-  private lastAnyKeyAt = -10000;
-
+  earTwitchLeft = 0;
+  earTwitchRight = 0;
   // Paws & continuous held-key tracking (Fixes #3)
   leftPaw: PawState;
   private rightPaw: PawState;
-  private lastSpacePaw: 'left' | 'right' = 'left';
-  private heldKeys = new Map<
-    number,
-    { side: 'left' | 'right'; specId: string; x: number; y: number; at: number }
-  >();
-  private catTailHeldAt = new Map<number, number>();
-
   private fpsCap = 0;
   private sleepTrimSent = false;
   public onDeepSleep: (() => void) | null = null;
@@ -1767,10 +987,6 @@ export class KuroCatEngine extends PetRuntimeHost {
 
   public setFpsCap(cap: number): void {
     this.fpsCap = cap === 30 ? 30 : cap === 60 ? 60 : 0;
-  }
-
-  public setEyeGazeMode(mode: 'screen' | 'window'): void {
-    this.eyeGazeMode = mode === 'window' ? 'window' : 'screen';
   }
 
   constructor(canvas: HTMLCanvasElement, options?: { embedded?: boolean; runtime?: PetRuntimeInit }) {
@@ -1897,11 +1113,11 @@ export class KuroCatEngine extends PetRuntimeHost {
   }
 
   private computePacingTier(now: number): RenderPacingTier {
-    const wakeElapsed = now - this.wakeAt;
+    const wakeElapsed = now - this.brain.wakeAt;
     const peekTransitioning =
-      this.peekPreviewEdge !== 'none'
-        ? Math.abs(this.peekAmount - 0.90) > 0.02 || Math.abs(this.peekSpring.v) > 0.02
-        : (this.peekAmount > 0.01 && this.peekAmount < 0.99) || Math.abs(this.peekSpring.v) > 0.02;
+      this.brain.peekPreviewEdge !== 'none'
+        ? Math.abs(this.brain.peekAmount - 0.90) > 0.02 || Math.abs(this.brain.peekSpring.v) > 0.02
+        : (this.brain.peekAmount > 0.01 && this.brain.peekAmount < 0.99) || Math.abs(this.brain.peekSpring.v) > 0.02;
     // Keep 60 FPS through paw retraction and idle/curl blend so mouse->idle never freezes mid-fade (#126)
     const pawAnimating =
       (this.leftPaw.idleWeight > 0.01 && this.leftPaw.idleWeight < 0.99) ||
@@ -1915,37 +1131,37 @@ export class KuroCatEngine extends PetRuntimeHost {
     const hasActiveAction =
       now - this.lastActionAt < ACTION_RENDER_AFTER_MS ||
       pawAnimating ||
-      this.heldKeys.size > 0 ||
+      this.brain.heldKeys.size > 0 ||
       this.catTail.heldVks.size > 0 ||
       this.catTail.reach > 0.02 ||
-      this.mouseLeftDown ||
-      this.mouseRightDown ||
-      this.mouseMiddleDown ||
+      this.brain.mouseLeftDown ||
+      this.brain.mouseRightDown ||
+      this.brain.mouseMiddleDown ||
       this.scene2d.tabletStrokes.length > 0 ||
       (this.scene2d.gamepadActive && (this.scene2d.gpInputLive || now - this.scene2d.gpLastInputAt < 1200)) ||
       this.scene2d.bubbles.length > 0 ||
       this.scene2d.mouseBadges.length > 0 ||
-      this.petEnergy > 0.12 ||
-      this.isCross ||
-      this.crossAmount > 0.03 ||
-      now < this.curiousUntil ||
-      this.curiousAmount > 0.02 ||
-      this.isDragging ||
-      now < this.scruffDemoUntil ||
-      this.scruffAmount > 0.02 ||
-      this.dizzyAmount > 0.02 ||
-      this.boopAmount > 0.02 ||
-      this.chinAmount > 0.02 ||
+      this.brain.petEnergy > 0.12 ||
+      this.brain.isCross ||
+      this.brain.crossAmount > 0.03 ||
+      now < this.brain.curiousUntil ||
+      this.brain.curiousAmount > 0.02 ||
+      this.brain.isDragging ||
+      now < this.brain.scruffDemoUntil ||
+      this.brain.scruffAmount > 0.02 ||
+      this.brain.dizzyAmount > 0.02 ||
+      this.brain.boopAmount > 0.02 ||
+      this.brain.chinAmount > 0.02 ||
       this.tailRecoil > 0.02 ||
-      this.tailGlanceAmount > 0.02 ||
-      this.tailYowlAmount > 0.02 ||
-      this.treatActive ||
+      this.brain.tailGlanceAmount > 0.02 ||
+      this.brain.tailYowlAmount > 0.02 ||
+      this.brain.treatActive ||
       this.treatPopScale > 0.01 ||
       this.treatBlissAmt > 0.01 ||
       peekTransitioning ||
-      (this.sleepAmount > 0.02 && this.sleepAmount < 0.98) ||
-      (this.privacyClose > 0.01 && this.privacyClose < 0.99) ||
-      (this.privacyMode && now - this.privacyTypingAt < 450) ||
+      (this.brain.sleepAmount > 0.02 && this.brain.sleepAmount < 0.98) ||
+      (this.brain.privacyClose > 0.01 && this.brain.privacyClose < 0.99) ||
+      (this.brain.privacyMode && now - this.brain.privacyTypingAt < 450) ||
       (wakeElapsed >= 0 && wakeElapsed < 650) ||
       Math.abs(this.deskHopY) > 0.15 ||
       Math.abs(this.headsetSpring.v) > 0.02 ||
@@ -1953,19 +1169,19 @@ export class KuroCatEngine extends PetRuntimeHost {
       this.fxParticles.some((fx) => fx.kind !== 'z');
     if (hasActiveAction) return 'action';
 
-    if (this.sleepAmount > 0.95) return 'sleep';
+    if (this.brain.sleepAmount > 0.95) return 'sleep';
 
     const hasAmbientMotion =
       now - this.lastAmbientAt < AMBIENT_RENDER_AFTER_MS ||
-      this.idleAct !== null ||
-      this.yawnAmount > 0.02 ||
-      this.stretchAmount > 0.02 ||
-      this.groomAmount > 0.02 ||
-      this.kneadAmount > 0.02 ||
-      Math.abs(this.dozeNod) > 0.02 ||
-      (this.peekHover > 0.01 && this.peekHover < 0.99) ||
-      Math.abs(this.peekHoverSpring.v) > 0.02 ||
-      (this.catBreed === 'dafeiyu' && this.peekAmount > 0.01 && this.peekAmount < 0.99) ||
+      this.brain.idleAct !== null ||
+      this.brain.yawnAmount > 0.02 ||
+      this.brain.stretchAmount > 0.02 ||
+      this.brain.groomAmount > 0.02 ||
+      this.brain.kneadAmount > 0.02 ||
+      Math.abs(this.brain.dozeNod) > 0.02 ||
+      (this.brain.peekHover > 0.01 && this.brain.peekHover < 0.99) ||
+      Math.abs(this.brain.peekHoverSpring.v) > 0.02 ||
+      (this.catBreed === 'dafeiyu' && this.brain.peekAmount > 0.01 && this.brain.peekAmount < 0.99) ||
       this.isBlinking ||
       Math.abs(this.eyeXSpring.v) > 0.02 ||
       Math.abs(this.eyeYSpring.v) > 0.02 ||
@@ -2074,12 +1290,12 @@ export class KuroCatEngine extends PetRuntimeHost {
 
     if (this.rafId !== frameId) return;
 
-    if (this.sleepAmount > 0.96) {
+    if (this.brain.sleepAmount > 0.96) {
       if (!this.sleepTrimSent) {
         this.sleepTrimSent = true;
         this.onDeepSleep?.();
       }
-    } else if (this.sleepAmount < 0.2) {
+    } else if (this.brain.sleepAmount < 0.2) {
       this.sleepTrimSent = false;
     }
 
@@ -2115,7 +1331,7 @@ export class KuroCatEngine extends PetRuntimeHost {
     this.scheduleNextFrame(tier, sleepMs);
   };
 
-  private wakeAction(now = this.clock.now()): void {
+  wakeAction(now = this.clock.now()): void {
     this.lastActionAt = Math.max(this.lastActionAt, now);
     this.lastAmbientAt = Math.max(this.lastAmbientAt, now);
     // Interrupt slower ambient/idle/sleep timers immediately on real action,
@@ -2127,7 +1343,7 @@ export class KuroCatEngine extends PetRuntimeHost {
     this.rafId = this.timers.requestFrame(this.renderFrame);
   }
 
-  private wakeAmbient(now = this.clock.now()): void {
+  wakeAmbient(now = this.clock.now()): void {
     this.lastAmbientAt = Math.max(this.lastAmbientAt, now);
     // Never defeat active action or ambient pacing timers on high-Hz cursor storms;
     // only promote out of slow idle/sleep timers once an ambient frame interval has elapsed.
@@ -2145,176 +1361,6 @@ export class KuroCatEngine extends PetRuntimeHost {
     this.rafId = this.timers.requestFrame(this.renderFrame);
   }
 
-  private pokeAnnoy(amount: number, now: number): void {
-    if (this.catBreed === 'dafeiyu' || this.privacyMode) return;
-    this.annoy = Math.max(0, Math.min(1, this.annoy + amount));
-    this.lastPokeAt = now;
-  }
-
-  private wakeCat(
-    now = this.clock.now(),
-    mode: 'gentle' | 'abrupt' = 'gentle',
-    highActivity = true,
-  ): void {
-    const wasAsleep = this.asleep;
-    const recentlyWoken = wasAsleep || this.sleepAmount >= 0.45 || now - this.wakeAt < 1200;
-    if (highActivity || recentlyWoken) {
-      this.wakeAction(now);
-    } else {
-      this.wakeAmbient(now);
-    }
-    if (wasAsleep) {
-      this.wakeAt = now;
-    }
-    this.asleep = false;
-    this.lastInputAt = now;
-    this.idleAct = null;
-    this.scruffDemoUntil = -10000;
-    this.yawnDoneThisIdle = false;
-    this.dozeDoneThisIdle = false;
-    this.nextIdleActAt = now + 4200 + this.rng.next() * 4200;
-
-    if (
-      mode === 'abrupt' &&
-      recentlyWoken &&
-      this.catBreed !== 'dafeiyu' &&
-      !this.privacyMode &&
-      this.petEnergy < 0.15 &&
-      !this.isCross
-    ) {
-      // Grumpy wake-up ("起床气"): ~3.2s airplane ears + 3-beat tail desk-thump when rudely jolted from sleep!
-      this.isCross = true;
-      this.crossSince = now;
-      this.crossHuffDir = this.cursorRelX >= 0.5 ? -1 : 1;
-      this.thumpPhase = 0;
-      this.curiousUntil = -10000;
-      this.annoy = Math.max(this.annoy, 0.44);
-      this.lastPokeAt = now - 1200;
-      this.wakeAt = -10000;
-    }
-  }
-
-  private recordPointerSpeed(nx: number, ny: number, now: number): void {
-    if (this.catBreed === 'dafeiyu' || this.privacyMode) return;
-    const gapMs = now - this.lastPointerSampleAt;
-    if (
-      this.lastPointerSampleX !== null &&
-      this.lastPointerSampleY !== null &&
-      gapMs > 0 &&
-      gapMs <= 140
-    ) {
-      const dist = Math.hypot(nx - this.lastPointerSampleX, ny - this.lastPointerSampleY);
-      if (dist > 0.0015 && dist < 0.45) {
-        this.pointerSamples.push({ t: now, dist });
-      }
-    }
-    this.lastPointerSampleX = nx;
-    this.lastPointerSampleY = ny;
-    this.lastPointerSampleAt = now;
-  }
-
-  /** Dedicated pointer-speed feed (e.g., full-window CSS-pixel/1440 space on web preview) for laser-pointer Curious mode. */
-  public onPointerSpeedSample(sx: number, sy: number): void {
-    const now = this.clock.now();
-    this.recordPointerSpeed(sx, sy, now);
-  }
-
-  /** Interactive demo trigger: immediately shows laser-pointer curious big round pupils & perked ears! */
-  public triggerCuriousDemo(durationMs = 3500): void {
-    const now = this.clock.now();
-    this.wakeCat(now, 'gentle');
-    this.wakeAt = -10000;
-    this.isCross = false;
-    this.annoy = 0;
-    this.curiousUntil = now + durationMs;
-    this.curiousSpring.kick(2.4);
-    this.earPerkSpring.kick(2.2);
-  }
-
-  /** Interactive demo trigger: immediately shows airplane ears + 3-beat grumpy tail desk-thump! */
-  public triggerCrossDemo(): void {
-    const now = this.clock.now();
-    if (this.catBreed === 'dafeiyu') {
-      this.wakeCat(now, 'gentle');
-      this.petEnergy = 0;
-      this.squashSpring.kick(-1.5);
-      this.dafeiyu.onPrivacyTyping();
-      this.wakeAction(now);
-      return;
-    }
-    this.wakeCat(now, 'gentle');
-    this.wakeAt = -10000;
-    this.curiousUntil = -10000;
-    this.idleAct = null;
-    this.boopUntil = -10000;
-    this.boopAmount = 0;
-    this.boopCrossEye = 0;
-    this.dizzyUntil = -10000;
-    this.dizzyAmount = 0;
-    this.petEnergy = 0;
-    this.squintAmount = 0;
-    this.chinScratchEnergy = 0;
-    this.chinAmount = 0;
-    this.resetPetStrokes();
-    this.annoy = 1.0;
-    this.lastPokeAt = now;
-    this.isCross = true;
-    this.crossSince = now;
-    this.crossHuffDir = this.cursorRelX >= 0.5 ? -1 : 1;
-    this.thumpPhase = 0;
-    this.crossSpring.kick(2.6);
-    this.earPerkSpring.kick(-1.8);
-    this.wakeAction(now);
-  }
-
-  /** Interactive demo trigger: immediately curls into sleepy loaf with floating Zzz! */
-  public triggerSleepDemo(): void {
-    const now = this.clock.now();
-    this.wakeAction(now);
-    this.isCross = false;
-    this.annoy = 0;
-    this.curiousUntil = -10000;
-    this.idleAct = null;
-    this.asleep = true;
-    this.lastInputAt = now - 90_000;
-    this.nextZAt = now + 400;
-  }
-
-  /** AI Companion trigger: cozy happy squint + soft blush celebration (without requiring cursor hover). */
-  public triggerHappyDemo(durationMs = 2600): void {
-    const now = this.clock.now();
-    this.wakeCat(now, 'gentle');
-    this.wakeAt = -10000;
-    this.isCross = false;
-    this.annoy = 0;
-    this.curiousUntil = -10000;
-    this.petEnergy = Math.max(this.petEnergy, Math.min(3.5, 0.8 + durationMs / 1000));
-  }
-
-  /** AI Companion trigger: gently wakes up the cat from sleep and clears transient expressions. */
-  public triggerWakeDemo(): void {
-    const now = this.clock.now();
-    this.wakeCat(now, 'gentle');
-    this.wakeAt = -10000;
-    this.isCross = false;
-    this.annoy = 0;
-    this.curiousUntil = -10000;
-    this.idleAct = null;
-    this.boopUntil = -10000;
-    this.boopAmount = 0;
-    this.boopCrossEye = 0;
-    this.dizzyUntil = -10000;
-    this.dizzyAmount = 0;
-    this.petEnergy = 0;
-    this.squintAmount = 0;
-    this.chinScratchEnergy = 0;
-    this.chinAmount = 0;
-    this.tailYowlStartAt = -10000;
-    this.tailYowlAmount = 0;
-    this.tailYowlWidth = 1;
-    this.wakeAction(now);
-  }
-
   /** AI Companion trigger: playful single tail pat on Enter/Space. */
   public triggerTailPatDemo(): void {
     const vk = 0x0d;
@@ -2322,229 +1368,27 @@ export class KuroCatEngine extends PetRuntimeHost {
     this.timers.setTimeout(() => this.onKeyUp(vk), 170);
   }
 
-  private startIdleVignette(kind: IdleFidget['kind'], dur: number, side: -1 | 1 = this.rng.next() < 0.5 ? -1 : 1): void {
-    const now = this.clock.now();
-    this.wakeCat(now, 'gentle');
-    this.wakeAt = -10000;
-    this.isCross = false;
-    this.annoy = 0;
-    this.curiousUntil = -10000;
-    this.boopUntil = -10000;
-    this.chinScratchEnergy = 0;
-    this.dozeJoltFired = false;
-    this.groomSparkleSpawned = false;
-    this.kneadPhase = 0;
-    this.idleAct = { kind, t0: now, dur, side };
-    this.nextIdleActAt = now + dur + 3600 + this.rng.next() * 4000;
-    this.wakeAction(now);
-  }
-
-  /** Interactive demo trigger: pre-sleep nodding off ("点头钓鱼") with sudden wake-up jolt! */
-  public triggerDozeDemo(): void {
-    this.startIdleVignette('doze', 3500);
-  }
-
-  /** Interactive demo trigger: big cozy feline yawn ("打哈欠") with round pink mouth & tongue! */
-  public triggerYawnDemo(): void {
-    this.startIdleVignette('yawn', 2500);
-  }
-
-  /** Interactive demo trigger: big satisfying keyboard stretch ("伸懒腰")! */
-  public triggerStretchDemo(): void {
-    this.startIdleVignette('stretch', 2700);
-  }
-
-  /** Interactive demo trigger: lick paw + wipe face & press ear ("舔爪洗脸")! */
-  public triggerGroomDemo(): void {
-    this.startIdleVignette('groom', 3400);
-  }
-
-  /** Interactive demo trigger: rhythmic alternating paw kneading ("键盘踩奶")! */
-  public triggerKneadDemo(): void {
-    this.startIdleVignette('knead', 4000);
-  }
-
-  /** Interactive demo trigger: lifted by the scruff with dangling swinging paws + bouncy landing! */
-  public triggerScruffDemo(durationMs = 2600): void {
-    const now = this.clock.now();
-    this.wakeCat(now, 'gentle');
-    this.wakeAt = -10000;
-    this.isCross = false;
-    this.annoy = 0;
-    this.idleAct = null;
-    this.curiousUntil = -10000;
-    this.scruffDemoUntil = now + durationMs;
-    this.scruffSpring.kick(2.8);
-    this.scruffSwingSpring.kick(4.2);
-    this.wakeAction(now);
-  }
-
-  /** Interactive dizzy trigger: spinning spiral eyes + orbiting golden stars + wobbly head! */
-  public triggerDizzyDemo(durationMs = 3800): void {
-    if (this.catBreed === 'dafeiyu' || this.privacyMode) return;
-    const now = this.clock.now();
-    this.wakeCat(now, 'gentle');
-    this.wakeAt = -10000;
-    this.isCross = false;
-    this.annoy = 0;
-    this.idleAct = null;
-    this.curiousUntil = -10000;
-    this.boopUntil = -10000;
-    this.boopAmount = 0;
-    this.boopCrossEye = 0;
-    this.petEnergy = 0;
-    this.squintAmount = 0;
-    this.chinScratchEnergy = 0;
-    this.chinAmount = 0;
-    this.yawnAmount = 0;
-    this.tailYowlStartAt = -10000;
-    this.tailYowlAmount = 0;
-    this.tailYowlWidth = 1;
-    this.stretchAmount = 0;
-    this.groomAmount = 0;
-    this.kneadAmount = 0;
-    this.resetPetStrokes();
-    this.dizzyUntil = Math.max(this.dizzyUntil, now + durationMs);
-    this.headTiltSpring.kick((this.rng.next() < 0.5 ? -1 : 1) * 1.45);
-    this.earTwitchLeft = 1;
-    this.earTwitchRight = 1;
-    if (now - this.lastDizzySfxAt > 2400) {
-      this.lastDizzySfxAt = now;
-      catAudio.playDizzy();
-    }
-    this.wakeAction(now);
-  }
-
-  /** Interactive demo trigger: nose boop -> adorable cross-eyed stare + tiny kitten sneeze! */
-  public triggerBoopDemo(): void {
-    if (this.privacyMode) return;
-    if (this.catBreed === 'dafeiyu') {
-      this.triggerHappyDemo(1200);
-      this.squashSpring.kick(-1.3);
-      return;
-    }
-    const now = this.clock.now();
-    this.wakeCat(now, 'gentle');
-    this.wakeAt = -10000;
-    this.isCross = false;
-    this.annoy = 0;
-    this.idleAct = null;
-    this.curiousUntil = -10000;
-    // Immediately clear petting / chin-scratch / squint / dizzy so cross-eyes are always wide open & crisp!
-    this.petEnergy = 0;
-    this.squintAmount = 0;
-    this.chinScratchEnergy = 0;
-    this.chinAmount = 0;
-    this.dizzyUntil = -10000;
-    this.dizzyAmount = 0;
-    this.yawnAmount = 0;
-    this.tailYowlStartAt = -10000;
-    this.tailYowlAmount = 0;
-    this.tailYowlWidth = 1;
-    this.stretchAmount = 0;
-    this.groomAmount = 0;
-    this.kneadAmount = 0;
-    this.resetPetStrokes();
-    this.boopStartAt = now;
-    this.boopUntil = now + 1650;
-    this.boopSneezeFired = false;
-    this.squashSpring.kick(-1.5);
-    this.headTiltSpring.kick((this.rng.next() < 0.5 ? -1 : 1) * 1.15);
-    this.earTwitchLeft = 1;
-    this.earTwitchRight = 1;
-    catAudio.playBoopSneeze();
-    this.wakeAction(now);
-  }
-
-  /** Interactive demo trigger: blissful chin scratch with lifted chin, hearts & warm deeper purr! */
-  public triggerChinScratchDemo(durationMs = 2800): void {
-    if (this.privacyMode) return;
-    if (this.catBreed === 'dafeiyu') {
-      this.triggerHappyDemo(durationMs);
-      return;
-    }
-    const now = this.clock.now();
-    this.wakeCat(now, 'gentle');
-    this.wakeAt = -10000;
-    this.isCross = false;
-    this.annoy = 0;
-    this.idleAct = null;
-    this.curiousUntil = -10000;
-    this.chinScratchEnergy = Math.max(this.chinScratchEnergy, Math.min(3.5, 0.9 + durationMs / 1100));
-    this.nextHeartAt = Math.min(this.nextHeartAt, now + 80);
-    this.wakeAction(now);
-  }
-
-  /** Interactive demo trigger: poke tail -> instant recoil tuck + suspicious side-eye (3x within 6s = grumpy!) */
-  public triggerTailPokeDemo(): void {
-    if (this.catBreed === 'dafeiyu' || this.privacyMode) return;
-    const now = this.clock.now();
-    this.wakeCat(now, 'gentle');
-    this.wakeAt = -10000;
-    this.idleAct = null;
-    this.curiousUntil = -10000;
-    this.tailPokeTimes = this.tailPokeTimes.filter((t) => now - t < 6000);
-    if (this.tailPokeTimes.length === 0 || this.tailRecoilSpring.x < 0.25) {
-      this.tailLastPokePts = this.liveTailCurvePts.map((p) => ({ x: p.x, y: p.y }));
-    }
-    this.tailLastPokeAt = now;
-    this.tailPokeTimes.push(now);
-    this.tailRecoilSpring.kick(5.2);
-    this.tailGlanceUntil = now + 1550;
-    this.earTwitchRight = 1;
-    this.squashSpring.kick(-0.9);
-    const tip = this.liveTailCurvePts[this.liveTailCurvePts.length - 1] ?? {
-      x: this.scene2d.catCenterX + 110,
-      y: this.scene2d.catBaseY - 40,
-    };
-    this.fxParticles.push({
-      kind: 'sparkle',
-      x: tip.x,
-      y: tip.y - 8,
-      vx: 14,
-      vy: -26,
-      size: 10,
-      createdAt: now,
-      lifetime: 420,
-    });
-    if (this.tailPokeTimes.length >= 3) {
-      this.tailPokeTimes = [];
-      this.tailYowlStartAt = now;
-      catAudio.playTailFlick(true, () => {
-        const ts = this.clock.now();
-        this.tailYowlStartAt = ts;
-        this.wakeAction(ts);
-      });
-      this.triggerCrossDemo();
-    } else {
-      catAudio.playTailFlick(false);
-    }
-    this.wakeAction(now);
-  }
-
-  // ---- Flexible spine coordinate system (exact match to measured 0.3s -> 2.2s shear!) ----
-
-  private spinePoint(t: number, breath: number): Vec2 {
+  spinePoint(t: number, breath: number): Vec2 {
     // t in [0..1]: 0 = ear tips, 1 = seated base on desk
     const u = Math.max(0, Math.min(1, 1 - t)); // 0 at hips, 1 at head
     const shearCurve = u * u * (3 - 2 * u); // smoothstep from hips up to head!
     // Measured mouse-lean shift (-46px at head) + lively typing left-right body/head sway (+-25px)!
     const leanAmp = this.scene2d.keyboardLayout === '108' ? 76 : this.scene2d.keyboardLayout === '98' ? 62 : 46;
-    const scruffSwingX = this.scruffAmount * this.scruffSwing * 30 * Math.pow(Math.max(0, t - 0.14), 1.3);
-    const peekCalm = 1 - Math.max(0, Math.min(1, this.peekAmount));
+    const scruffSwingX = this.brain.scruffAmount * this.brain.scruffSwing * 30 * Math.pow(Math.max(0, t - 0.14), 1.3);
+    const peekCalm = 1 - Math.max(0, Math.min(1, this.brain.peekAmount));
     const leanX =
       (this.spineLean * leanAmp + this.typingSway * 25 + this.strikeRock * 10) * shearCurve * peekCalm +
       scruffSwingX;
     const swayDipY = Math.abs(this.typingSway) * 4.0 * shearCurve;
-    const sleepSinkY = this.sleepAmount * 16.5 * shearCurve;
+    const sleepSinkY = this.brain.sleepAmount * 16.5 * shearCurve;
     const squashDipY = this.squashSpring.x * 6.5 * shearCurve;
-    const dozeDropY = this.dozeNod * 15.5 * shearCurve;
-    const yawnLiftY = -(this.yawnAmount * 6.5 + this.tailYowlAmount * 3.8) * shearCurve;
-    const chinLiftY = -this.chinAmount * 7.5 * shearCurve;
+    const dozeDropY = this.brain.dozeNod * 15.5 * shearCurve;
+    const yawnLiftY = -(this.brain.yawnAmount * 6.5 + this.brain.tailYowlAmount * 3.8) * shearCurve;
+    const chinLiftY = -this.brain.chinAmount * 7.5 * shearCurve;
     // Stretch: head lifts slightly while lower chest bows gently forward; Scruff: lifts gently inside top headroom & stretches lower body!
     const stretchCurveY =
-      this.stretchAmount * (-9.5 * shearCurve + 8.5 * Math.sin(t * Math.PI));
-    const scruffLiftY = Math.min(1, this.scruffAmount) * (-14 + (t - 0.18) * 16);
+      this.brain.stretchAmount * (-9.5 * shearCurve + 8.5 * Math.sin(t * Math.PI));
+    const scruffLiftY = Math.min(1, this.brain.scruffAmount) * (-14 + (t - 0.18) * 16);
     const hunchY =
       (this.typingHunch * 13 + this.bodyBob * 3.2 + breath) * shearCurve +
       swayDipY +
@@ -2574,7 +1418,7 @@ export class KuroCatEngine extends PetRuntimeHost {
   private getLiveCurledPawPos(paw: PawState, breath: number): Vec2 {
     // Bent forearm elbow -> cute curled paw sitting near lower belly (matches 8.3s / 10.6s!)
     const sp = this.spinePoint(0.84, breath);
-    const bob = Math.sin(this.elapsed * 12 + (paw.side === 'left' ? 0 : Math.PI)) * (1.5 + this.typingEnergy * 2.0);
+    const bob = Math.sin(this.elapsed * 12 + (paw.side === 'left' ? 0 : Math.PI)) * (1.5 + this.brain.typingEnergy * 2.0);
     const xOff = paw.side === 'left' ? -24 : 24;
     return {
       x: sp.x + xOff,
@@ -2585,8 +1429,8 @@ export class KuroCatEngine extends PetRuntimeHost {
   // ---- Input event handlers ----
 
   public onKeyDown(vk: number, repeat: boolean, fromDirectClick = false): void {
-    if (this.privacyMode) {
-      if (!repeat) this.onPrivacyTyping();
+    if (this.brain.privacyMode) {
+      if (!repeat) this.brain.onPrivacyTyping();
       return;
     }
     const now = this.clock.now();
@@ -2595,10 +1439,10 @@ export class KuroCatEngine extends PetRuntimeHost {
     if (fromDirectClick && !repeat) {
       // User clicked a key directly on KuroCat's desktop keyboard: free the left paw from the mouse
       // so both paws and tail animate naturally just like real typing.
-      this.lastMouseMoveAt = -10000;
-      this.mouseLeftDown = false;
+      this.brain.lastMouseMoveAt = -10000;
+      this.brain.mouseLeftDown = false;
     }
-    this.wakeCat(now, repeat ? 'gentle' : 'abrupt');
+    this.brain.wakeCat(now, repeat ? 'gentle' : 'abrupt');
 
     const anim = this.scene2d.keyAnims.get(spec.id);
     if (anim) {
@@ -2608,28 +1452,28 @@ export class KuroCatEngine extends PetRuntimeHost {
     }
 
     if (repeat) {
-      this.lastAnyKeyAt = now;
-      const held = this.heldKeys.get(vk);
+      this.brain.lastAnyKeyAt = now;
+      const held = this.brain.heldKeys.get(vk);
       if (held) held.at = now;
       if (this.catTail.heldVks.has(vk)) {
-        this.catTailHeldAt.set(vk, now);
+        this.brain.catTailHeldAt.set(vk, now);
       }
       return;
     }
 
-    const prevAnyKeyAt = this.lastAnyKeyAt;
-    this.lastAnyKeyAt = now;
-    this.recentKeyTimes.push(now);
-    if (this.recentKeyTimes.length > 26) this.recentKeyTimes.shift();
+    const prevAnyKeyAt = this.brain.lastAnyKeyAt;
+    this.brain.lastAnyKeyAt = now;
+    this.brain.recentKeyTimes.push(now);
+    if (this.brain.recentKeyTimes.length > 26) this.brain.recentKeyTimes.shift();
 
     // Key mashing (4+ keys within 180ms) irritates the cat slightly!
     let burstCount = 0;
-    for (let i = this.recentKeyTimes.length - 1; i >= 0; i--) {
-      if (now - this.recentKeyTimes[i] <= 180) burstCount++;
+    for (let i = this.brain.recentKeyTimes.length - 1; i >= 0; i--) {
+      if (now - this.brain.recentKeyTimes[i] <= 180) burstCount++;
       else break;
     }
     if (burstCount >= 4) {
-      this.pokeAnnoy(0.32, now);
+      this.brain.pokeAnnoy(0.32, now);
     }
 
     this.bodyBob = Math.min(1.15, this.bodyBob + 0.65);
@@ -2637,7 +1481,7 @@ export class KuroCatEngine extends PetRuntimeHost {
     this.squashSpring.kick(1.85);
 
     const activelyMousing =
-      this.mouseLeftDown || this.mouseRightDown || now - this.lastMouseMoveAt < 320;
+      this.brain.mouseLeftDown || this.brain.mouseRightDown || now - this.brain.lastMouseMoveAt < 320;
     const rawKeyPt = this.scene2d.getKeyWorldCenter(spec);
     this.nameTag2d.onTypingImpulse(rawKeyPt.x < this.scene2d.kbCenterX ? -1 : 1);
     const useTail = this.shouldUseTailForKey(spec, rawKeyPt, activelyMousing, prevAnyKeyAt, now);
@@ -2688,7 +1532,7 @@ export class KuroCatEngine extends PetRuntimeHost {
       }
       this.catTail.active = true;
       this.catTail.heldVks.add(vk);
-      this.catTailHeldAt.set(vk, now);
+      this.brain.catTailHeldAt.set(vk, now);
       this.catTail.targetX = clampedTailPt.x;
       this.catTail.targetY = clampedTailPt.y;
       // Continuous typing keeps the tip planted on the keycaps: only a key that arrives after a real pause
@@ -2700,13 +1544,13 @@ export class KuroCatEngine extends PetRuntimeHost {
 
       // Subtle playful hip shift & rock as the tail pats the chosen key!
       const tailSideSign = clampedTailPt.x >= this.scene2d.catCenterX ? 1 : -1;
-      this.strikeRockVel += tailSideSign * (0.95 + this.typingEnergy * 0.65);
+      this.strikeRockVel += tailSideSign * (0.95 + this.brain.typingEnergy * 0.65);
       this.squashSpring.kick(0.95);
       this.headTiltSpring.kick(tailSideSign * 0.32);
       if (!activelyMousing) {
         this.typingSwayVel +=
           (keyBias * 1.15 + Math.cos(this.typingGroovePhase) * 0.75) *
-          (0.85 + this.typingEnergy * 0.35);
+          (0.85 + this.brain.typingEnergy * 0.35);
       }
 
       if (this.showKeyBubbles) {
@@ -2733,8 +1577,8 @@ export class KuroCatEngine extends PetRuntimeHost {
       if (activelyMousing) {
         chosen = this.rightPaw;
       } else {
-        this.lastSpacePaw = this.lastSpacePaw === 'left' ? 'right' : 'left';
-        chosen = this.lastSpacePaw === 'left' ? this.leftPaw : this.rightPaw;
+        this.brain.lastSpacePaw = this.brain.lastSpacePaw === 'left' ? 'right' : 'left';
+        chosen = this.brain.lastSpacePaw === 'left' ? this.leftPaw : this.rightPaw;
       }
       const spaceU = isCatFacing
         ? chosen.side === 'left'
@@ -2754,11 +1598,11 @@ export class KuroCatEngine extends PetRuntimeHost {
     }
 
     const sideSign = chosen.side === 'left' ? -1 : 1;
-    this.strikeRockVel += sideSign * (1.75 + this.typingEnergy * 1.25);
+    this.strikeRockVel += sideSign * (1.75 + this.brain.typingEnergy * 1.25);
     this.headTiltSpring.kick(sideSign * 0.42);
     if (!activelyMousing) {
       // Lively groove impulse: rocks head & upper body back and forth as the cat types!
-      this.typingSwayVel += (keyBias * 2.1 + Math.cos(this.typingGroovePhase) * 1.65) * (0.9 + this.typingEnergy * 0.45);
+      this.typingSwayVel += (keyBias * 2.1 + Math.cos(this.typingGroovePhase) * 1.65) * (0.9 + this.brain.typingEnergy * 0.45);
     }
 
     const prevShoulder = this.getLiveShoulder(chosen, 0);
@@ -2784,7 +1628,7 @@ export class KuroCatEngine extends PetRuntimeHost {
     chosen.pokeTime = 0;
     chosen.impactSquash = 0.85;
     chosen.lastActiveAt = now;
-    this.heldKeys.set(vk, {
+    this.brain.heldKeys.set(vk, {
       side: chosen.side,
       specId: spec.id,
       x: clampedTarget.x,
@@ -2808,20 +1652,20 @@ export class KuroCatEngine extends PetRuntimeHost {
 
   public onKeyUp(vk: number): void {
     this.dafeiyu.onKeyUp(vk);
-    this.heldKeys.delete(vk);
+    this.brain.heldKeys.delete(vk);
     if (this.catTail.heldVks.has(vk)) {
       this.catTail.heldVks.delete(vk);
-      this.catTailHeldAt.delete(vk);
+      this.brain.catTailHeldAt.delete(vk);
       if (this.catTail.heldVks.size === 0) {
         this.catTail.releaseAt = this.clock.now();
       }
     }
-    if (this.privacyMode) return;
+    if (this.brain.privacyMode) return;
     const spec = resolveKeyByVk(vk, this.scene2d.keyboardLayout);
     if (!spec) return;
     this.wakeAction();
     let stillHeldSameSpec = false;
-    for (const h of this.heldKeys.values()) {
+    for (const h of this.brain.heldKeys.values()) {
       if (h.specId === spec.id) {
         stillHeldSameSpec = true;
         break;
@@ -2835,43 +1679,43 @@ export class KuroCatEngine extends PetRuntimeHost {
 
   public onGlobalMouseMove(nx: number, ny: number): void {
     const now = this.clock.now();
-    const moveDelta = Math.hypot(nx - this.lastMouseNX, ny - this.lastMouseNY);
+    const moveDelta = Math.hypot(nx - this.brain.lastMouseNX, ny - this.brain.lastMouseNY);
 
     // Always capture full-screen cursor position for screen-center eye tracking even when desktop mouse is hidden
     if (!this.embedded) {
-      this.hasGlobalScreenCursor = true;
+      this.brain.hasGlobalScreenCursor = true;
     }
 
     // Ignore 0px synthetic repeats & tiny optical-sensor micro-jitter (~3-4px; ~7-8px when napping)
     // so the sleep countdown is never silently reset and a desk bump never wakes a sleeping cat!
-    const jitterThreshold = this.asleep || this.sleepAmount > 0.35 ? 0.006 : 0.0028;
+    const jitterThreshold = this.brain.asleep || this.brain.sleepAmount > 0.35 ? 0.006 : 0.0028;
     if (moveDelta < jitterThreshold) {
       return;
     }
 
-    this.lastMouseNX = nx;
-    this.lastMouseNY = ny;
-    this.lastCursorEyeAt = now;
+    this.brain.lastMouseNX = nx;
+    this.brain.lastMouseNY = ny;
+    this.brain.lastCursorEyeAt = now;
 
     if (!this.scene2d.mouseVisible && !this.scene2d.tabletActive) {
-      if (!(this.asleep && this.sleepAmount > 0.92)) {
+      if (!(this.brain.asleep && this.brain.sleepAmount > 0.92)) {
         this.wakeAmbient(now);
       }
       return;
     }
 
     // Ignore micro-jitter while actively typing so a tiny desk bump never hijacks the typing paw
-    const typingNow = now - this.lastAnyKeyAt < 500 || this.heldKeys.size > 0;
+    const typingNow = now - this.brain.lastAnyKeyAt < 500 || this.brain.heldKeys.size > 0;
     if (typingNow && moveDelta < 0.015) {
       return;
     }
 
     // Casual mouse travel uses ambient (~23 FPS) pacing unless it wakes a sleeping cat
     // or triggers laser-pointer Curious mode in update().
-    this.wakeCat(now, 'abrupt', false);
+    this.brain.wakeCat(now, 'abrupt', false);
     // On desktop, onGlobalMouseMove carries true full-screen 0..1 coords; on embedded web, window pointermove feeds onPointerSpeedSample directly
     if (!this.embedded) {
-      this.recordPointerSpeed(nx, ny, now);
+      this.brain.recordPointerSpeed(nx, ny, now);
     }
     if (this.scene2d.pad.enabled && !this.scene2d.tabletActive) {
       this.scene2d.pad.onPointerMove(nx, ny, now);
@@ -2880,7 +1724,7 @@ export class KuroCatEngine extends PetRuntimeHost {
     this.scene2d.mouseTargetOffsetY = (ny - 0.5) * (this.catBreed === 'dafeiyu' ? 11 : 18);
     this.scene2d.tabletTargetPenX = (Math.max(0, Math.min(1, nx)) - 0.5) * 2;
     this.scene2d.tabletTargetPenY = (Math.max(0, Math.min(1, ny)) - 0.5) * 2;
-    this.lastMouseMoveAt = now;
+    this.brain.lastMouseMoveAt = now;
 
     this.leftPaw.mode = 'mouse';
     this.leftPaw.lastActiveAt = now;
@@ -2890,27 +1734,27 @@ export class KuroCatEngine extends PetRuntimeHost {
     if (!this.scene2d.mouseVisible && !this.scene2d.tabletActive) return;
     if (this.scene2d.pad.enabled && !this.scene2d.tabletActive) this.scene2d.pad.press(point);
     const now = this.clock.now();
-    this.wakeCat(now, 'abrupt');
+    this.brain.wakeCat(now, 'abrupt');
     this.squashSpring.kick(1.2);
     if (button === 'left') {
-      this.mouseLeftDown = true;
-      this.mouseDownAt.left = now;
+      this.brain.mouseLeftDown = true;
+      this.brain.mouseDownAt.left = now;
       this.scene2d.mouseLeftPress = 1;
       this.scene2d.spawnMouseBadge('left', now);
     } else if (button === 'right') {
-      this.mouseRightDown = true;
-      this.mouseDownAt.right = now;
+      this.brain.mouseRightDown = true;
+      this.brain.mouseDownAt.right = now;
       this.scene2d.mouseRightPress = 1;
       this.scene2d.spawnMouseBadge('right', now);
     } else if (button === 'middle') {
-      this.mouseMiddleDown = true;
-      this.mouseDownAt.middle = now;
+      this.brain.mouseMiddleDown = true;
+      this.brain.mouseDownAt.middle = now;
       this.scene2d.mouseMiddlePress = 1;
       this.scene2d.spawnMouseBadge('middle', now);
     }
 
-    this.lastMouseMoveAt = now;
-    this.lastMouseClickAt = now;
+    this.brain.lastMouseMoveAt = now;
+    this.brain.lastMouseClickAt = now;
     this.dafeiyu.resetLeftHandForMouse();
     this.dafeiyu.onMouseAction(now);
     this.leftPaw.mode = 'mouse';
@@ -2922,14 +1766,14 @@ export class KuroCatEngine extends PetRuntimeHost {
     if (!this.scene2d.mouseVisible && !this.scene2d.tabletActive) return;
     this.wakeAction();
     if (button === 'left') {
-      this.mouseLeftDown = false;
-      this.mouseDownAt.left = 0;
+      this.brain.mouseLeftDown = false;
+      this.brain.mouseDownAt.left = 0;
     } else if (button === 'right') {
-      this.mouseRightDown = false;
-      this.mouseDownAt.right = 0;
+      this.brain.mouseRightDown = false;
+      this.brain.mouseDownAt.right = 0;
     } else if (button === 'middle') {
-      this.mouseMiddleDown = false;
-      this.mouseDownAt.middle = 0;
+      this.brain.mouseMiddleDown = false;
+      this.brain.mouseDownAt.middle = 0;
     }
   }
 
@@ -2939,30 +1783,18 @@ export class KuroCatEngine extends PetRuntimeHost {
     if (this.scene2d.pad.enabled && !this.scene2d.tabletActive && delta !== 0) {
       this.scene2d.pad.onScroll(delta, now);
     }
-    this.wakeCat(now, 'abrupt');
+    this.brain.wakeCat(now, 'abrupt');
     this.scene2d.mouseScrollFlash = 1;
-    this.lastMouseMoveAt = now;
-    this.lastMouseClickAt = now;
+    this.brain.lastMouseMoveAt = now;
+    this.brain.lastMouseClickAt = now;
     this.dafeiyu.resetLeftHandForMouse();
     this.dafeiyu.onMouseAction(now);
     this.leftPaw.mode = 'mouse';
     this.leftPaw.lastActiveAt = now;
   }
 
-  private resetPetStrokes(): void {
-    this.lastPetCursorX = null;
-    this.lastPetCursorY = null;
-    this.petAnchorX = null;
-    this.petAnchorY = null;
-    this.petStrokeDirX = 0;
-    this.petStrokeDirY = 0;
-    this.petStrokeTravel = 0;
-    this.petReverseTravel = 0;
-    this.petStrokeCount = 0;
-  }
-
-  private isCursorNearDafeiyuPeekHead(relX: number, relY: number): boolean {
-    if (this.catBreed !== 'dafeiyu' || this.peekAmount <= 0.35) return false;
+  isCursorNearDafeiyuPeekHead(relX: number, relY: number): boolean {
+    if (this.catBreed !== 'dafeiyu' || this.brain.peekAmount <= 0.35) return false;
     const { tx, ty, rot, pivotX, pivotY } = this.peekTransform;
     if (this.embedded) {
       // Embedded callers pass inverse-peekTransform logical coords via clientToLogical()
@@ -2995,568 +1827,35 @@ export class KuroCatEngine extends PetRuntimeHost {
     return this.hitTestCatZoneLogical(lx, ly) === 'head';
   }
 
-  public onWindowCursor(relX: number, relY: number, overCat: boolean, input: 'pointer' | 'touch' = 'pointer'): void {
-    const now = this.clock.now();
-    const cursorDelta = Math.hypot(relX - this.cursorRelX, relY - this.cursorRelY);
-    const hasPointerPosition = input === 'pointer';
-    const effectiveOverCat =
-      overCat || (hasPointerPosition && this.isCursorNearDafeiyuPeekHead(relX, relY));
-    if (
-      relX !== this.cursorRelX ||
-      relY !== this.cursorRelY ||
-      effectiveOverCat !== this.cursorOverCat ||
-      hasPointerPosition !== this.hasPointerPosition
-    ) {
-      // Ambient cursor gaze runs at ~23 FPS instead of forcing 60-120 FPS redraws;
-      // while deeply asleep with eyes closed and cursor outside the cat, skip waking entirely.
-      if (!(this.asleep && this.sleepAmount > 0.92 && !effectiveOverCat)) {
-        this.wakeAmbient(now);
-      }
-      if (cursorDelta > 0.0015) {
-        this.lastCursorEyeAt = now;
-      }
-    }
-    this.hasPointerPosition = hasPointerPosition;
-    this.cursorRelX = relX;
-    this.cursorRelY = relY;
-    this.cursorOverCat = effectiveOverCat;
-
-    if (effectiveOverCat && !this.mouseLeftDown && !this.mouseRightDown && now >= this.boopUntil) {
-      const now = this.clock.now();
-      const px = relX * this.scene2d.logicalW;
-      const py = relY * this.scene2d.logicalH;
-      if (this.lastPetCursorX !== null && this.lastPetCursorY !== null) {
-        const dx = px - this.lastPetCursorX;
-        const dy = py - this.lastPetCursorY;
-        const dist = Math.hypot(dx, dy);
-        if (dist > 1.5 && dist < 80) {
-          this.lastPetMoveAt = now;
-          const MIN_STROKE_PX = 14;
-          const REQUIRED_STROKES = 2;
-
-          if (this.petAnchorX === null || this.petAnchorY === null) {
-            this.petAnchorX = this.lastPetCursorX;
-            this.petAnchorY = this.lastPetCursorY;
-          }
-
-          if (this.petStrokeDirX === 0 && this.petStrokeDirY === 0) {
-            const vx = px - this.petAnchorX;
-            const vy = py - this.petAnchorY;
-            const segLen = Math.hypot(vx, vy);
-            if (segLen >= MIN_STROKE_PX) {
-              this.petStrokeDirX = vx / segLen;
-              this.petStrokeDirY = vy / segLen;
-              this.petStrokeTravel = segLen;
-              this.petReverseTravel = 0;
-            }
-          } else {
-            const ux = dx / dist;
-            const uy = dy / dist;
-            const dot = ux * this.petStrokeDirX + uy * this.petStrokeDirY;
-            if (dot >= 0.35) {
-              // Continuing along the same straight pass across the cat
-              this.petStrokeTravel += dist;
-              this.petReverseTravel = Math.max(0, this.petReverseTravel - dist * 0.5);
-            } else {
-              // Reversing or curving (back-and-forth petting / circular rub)
-              this.petReverseTravel += dist;
-              if (this.petStrokeTravel >= MIN_STROKE_PX && this.petReverseTravel >= MIN_STROKE_PX) {
-                this.petStrokeCount += 1;
-                this.petStrokeDirX = ux;
-                this.petStrokeDirY = uy;
-                this.petStrokeTravel = this.petReverseTravel;
-                this.petReverseTravel = 0;
-                this.petAnchorX = this.lastPetCursorX;
-                this.petAnchorY = this.lastPetCursorY;
-              }
-            }
-          }
-
-          // Only unlock petting energy & purring after intentional back-and-forth / circular strokes (Fixes #13)
-          if (this.petStrokeCount >= REQUIRED_STROKES) {
-            const zone = this.hitTestCatZoneLogical(px, py);
-            if (zone === 'chin') {
-              this.chinScratchEnergy = Math.min(1.4, this.chinScratchEnergy + dist * 0.018);
-              this.nextHeartAt = Math.min(this.nextHeartAt, now + 180);
-              this.onInteractionSync?.({ kind: 'pet', zone: 'chin' });
-            } else {
-              this.petEnergy = Math.min(1, this.petEnergy + dist * 0.015);
-              if (this.petEnergy > 0.55) {
-                this.hadHeartyPet = true;
-              }
-              this.onInteractionSync?.({ kind: 'pet', zone: 'head' });
-            }
-            this.wakeCat(now, 'gentle');
-            this.wakeAt = -10000;
-            this.isCross = false;
-            this.annoy = 0;
-          }
-        }
-      } else {
-        this.petAnchorX = px;
-        this.petAnchorY = py;
-      }
-      this.lastPetCursorX = px;
-      this.lastPetCursorY = py;
-    } else {
-      this.resetPetStrokes();
-    }
-  }
-
-  // ---- Keyboard projection ----
-
   private update(dt: number, now: number): void {
     this.elapsed += dt;
 
-    // Cross-platform lost-MouseUp safety fallback (Fixes #4 on macOS/Linux/web; Windows also reconciles via GetAsyncKeyState)
-    const MOUSE_STUCK_FALLBACK_MS = 10_000;
-    const lastMouseActivity = Math.max(this.lastMouseMoveAt, this.lastMouseClickAt);
-    if (
-      this.mouseLeftDown &&
-      now - Math.max(lastMouseActivity, this.mouseDownAt.left) > MOUSE_STUCK_FALLBACK_MS
-    ) {
-      this.mouseLeftDown = false;
-      this.mouseDownAt.left = 0;
-    }
-    if (
-      this.mouseRightDown &&
-      now - Math.max(lastMouseActivity, this.mouseDownAt.right) > MOUSE_STUCK_FALLBACK_MS
-    ) {
-      this.mouseRightDown = false;
-      this.mouseDownAt.right = 0;
-    }
-    if (
-      this.mouseMiddleDown &&
-      now - Math.max(lastMouseActivity, this.mouseDownAt.middle) > MOUSE_STUCK_FALLBACK_MS
-    ) {
-      this.mouseMiddleDown = false;
-      this.mouseDownAt.middle = 0;
-    }
-
-    // Cross-platform lost-KeyUp safety fallback (Fixes #3)
-    const KEY_HOLD_STALE_MS = 15_000;
-    for (const [vk, held] of this.heldKeys) {
-      if (now - held.at > KEY_HOLD_STALE_MS) {
-        this.heldKeys.delete(vk);
-        const anim = this.scene2d.keyAnims.get(held.specId);
-        if (anim) anim.pressed = false;
-      }
-    }
-    for (const [vk, heldAt] of this.catTailHeldAt) {
-      if (now - heldAt > KEY_HOLD_STALE_MS) {
-        this.catTailHeldAt.delete(vk);
-        this.catTail.heldVks.delete(vk);
-        if (this.catTail.heldVks.size === 0) {
-          this.catTail.releaseAt = now;
-        }
-      }
-    }
-
-    if (this.petStrokeCount > 0 && now - this.lastPetMoveAt > 2200) {
-      this.resetPetStrokes();
-    }
+    this.brain.stepInputSafety(now);
 
     this.scene2d.updateMouseAnim(dt, now);
 
-    while (this.recentKeyTimes.length > 0 && now - this.recentKeyTimes[0] > 950) {
-      this.recentKeyTimes.shift();
-    }
-    const targetTypingEnergy = Math.min(1, this.recentKeyTimes.length / 7);
-    this.typingEnergy += (targetTypingEnergy - this.typingEnergy) * (1 - Math.exp(-9 * dt));
-
-    const isTypingRecently =
-      now - this.lastAnyKeyAt < 650 ||
-      this.heldKeys.size > 0 ||
-      this.catTail.heldVks.size > 0;
-    const isCatMode = this.catBreed !== 'dafeiyu';
-
-    // 1) Alive cat emotional states: sleep (loaf + Zzz), curious (laser-pointer eyes), annoy -> cross (airplane ears + tail desk-thump),
-    //    rich idle vignettes (doze, yawn, stretch, groom, knead), scruffed drag, boop, chin scratch & tail poke!
-    const previewWanted = !this.privacyMode && this.peekPreviewEdge !== 'none';
-    const scruffWanted = isCatMode && !this.privacyMode && !previewWanted && (this.isDragging || now < this.scruffDemoUntil);
-    const peekWanted = !this.privacyMode && (previewWanted || (this.peekEdge !== 'none' && !scruffWanted));
-    const peekGoal = previewWanted ? 0.90 : peekWanted ? 1.0 : 0.0;
-    this.peekAmount = Math.max(0, Math.min(1.06, this.peekSpring.step(peekGoal, dt)));
-    const peekClamped = Math.min(1, this.peekAmount);
-    const peekHoverWanted = (peekWanted && this.cursorOverCat) || previewWanted ? 1 : 0;
-    this.peekHover = Math.max(0, Math.min(1, this.peekHoverSpring.step(peekHoverWanted, dt)));
-    this.peekTransform = this.computePeekTransform2D();
-    const wasScruffDemo = !this.isDragging && this.scruffDemoUntil > 0 && now >= this.scruffDemoUntil;
-    if (wasScruffDemo) {
-      this.scruffDemoUntil = -10000;
-      if (this.scruffAmount > 0.25) {
-        this.onScruffLand(now);
-      }
-    }
-    this.scruffAmount = Math.max(0, Math.min(1.12, this.scruffSpring.step(scruffWanted ? 1 : 0, dt)));
-    const scruffClamped = Math.min(1, this.scruffAmount);
-    const scruffTargetSwing = scruffWanted
-      ? Math.max(-2.0, Math.min(2.0, -this.scruffDragVelX * 1.05 + Math.sin(this.elapsed * 3.9) * (now < this.scruffDemoUntil ? 1.05 : 0.44)))
-      : 0;
-    this.scruffSwing = Math.max(-2.2, Math.min(2.2, this.scruffSwingSpring.step(scruffTargetSwing, dt)));
-    this.scruffDragVelX *= Math.exp(-5.5 * dt);
-
-    // Scruff-shake dizzy state (spinning spiral eyes + drunken sway + orbiting stars + recovery head-shake!)
-    const dizzyActive = isCatMode && !this.privacyMode && now < this.dizzyUntil;
-    this.dizzyAmount += ((dizzyActive ? 1 : 0) - this.dizzyAmount) * (1 - Math.exp(-(dizzyActive ? 14 : 5.5) * dt));
-    if (this.dizzyAmount < 0.004 && !dizzyActive) this.dizzyAmount = 0;
-    if (this.dizzyAmount > 0.004) {
-      this.dizzyPhase = (this.dizzyPhase + dt * (7.2 + this.dizzyAmount * 3.6 + Math.abs(this.scruffSwing) * 2.1)) % (Math.PI * 2);
-      this.dizzyWobblePhase = (this.dizzyWobblePhase + dt * 4.4) % (Math.PI * 2);
-      this.dizzyStarPhase = (this.dizzyStarPhase + dt * 3.4) % (Math.PI * 2);
-    }
-
-    // Nose Boop cross-eyed recoil + tiny kitten sneeze puff
-    const boopActive = isCatMode && !this.privacyMode && !scruffWanted && now < this.boopUntil;
-    const boopElapsed = boopActive ? (now - this.boopStartAt) / 1000 : -1;
-    const targetBoop = boopActive ? 1 : 0;
-    this.boopAmount += (targetBoop - this.boopAmount) * (1 - Math.exp(-(boopActive ? 18 : 8) * dt));
-    if (this.boopAmount < 0.004 && !boopActive) this.boopAmount = 0;
-    this.boopCrossEye =
-      boopActive && boopElapsed >= 0 && boopElapsed < 1.62
-        ? Math.sin(Math.min(1, boopElapsed / 0.08) * (Math.PI * 0.5)) * (1 - Math.max(0, (boopElapsed - 1.18) / 0.44))
-        : 0;
-    if (boopActive && boopElapsed >= 0.42 && !this.boopSneezeFired) {
-      this.boopSneezeFired = true;
-      this.squashSpring.kick(2.6);
-      const headPt = this.spinePoint(0.24, 0);
-      for (const s of [-1, 0, 1] as const) {
-        this.fxParticles.push({
-          kind: 'sneeze',
-          x: headPt.x + this.faceTurnX * 0.7 + s * 7,
-          y: headPt.y + 14,
-          vx: s * 46 + (this.rng.next() - 0.5) * 14,
-          vy: 12 + this.rng.next() * 14,
-          size: 7.5 - Math.abs(s) * 1.4,
-          createdAt: now,
-          lifetime: 380,
-        });
-      }
-    }
-    this.boopShake =
-      boopActive && boopElapsed >= 0.42 && boopElapsed < 0.84
-        ? Math.sin((boopElapsed - 0.42) * 44) * 0.20 * (1 - (boopElapsed - 0.42) / 0.42)
-        : 0;
-
-    // Chin scratch energy + warm floating hearts
-    this.chinScratchEnergy = Math.max(
-      0,
-      this.chinScratchEnergy - dt * (this.cursorOverCat ? 0.20 : 0.95),
-    );
-    const chinActive = isCatMode && !this.privacyMode && !this.isCross && !scruffWanted && this.chinScratchEnergy > 0.22;
-    this.chinAmount += ((chinActive ? 1 : 0) - this.chinAmount) * (1 - Math.exp(-10 * dt));
-    if (this.chinAmount < 0.004 && !chinActive) this.chinAmount = 0;
-    if (chinActive && this.chinAmount > 0.42 && now >= this.nextHeartAt) {
-      this.nextHeartAt = now + 440 + this.rng.next() * 240;
-      const headPt = this.spinePoint(0.24, 0);
-      const side = this.rng.next() < 0.5 ? -1 : 1;
-      this.fxParticles.push({
-        kind: 'heart',
-        x: headPt.x + side * (36 + this.rng.next() * 14),
-        y: headPt.y + 4 + this.rng.next() * 10,
-        vx: side * 8,
-        vy: -32 - this.rng.next() * 12,
-        size: 12 + this.rng.next() * 3,
-        createdAt: now,
-        lifetime: 1450,
-      });
-    }
-
-    // Tail poke recoil + suspicious side glance + synced "老吴~" angry yowl mouth envelope
-    this.tailRecoil = Math.max(0, Math.min(1.2, this.tailRecoilSpring.step(0, dt)));
-    const tailGlanceNow = isCatMode && !this.privacyMode && !this.isCross && !scruffWanted && now < this.tailGlanceUntil;
-    this.tailGlanceAmount += ((tailGlanceNow ? 1 : 0) - this.tailGlanceAmount) * (1 - Math.exp(-12 * dt));
-    if (this.tailGlanceAmount < 0.004 && !tailGlanceNow) this.tailGlanceAmount = 0;
-    const tailYowlSample =
-      isCatMode && !this.privacyMode && !scruffWanted && !boopActive && !dizzyActive
-        ? sampleTailYowlMouth((now - this.tailYowlStartAt) / 1000)
-        : { open: 0, width: 1 };
-    this.tailYowlAmount += (tailYowlSample.open - this.tailYowlAmount) * (1 - Math.exp(-38 * dt));
-    if (this.tailYowlAmount < 0.004 && tailYowlSample.open <= 0) this.tailYowlAmount = 0;
-    this.tailYowlWidth += (tailYowlSample.width - this.tailYowlWidth) * (1 - Math.exp(-28 * dt));
-
-    // Interactive "喂猫条" (Churu squeeze-tube treat) 2D state machine
-    this.updateTreatState2D(dt, now);
-
-    const sleepAfterMs = this.embedded ? 20_000 : 28_000;
-    const idleMs = now - this.lastInputAt;
-    const blockingSleep =
-      scruffWanted ||
-      dizzyActive ||
-      peekWanted ||
-      boopActive ||
-      chinActive ||
-      this.treatActive ||
-      this.petEnergy >= 0.15 ||
-      (this.scene2d.pad.enabled && this.scene2d.pad.points.length > 0) ||
-      (this.idleAct !== null && ['doze', 'yawn', 'stretch', 'groom', 'knead'].includes(this.idleAct.kind));
-    if (isCatMode && !this.privacyMode && !this.asleep && !blockingSleep && idleMs > sleepAfterMs) {
-      this.asleep = true;
-      this.isCross = false;
-      this.idleAct = null;
-      this.nextZAt = now + 900;
-    }
-    const wantSleep = isCatMode && this.asleep && !this.privacyMode && !scruffWanted ? 1 : 0;
-    this.sleepAmount += (wantSleep - this.sleepAmount) * (1 - Math.exp(-(wantSleep ? 1.5 : 6.5) * dt));
-    if (this.sleepAmount < 0.002 && !wantSleep) this.sleepAmount = 0;
-
-    // Phase-integrated breath & tail drift oscillators: varying frequency smoothly NEVER chirps or jitters after long uptime!
-    const breathFreq = 2.1 - this.sleepAmount * 0.95;
-    this.breathPhase = (this.breathPhase + dt * breathFreq) % (Math.PI * 2);
-    const tailDriftFreq = 0.9 + this.typingEnergy * 1.4 + (this.treatActive ? 2.1 : 0);
-    this.tailDriftPhase = (this.tailDriftPhase + dt * tailDriftFreq) % (Math.PI * 2);
-
-    // Fast pointer speed over last 220ms triggers Curious (laser-pointer big round eyes!)
-    // Never false-trigger Curious while grumpy (isCross), scruffed, booped or actively typing!
-    while (this.pointerSamples.length > 0 && now - this.pointerSamples[0].t > 220) {
-      this.pointerSamples.shift();
-    }
-    const pointerSpeed =
-      this.pointerSamples.reduce((acc, s) => acc + s.dist, 0) / 0.22;
-    const canTriggerCurious =
-      isCatMode &&
-      !this.asleep &&
-      !this.privacyMode &&
-      !this.isCross &&
-      !scruffWanted &&
-      !boopActive &&
-      !chinActive &&
-      now - this.lastAnyKeyAt > 900;
-    if (canTriggerCurious && this.pointerSamples.length >= 4 && pointerSpeed > 0.92) {
-      this.curiousUntil = Math.max(this.curiousUntil, now + 2200);
-    }
-    const curiousNow =
-      isCatMode &&
-      !this.asleep &&
-      !this.privacyMode &&
-      !this.isCross &&
-      !scruffWanted &&
-      !boopActive &&
-      (now < this.curiousUntil || (this.treatActive && (this.treatPhase === 'tracking' || this.treatPhase === 'approach')));
-    this.curiousAmount = Math.max(0, Math.min(1.2, this.curiousSpring.step(curiousNow ? 1 : 0, dt)));
-    const curiousClamped = Math.min(1, this.curiousAmount);
-
-    // Annoyance accumulates from sustained furious typing (>8.5 CPS) or key mashing (in onKeyDown), cools down after 2.2s quiet
-    if (isCatMode && !this.privacyMode && !this.asleep && !scruffWanted) {
-      const cps = this.recentKeyTimes.length / 0.95;
-      if (cps > 8.5) {
-        this.pokeAnnoy((cps - 8.5) * 0.055 * dt, now);
-      } else if (this.isCross && now - this.lastAnyKeyAt < 900 && this.recentKeyTimes.length >= 4) {
-        // Keep grumpy mood alive while user continues typing continuously
-        this.lastPokeAt = now;
-      }
-      if (now - this.lastPokeAt > 2200) {
-        this.annoy = Math.max(0, this.annoy - 0.15 * dt);
-      }
-      if (!this.isCross && this.annoy >= 0.62) {
-        this.isCross = true;
-        this.crossSince = now;
-        this.crossHuffDir = this.cursorRelX >= 0.5 ? -1 : 1;
-        this.thumpPhase = 0;
-        this.curiousUntil = -10000;
-        this.idleAct = null;
-      } else if (this.isCross && this.annoy < 0.26 && now - this.crossSince > 3200) {
-        this.isCross = false;
-      }
-    } else {
-      this.isCross = false;
-      this.annoy = Math.max(0, this.annoy - 0.35 * dt);
-    }
-    // Moving the mouse never cancels grumpy mode; only cooling down naturally (or demo button) clears it
-    const crossTarget = this.isCross ? 1 : 0;
-    this.crossAmount = Math.max(0, Math.min(1, this.crossSpring.step(crossTarget, dt)));
-
-    // Track hearty petting end -> naturally rewards user with cozy biscuit kneading!
-    if (this.hadHeartyPet && this.petEnergy < 0.14 && this.petEndedAt < now - 8000) {
-      this.petEndedAt = now;
-    }
-
-    // Idle fidgets & feline life vignettes (tilt, ear, slowBlink, look, tail + doze, yawn, stretch, groom, knead!)
-    if (this.idleAct && now > this.idleAct.t0 + this.idleAct.dur) {
-      this.idleAct = null;
-    }
-    if (
-      isCatMode &&
-      !this.idleAct &&
-      !this.asleep &&
-      !this.privacyMode &&
-      !scruffWanted &&
-      !peekWanted &&
-      !boopActive &&
-      !chinActive &&
-      !this.treatActive &&
-      this.petEnergy < 0.15 &&
-      !this.isCross &&
-      !curiousNow
-    ) {
-      const hour = this.clock.wallHour();
-      const isLateNight = hour >= 23 || hour < 5;
-      const dozeStartMs = this.embedded ? 13_500 : isLateNight ? 16_000 : 20_500;
-      const yawnStartMs = this.embedded ? 10_000 : isLateNight ? 11_500 : 14_500;
-
-      if (this.hadHeartyPet && now - this.petEndedAt > 1200 && now - this.petEndedAt < 6000) {
-        this.hadHeartyPet = false;
-        this.idleAct = { kind: 'knead', t0: now, dur: 3800, side: 1 };
-        this.kneadPhase = 0;
-        this.nextIdleActAt = now + 5600;
-        this.wakeAmbient(now);
-      } else if (!this.dozeDoneThisIdle && idleMs > dozeStartMs && idleMs < sleepAfterMs - 1500) {
-        this.dozeDoneThisIdle = true;
-        this.dozeJoltFired = false;
-        this.idleAct = { kind: 'doze', t0: now, dur: 3500, side: this.rng.next() < 0.5 ? -1 : 1 };
-        this.nextIdleActAt = now + 4800;
-        this.wakeAmbient(now);
-      } else if (!this.yawnDoneThisIdle && idleMs > yawnStartMs && idleMs < dozeStartMs) {
-        this.yawnDoneThisIdle = true;
-        this.idleAct = { kind: 'yawn', t0: now, dur: 2500, side: this.rng.next() < 0.5 ? -1 : 1 };
-        this.nextIdleActAt = now + 4200;
-        this.wakeAmbient(now);
-      } else if (now >= this.nextIdleActAt && idleMs > 2600) {
-        const pool: IdleFidget['kind'][] =
-          idleMs > 7500
-            ? ['tilt', 'ear', 'slowBlink', 'look', 'tail', 'groom', 'groom', 'stretch', 'knead', 'yawn']
-            : ['tilt', 'tilt', 'ear', 'slowBlink', 'look', 'tail'];
-        const kind = pool[Math.floor(this.rng.next() * pool.length)];
-        const durMap: Record<IdleFidget['kind'], number> = {
-          tilt: 1900,
-          ear: 460,
-          slowBlink: 1450,
-          look: 2100,
-          tail: 1100,
-          doze: 3500,
-          yawn: 2500,
-          stretch: 2700,
-          groom: 3400,
-          knead: 3800,
-        };
-        this.dozeJoltFired = false;
-        this.groomSparkleSpawned = false;
-        this.kneadPhase = 0;
-        this.idleAct = {
-          kind,
-          t0: now,
-          dur: durMap[kind],
-          side: this.rng.next() < 0.5 ? -1 : 1,
-        };
-        this.nextIdleActAt = now + durMap[kind] + 3200 + this.rng.next() * 4400;
-        this.wakeAmbient(now);
-      }
-    }
-    const act = this.idleAct;
-    const actU = act ? Math.max(0, Math.min(1, (now - act.t0) / act.dur)) : 0;
+    const frame = this.brain.step(dt, now);
+    const { isCatMode, isTypingRecently, scruffWanted, peekWanted, curiousNow } = frame.gates;
+    const { peekClamped, scruffClamped, curiousClamped } = frame.gates;
+    const { act, actU, actEnv, groomHeadBob, groomHeadTilt, dozeTilt } = frame.vignette;
     const smoothstep = (a: number, b: number, x: number) => {
       const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
       return t * t * (3 - 2 * t);
     };
-    const actEnv = act ? smoothstep(0, 0.25, actU) * (1 - smoothstep(0.7, 1, actU)) : 0;
-
-    // Drive rich idle vignette continuous envelopes
-    let targetDozeLid = 0;
-    let targetDozeNod = 0;
-    let targetYawn = 0;
-    let targetStretch = 0;
-    let targetGroom = 0;
-    let targetGroomLick = 0;
-    let targetEarPressL = 0;
-    let targetEarPressR = 0;
-    let targetKnead = 0;
-    let groomHeadBob = 0;
-    let groomHeadTilt = 0;
-    let dozeTilt = 0;
-
-    if (act && act.kind === 'doze') {
-      if (actU < 0.54) {
-        const p = actU / 0.54;
-        // Two sleepy head-dips getting heavier before snapping awake!
-        const dipWave = p < 0.42 ? Math.sin((p / 0.42) * Math.PI) * 0.45 : smoothstep(0.38, 1.0, p);
-        targetDozeLid = Math.min(0.86, 0.25 + dipWave * 0.65);
-        targetDozeNod = dipWave;
-        dozeTilt = act.side * 0.14 * dipWave;
-      } else {
-        if (!this.dozeJoltFired) {
-          this.dozeJoltFired = true;
-          this.squashSpring.kick(-2.2);
-          this.headTiltSpring.kick(-act.side * 1.6);
-          this.earPerkSpring.kick(2.6);
-          this.earTwitchLeft = 1;
-          this.earTwitchRight = 1;
-        }
-        const post = (actU - 0.54) / 0.46;
-        // Wide awake startled glance left/right, then soft sleepy blink at end
-        targetDozeLid = post > 0.72 ? Math.sin(((post - 0.72) / 0.28) * Math.PI) * 0.75 : 0;
-        targetDozeNod = -0.18 * (1 - smoothstep(0, 0.35, post));
-        dozeTilt = -act.side * 0.12 * Math.sin(Math.min(1, post / 0.55) * Math.PI);
-      }
-    } else if (act && act.kind === 'yawn') {
-      targetYawn = smoothstep(0.06, 0.34, actU) * (1 - smoothstep(0.68, 0.94, actU));
-      if (actU > 0.82 && actU < 0.96) {
-        // Cute tiny post-yawn satisfaction shiver
-        dozeTilt = Math.sin((actU - 0.82) * 58) * 0.08 * (1 - (actU - 0.82) / 0.14);
-      }
-    } else if (act && act.kind === 'stretch') {
-      targetStretch = smoothstep(0.06, 0.28, actU) * (1 - smoothstep(0.74, 0.96, actU));
-    } else if (act && act.kind === 'groom') {
-      targetGroom = smoothstep(0.0, 0.14, actU) * (1 - smoothstep(0.86, 1.0, actU));
-      if (actU >= 0.12 && actU < 0.44) {
-        // 2 rhythmic paw licks
-        const lp = ((actU - 0.12) / 0.32) * 2;
-        const beat = Math.sin((lp % 1) * Math.PI);
-        targetGroomLick = beat;
-        groomHeadBob = beat * 0.45;
-        groomHeadTilt = act.side * 0.13;
-      } else if (actU >= 0.44 && actU < 0.84) {
-        // 2 sweeping face-wash wipes pressing the same-side ear softly down!
-        const wp = ((actU - 0.44) / 0.40) * 2;
-        const frac = wp % 1;
-        const earContact = Math.sin(smoothstep(0.18, 0.78, frac) * Math.PI);
-        if (act.side < 0) targetEarPressL = earContact;
-        else targetEarPressR = earContact;
-        groomHeadTilt = act.side * (-0.10 + Math.sin(frac * Math.PI) * 0.18);
-      } else if (actU >= 0.84 && !this.groomSparkleSpawned) {
-        this.groomSparkleSpawned = true;
-        const headPt = this.spinePoint(0.24, 0);
-        for (const k of [0, 1]) {
-          this.fxParticles.push({
-            kind: 'sparkle',
-            x: headPt.x + act.side * (34 + k * 14),
-            y: headPt.y - 10 + k * 16,
-            vx: act.side * (10 + k * 6),
-            vy: -18 - k * 8,
-            size: 10 - k * 2,
-            createdAt: now,
-            lifetime: 640,
-          });
-        }
-      }
-    } else if (act && act.kind === 'knead') {
-      targetKnead = smoothstep(0.0, 0.14, actU) * (1 - smoothstep(0.84, 1.0, actU));
-      this.kneadPhase += dt * 4.4;
-    }
-
-    const vigLerp = 1 - Math.exp(-12 * dt);
-    this.dozeLidClose += (targetDozeLid - this.dozeLidClose) * vigLerp;
-    this.dozeNod += (targetDozeNod - this.dozeNod) * (1 - Math.exp(-9 * dt));
-    this.yawnAmount += (targetYawn - this.yawnAmount) * vigLerp;
-    this.stretchAmount += (targetStretch - this.stretchAmount) * (1 - Math.exp(-8 * dt));
-    this.groomAmount += (targetGroom - this.groomAmount) * vigLerp;
-    this.groomLickAmount += (targetGroomLick - this.groomLickAmount) * (1 - Math.exp(-18 * dt));
-    this.groomEarPressLeft += (targetEarPressL - this.groomEarPressLeft) * (1 - Math.exp(-16 * dt));
-    this.groomEarPressRight += (targetEarPressR - this.groomEarPressRight) * (1 - Math.exp(-16 * dt));
-    this.kneadAmount += (targetKnead - this.kneadAmount) * (1 - Math.exp(-9 * dt));
 
     // 2) Staggered 240Hz spring posture (body & hunch follow a beat behind head & eyes!)
     const peekCalm = 1 - peekClamped;
     const targetHunch = scruffClamped > 0.1 || peekWanted
       ? 0
       : isTypingRecently
-        ? 0.45 + this.typingEnergy * 0.55
-        : curiousClamped * 0.28 + groomHeadBob * 0.52 + this.kneadAmount * 0.24;
+        ? 0.45 + this.brain.typingEnergy * 0.55
+        : curiousClamped * 0.28 + groomHeadBob * 0.52 + this.brain.kneadAmount * 0.24;
     this.typingHunch = Math.max(0, Math.min(1.2, this.hunchSpring.step(targetHunch * peekCalm, dt)));
     this.squashSpring.step(
-      (this.sleepAmount * 0.35 -
+      (this.brain.sleepAmount * 0.35 -
         curiousClamped * 0.25 -
-        this.yawnAmount * 0.30 -
-        this.stretchAmount * 0.38 -
+        this.brain.yawnAmount * 0.30 -
+        this.brain.stretchAmount * 0.38 -
         scruffClamped * 0.28) *
         peekCalm,
       dt,
@@ -3572,10 +1871,10 @@ export class KuroCatEngine extends PetRuntimeHost {
     // Playful left-right body & head groove sway during pure typing (damped cleanly while peeking so head stays centered between paws!)
     const pureTypingActive = !peekWanted && isTypingRecently && this.leftPaw.mode !== 'mouse';
     if (pureTypingActive) {
-      this.typingGroovePhase += dt * (4.8 + this.typingEnergy * 5.2);
+      this.typingGroovePhase += dt * (4.8 + this.brain.typingEnergy * 5.2);
     }
-    const grooveWave = Math.sin(this.typingGroovePhase) * (0.58 + this.typingEnergy * 0.44);
-    const kneadSway = this.kneadAmount > 0.05 ? Math.sin(this.kneadPhase) * 0.22 * this.kneadAmount : 0;
+    const grooveWave = Math.sin(this.typingGroovePhase) * (0.58 + this.brain.typingEnergy * 0.44);
+    const kneadSway = this.brain.kneadAmount > 0.05 ? Math.sin(this.brain.kneadPhase) * 0.22 * this.brain.kneadAmount : 0;
     const targetTypingSway = peekWanted
       ? 0
       : pureTypingActive
@@ -3603,26 +1902,9 @@ export class KuroCatEngine extends PetRuntimeHost {
     // Screen-center gaze basis on desktop (prevents cats parked in a screen corner from
     // permanently rolling their eyes toward the opposite corner!), smoothly blending into local
     // window eye contact whenever the cursor approaches or hovers over the pet itself.
-    const eyeRefRelX = this.scene2d.catCenterX / this.scene2d.logicalW;
-    const eyeRefRelY = (this.scene2d.catTopY + 0.24 * this.scene2d.catHeight) / this.scene2d.logicalH;
-    const localDx = this.cursorRelX - eyeRefRelX;
-    const localDy = this.cursorRelY - eyeRefRelY;
-    const localGx = Math.tanh(localDx * 2.15);
-    const localGy = Math.tanh(localDy * 2.05);
-    let gx = localGx;
-    let gy = localGy;
-    if (this.eyeGazeMode === 'screen' && this.hasGlobalScreenCursor && !this.embedded) {
-      const screenDx = Math.max(-1, Math.min(1, (this.lastMouseNX - 0.5) * 2));
-      const screenDy = Math.max(-1, Math.min(1, (this.lastMouseNY - 0.5) * 2));
-      const screenGx = Math.tanh(screenDx * 1.15);
-      const screenGy = Math.tanh(screenDy * (screenDy < 0 ? 0.85 : 1.05));
-      const localDist = Math.hypot(localDx, localDy);
-      const localBlend = this.cursorOverCat ? 1 : 1 - smoothstep(0.38, 0.82, localDist);
-      gx = screenGx * (1 - localBlend) + localGx * localBlend;
-      gy = screenGy * (1 - localBlend) + localGy * localBlend;
-    }
+    const { gx, gy } = this.brain.gazeBasis();
 
-    const wakeElapsed = (now - this.wakeAt) / 1000;
+    const wakeElapsed = (now - this.brain.wakeAt) / 1000;
     const wakeShake =
       wakeElapsed >= 0 && wakeElapsed < 0.55
         ? Math.sin(wakeElapsed * 36) * 0.18 * (1 - wakeElapsed / 0.55)
@@ -3630,22 +1912,22 @@ export class KuroCatEngine extends PetRuntimeHost {
     const fidgetTilt = act && act.kind === 'tilt' ? act.side * 0.19 * actEnv : 0;
     // Continuous smooth head cock when curious (never snaps left/right across dx=0!)
     const curiousCock = curiousClamped * 0.16 * gx;
-    const sleepTilt = this.sleepAmount * 0.08;
-    const chinSway = this.chinAmount > 0.05 ? Math.sin(this.elapsed * 3.4) * 0.10 * this.chinAmount : 0;
-    const scruffTilt = -scruffClamped * this.scruffSwing * 0.16;
-    const dizzyPost = this.dizzyAmount * (1 - scruffClamped * 0.55);
+    const sleepTilt = this.brain.sleepAmount * 0.08;
+    const chinSway = this.brain.chinAmount > 0.05 ? Math.sin(this.elapsed * 3.4) * 0.10 * this.brain.chinAmount : 0;
+    const scruffTilt = -scruffClamped * this.brain.scruffSwing * 0.16;
+    const dizzyPost = this.brain.dizzyAmount * (1 - scruffClamped * 0.55);
     const dizzySway = dizzyPost > 0.01 ? Math.sin(this.dizzyWobblePhase) * 0.21 * dizzyPost : 0;
-    const dizzyRemMs = this.dizzyUntil - now;
+    const dizzyRemMs = this.brain.dizzyUntil - now;
     const dizzyRecoveryShake =
-      !scruffWanted && this.dizzyAmount > 0.12 && dizzyRemMs > 0 && dizzyRemMs < 420
+      !scruffWanted && this.brain.dizzyAmount > 0.12 && dizzyRemMs > 0 && dizzyRemMs < 420
         ? Math.sin((1 - dizzyRemMs / 420) * Math.PI * 6) * 0.24 * (dizzyRemMs / 420)
         : 0;
     const treatTilt =
-      this.treatActive && this.treatPhase === 'licking'
+      this.brain.treatActive && this.brain.treatPhase === 'licking'
         ? Math.sin(this.treatLickPhase * 0.5) * 0.10
-        : this.treatActive && this.treatPhase === 'afterglow'
+        : this.brain.treatActive && this.brain.treatPhase === 'afterglow'
           ? Math.sin(this.treatLickPhase * 0.45) * 0.12
-          : this.treatActive
+          : this.brain.treatActive
             ? Math.tanh((this.treatTipX - this.scene2d.catCenterX) / 110) * 0.14
             : 0;
     const desiredHeadTilt =
@@ -3663,50 +1945,24 @@ export class KuroCatEngine extends PetRuntimeHost {
       treatTilt;
     this.headTilt = this.headTiltSpring.step(desiredHeadTilt, dt) + wakeShake + this.boopShake + dizzyRecoveryShake;
 
-    this.petEnergy = Math.max(0, this.petEnergy - dt * (this.cursorOverCat ? 0.22 : 1.15));
     this.lastDt = dt;
-    const wantSquint =
-      (this.petEnergy > 0.3 || this.chinAmount > 0.25 || this.kneadAmount > 0.3) &&
-      !this.isCross &&
-      !scruffWanted &&
-      !boopActive &&
-      !dizzyActive
-        ? 1
-        : 0;
-    this.squintAmount += (wantSquint - this.squintAmount) * (1 - Math.exp(-12 * dt));
-    const wantPrivacy = this.privacyMode ? 1 : 0;
-    this.privacyClose += (wantPrivacy - this.privacyClose) * (1 - Math.exp(-14 * dt));
-    if (this.catBreed !== 'dafeiyu' && !this.privacyMode && !scruffWanted && !dizzyActive) {
-      if (this.treatPhase === 'licking') {
-        catAudio.setPurrIntensity(0.76, 'normal');
-      } else if (this.chinAmount > 0.25) {
-        catAudio.setPurrIntensity(this.chinAmount, 'chin');
-      } else if (this.petEnergy > 0.3 && this.squintAmount > 0.25) {
-        catAudio.setPurrIntensity(this.squintAmount, 'normal');
-      } else if (this.kneadAmount > 0.25) {
-        catAudio.setPurrIntensity(this.kneadAmount * 0.72, 'knead');
-      } else {
-        catAudio.setPurrIntensity(0);
-      }
-    } else {
-      catAudio.setPurrIntensity(0);
-    }
+    this.brain.stepComfort(dt);
 
     // Dynamic ear spring (5.2Hz, damping 0.36): perks up when curious/excited, flattens into airplane ears when cross, droops gently when scruffed, dizzy or yawning!
     const earTarget = isCatMode
-      ? 0.12 * this.typingEnergy * (1 - this.crossAmount) +
+      ? 0.12 * this.brain.typingEnergy * (1 - this.brain.crossAmount) +
         0.16 * curiousClamped +
-        0.14 * peekClamped * (0.4 + 0.6 * this.peekHover) +
-        (this.treatActive && (this.treatPhase === 'tracking' || this.treatPhase === 'approach') ? 0.16 : 0) -
+        0.14 * peekClamped * (0.4 + 0.6 * this.brain.peekHover) +
+        (this.brain.treatActive && (this.brain.treatPhase === 'tracking' || this.brain.treatPhase === 'approach') ? 0.16 : 0) -
         0.20 * this.treatBlissAmt -
         0.34 * this.treatImpatientAmt -
-        0.18 * this.squintAmount -
-        0.58 * this.crossAmount -
+        0.18 * this.brain.squintAmount -
+        0.58 * this.brain.crossAmount -
         0.22 * scruffClamped -
-        0.28 * this.dizzyAmount -
-        0.26 * this.yawnAmount -
-        0.22 * this.stretchAmount -
-        0.12 * this.sleepAmount
+        0.28 * this.brain.dizzyAmount -
+        0.26 * this.brain.yawnAmount -
+        0.22 * this.brain.stretchAmount -
+        0.12 * this.brain.sleepAmount
       : 0;
     this.earPerkSpring.step(earTarget, dt);
 
@@ -3714,7 +1970,7 @@ export class KuroCatEngine extends PetRuntimeHost {
       this.dafeiyu.update(dt, now, this.buildDaFeiYuLayout());
     } else {
       // Plan A Gamepad 3-limb coordination: route signature 2D cat tail onto 3rd+ simultaneous control!
-      if (this.scene2d.gamepadActive && !this.privacyMode && !this.asleep && this.peekAmount < 0.22) {
+      if (this.scene2d.gamepadActive && !this.brain.privacyMode && !this.brain.asleep && this.brain.peekAmount < 0.22) {
         const limbs = this.scene2d.computeGamepad2DLimbs();
         if (limbs.tail) {
           if (!this.catTail.active && this.catTail.reach < 0.08) {
@@ -3747,7 +2003,7 @@ export class KuroCatEngine extends PetRuntimeHost {
       }
 
       // Update plush cat tail key-patting physics for keys near the tail (and Plan A gamepad 3rd-hand!)
-      if (this.privacyMode || this.asleep) {
+      if (this.brain.privacyMode || this.brain.asleep) {
         this.catTail.active = false;
         this.catTail.heldVks.clear();
       }
@@ -3798,7 +2054,7 @@ export class KuroCatEngine extends PetRuntimeHost {
       // Rhythmic 3-beat grumpy tail desk-thump when cross (lift slowly -> slam hard -> bounce keyboard & dust puffs!)
       let targetThumpLift = 0;
       let targetThumpLash = 0;
-      if (this.crossAmount > 0.08 && this.catTail.reach < 0.25) {
+      if (this.brain.crossAmount > 0.08 && this.catTail.reach < 0.25) {
         const prevPhase = this.thumpPhase;
         this.thumpPhase += dt * 2.55;
         const beat = Math.floor(this.thumpPhase);
@@ -3814,7 +2070,7 @@ export class KuroCatEngine extends PetRuntimeHost {
         }
         targetThumpLash = Math.sin(this.thumpPhase * Math.PI * 0.5);
         const slamAt = beat + 0.72;
-        if (!restingBeat && this.isCross && prevPhase < slamAt && this.thumpPhase >= slamAt) {
+        if (!restingBeat && this.brain.isCross && prevPhase < slamAt && this.thumpPhase >= slamAt) {
           this.onTailDeskSlam(now);
         }
       }
@@ -3834,7 +2090,7 @@ export class KuroCatEngine extends PetRuntimeHost {
     }
 
     // Floating sleepy comic "Z" particles when asleep
-    if (isCatMode && this.sleepAmount > 0.68 && now >= this.nextZAt) {
+    if (isCatMode && this.brain.sleepAmount > 0.68 && now >= this.nextZAt) {
       this.nextZAt = now + 1350;
       const headPt = this.spinePoint(0.18, 0);
       this.fxParticles.push({
@@ -3891,7 +2147,7 @@ export class KuroCatEngine extends PetRuntimeHost {
 
     // 3) Silky normalized eye tracking (9.5Hz critically-damped -> liquid follow!) & 2.5D face turn (2.9Hz -> follows a beat behind!)
     const cursorRecentlyMoved =
-      now - this.lastCursorEyeAt < 2400 || now - this.lastMouseMoveAt < 2400;
+      now - this.brain.lastCursorEyeAt < 2400 || now - this.brain.lastMouseMoveAt < 2400;
     const pureTypingGlance = cursorRecentlyMoved || curiousNow ? 0 : this.typingHunch;
     let targetGazeX =
       gx * (1 - pureTypingGlance * 0.45) +
@@ -3909,16 +2165,16 @@ export class KuroCatEngine extends PetRuntimeHost {
       targetGazeX = glance;
       targetGazeY = -0.14;
     }
-    if (this.tailGlanceAmount > 0.05) {
-      targetGazeX = targetGazeX * (1 - this.tailGlanceAmount * 0.85) + 0.92 * this.tailGlanceAmount * 0.85;
-      targetGazeY = targetGazeY * (1 - this.tailGlanceAmount * 0.6) + 0.35 * this.tailGlanceAmount * 0.6;
+    if (this.brain.tailGlanceAmount > 0.05) {
+      targetGazeX = targetGazeX * (1 - this.brain.tailGlanceAmount * 0.85) + 0.92 * this.brain.tailGlanceAmount * 0.85;
+      targetGazeY = targetGazeY * (1 - this.brain.tailGlanceAmount * 0.6) + 0.35 * this.brain.tailGlanceAmount * 0.6;
     }
-    if (this.crossAmount > 0.05) {
+    if (this.brain.crossAmount > 0.05) {
       // Stable huffy side-glance (locked direction -> zero sudden left/right snap when cursor crosses center!)
-      const huffX = this.crossHuffDir * 0.72 * this.crossAmount;
-      targetGazeX = targetGazeX * (1 - this.crossAmount * 0.62) + huffX * 0.62;
+      const huffX = this.brain.crossHuffDir * 0.72 * this.brain.crossAmount;
+      targetGazeX = targetGazeX * (1 - this.brain.crossAmount * 0.62) + huffX * 0.62;
     }
-    if (this.treatActive && this.treatPhase !== 'idle') {
+    if (this.brain.treatActive && this.brain.treatPhase !== 'idle') {
       const mouth = this.getTreatMouth2D();
       targetGazeX = Math.tanh((this.treatTipX - mouth.x) / 76);
       targetGazeY = Math.tanh((this.treatTipY - (mouth.y - 18)) / 74);
@@ -3926,18 +2182,18 @@ export class KuroCatEngine extends PetRuntimeHost {
     this.eyeLookX = Math.max(-1.05, Math.min(1.05, this.eyeXSpring.step(targetGazeX, dt)));
     this.eyeLookY = Math.max(-1.05, Math.min(1.05, this.eyeYSpring.step(targetGazeY, dt)));
 
-    const huffFace = this.crossAmount * this.crossHuffDir * 7.5;
+    const huffFace = this.brain.crossAmount * this.brain.crossHuffDir * 7.5;
     const lookFace = act && act.kind === 'look' ? act.side * 5.5 * actEnv : 0;
-    const tailGlanceFace = this.tailGlanceAmount * 7.0;
+    const tailGlanceFace = this.brain.tailGlanceAmount * 7.0;
     const treatFace =
-      this.treatActive && this.treatPhase !== 'idle'
-        ? this.treatPhase === 'afterglow'
+      this.brain.treatActive && this.brain.treatPhase !== 'idle'
+        ? this.brain.treatPhase === 'afterglow'
           ? Math.sin(this.treatLickPhase * 0.5) * 4.5
           : Math.tanh((this.treatTipX - this.scene2d.catCenterX) / 88) * 10.5
         : 0;
-    const targetFaceTurn = this.treatActive && this.treatPhase !== 'idle'
+    const targetFaceTurn = this.brain.treatActive && this.brain.treatPhase !== 'idle'
       ? treatFace
-      : gx * (5.2 + curiousClamped * 3.8) * (1 - this.crossAmount * 0.75) * (1 - this.tailGlanceAmount * 0.7) +
+      : gx * (5.2 + curiousClamped * 3.8) * (1 - this.brain.crossAmount * 0.75) * (1 - this.brain.tailGlanceAmount * 0.7) +
         huffFace +
         lookFace +
         tailGlanceFace +
@@ -3952,6 +2208,9 @@ export class KuroCatEngine extends PetRuntimeHost {
     this.updatePaw(this.rightPaw, dt, now);
 
     this.scene2d.updateBubbles(dt, now);
+
+    // P1/B4a: end-of-frame snapshot of the Brain's continuous params (pure read).
+    this.brain.publish(now);
   }
 
   private latestHeldKeyFor(
@@ -3959,7 +2218,7 @@ export class KuroCatEngine extends PetRuntimeHost {
   ): { side: 'left' | 'right'; specId: string; x: number; y: number; at: number } | null {
     let best: { side: 'left' | 'right'; specId: string; x: number; y: number; at: number } | null =
       null;
-    for (const entry of this.heldKeys.values()) {
+    for (const entry of this.brain.heldKeys.values()) {
       if (entry.side === side && (!best || entry.at >= best.at)) {
         best = entry;
       }
@@ -3972,11 +2231,11 @@ export class KuroCatEngine extends PetRuntimeHost {
     const liveMouseY = this.scene2d.mouseBaseY + this.scene2d.mouseOffsetY;
     const heldKey = this.latestHeldKeyFor(paw.side);
     const sideSign = paw.side === 'left' ? -1 : 1;
-    const act = this.idleAct;
+    const act = this.brain.idleAct;
     const actU = act ? Math.max(0, Math.min(1, (now - act.t0) / act.dur)) : 0;
 
     // Special posture overrides: privacy paw-over-eyes > scruffed dangle > edge-peek grip > groom face-wash > gamepad > stretch > knead
-    if (this.privacyClose > 0.05 && this.catBreed !== 'dafeiyu' && this.peekAmount < 0.25) {
+    if (this.brain.privacyClose > 0.05 && this.catBreed !== 'dafeiyu' && this.brain.peekAmount < 0.25) {
       paw.mode = 'privacy';
       const breathNow = Math.sin(this.breathPhase);
       const headPt = this.spinePoint(0.24, breathNow);
@@ -3985,7 +2244,7 @@ export class KuroCatEngine extends PetRuntimeHost {
       const sin = Math.sin(this.headTilt);
       const spacing = this.customSkin ? this.customSkin.contour.eyeSpacing : 1.0;
       const eyeOffY = this.customSkin ? this.customSkin.contour.eyeOffsetY * 11.0 : 0;
-      const shyPulse = Math.max(0, 1 - (now - this.privacyTypingAt) / 260);
+      const shyPulse = Math.max(0, 1 - (now - this.brain.privacyTypingAt) / 260);
       const shyBob = Math.sin(shyPulse * Math.PI) * 3.2;
       const lx = wShift + sideSign * (22.5 * spacing - shyBob * 0.35);
       const ly = -1 + eyeOffY + 1.5 - shyBob;
@@ -3993,27 +2252,27 @@ export class KuroCatEngine extends PetRuntimeHost {
         x: headPt.x + lx * cos - ly * sin,
         y: headPt.y + lx * sin + ly * cos,
       };
-    } else if (this.scruffAmount > 0.14 && !this.privacyMode) {
+    } else if (this.brain.scruffAmount > 0.14 && !this.brain.privacyMode) {
       paw.mode = 'scruff';
       const chestSp = this.spinePoint(0.72, 0);
-      const clampedSwing = Math.max(-1.6, Math.min(1.6, this.scruffSwing));
+      const clampedSwing = Math.max(-1.6, Math.min(1.6, this.brain.scruffSwing));
       const dangleSway = clampedSwing * 7.5 + Math.sin(this.elapsed * 5.2 + sideSign * 0.7) * 2.5;
       paw.target = {
         x: chestSp.x + sideSign * 22 + dangleSway,
         y: chestSp.y + 8 + Math.abs(clampedSwing) * 2.0,
       };
     } else if (
-      this.treatActive &&
+      this.brain.treatActive &&
       this.catBreed !== 'dafeiyu' &&
-      this.peekAmount < 0.22 &&
-      (this.treatPhase === 'licking' ||
-        this.treatPhase === 'impatient' ||
-        this.treatPhase === 'approach' ||
-        this.treatPhase === 'tracking')
+      this.brain.peekAmount < 0.22 &&
+      (this.brain.treatPhase === 'licking' ||
+        this.brain.treatPhase === 'impatient' ||
+        this.brain.treatPhase === 'approach' ||
+        this.brain.treatPhase === 'tracking')
     ) {
       paw.mode = 'treat';
       const mouth = this.getTreatMouth2D();
-      if (this.treatPhase === 'licking') {
+      if (this.brain.treatPhase === 'licking') {
         // Lift BOTH cute plush 2D paws to embrace & steady the Churu squeeze tube!
         const onLeft = this.treatTipX < mouth.x - 20;
         const angle = onLeft ? Math.PI - 0.56 : 0.56;
@@ -4024,8 +2283,8 @@ export class KuroCatEngine extends PetRuntimeHost {
           x: gripX + sideSign * 19,
           y: gripY + 4 + pulse,
         };
-      } else if (this.treatPhase === 'impatient' && ((this.treatSwatSide < 0 && paw.side === 'left') || (this.treatSwatSide > 0 && paw.side === 'right'))) {
-        const swatU = Math.max(0, Math.min(1, 1 - (this.treatSwatUntil - now) / 950));
+      } else if (this.brain.treatPhase === 'impatient' && ((this.brain.treatSwatSide < 0 && paw.side === 'left') || (this.brain.treatSwatSide > 0 && paw.side === 'right'))) {
+        const swatU = Math.max(0, Math.min(1, 1 - (this.brain.treatSwatUntil - now) / 950));
         const swing = Math.sin(swatU * Math.PI * 2) * (1 - swatU * 0.35);
         paw.target = {
           x: this.scene2d.catCenterX + sideSign * 30 + (this.treatTipX - (this.scene2d.catCenterX + sideSign * 30)) * Math.max(0, swing),
@@ -4038,10 +2297,10 @@ export class KuroCatEngine extends PetRuntimeHost {
         const rimY = this.scene2d.kbCenterY - this.scene2d.kbHeight * 0.38;
         paw.target = {
           x: this.scene2d.catCenterX + sideSign * 28,
-          y: rimY - 6 - hop * (this.treatPhase === 'approach' ? 16 : 9),
+          y: rimY - 6 - hop * (this.brain.treatPhase === 'approach' ? 16 : 9),
         };
       }
-    } else if (this.peekAmount > 0.22) {
+    } else if (this.brain.peekAmount > 0.22) {
       // Keep internal paw anchor parked cleanly at seated idle base so exiting side-peek never flashes a floating arm!
       paw.mode = 'peek';
       const baseSp = this.spinePoint(1.0, 0);
@@ -4051,7 +2310,7 @@ export class KuroCatEngine extends PetRuntimeHost {
       act &&
       act.kind === 'groom' &&
       ((act.side < 0 && paw.side === 'left') || (act.side > 0 && paw.side === 'right')) &&
-      this.groomAmount > 0.08 &&
+      this.brain.groomAmount > 0.08 &&
       !heldKey
     ) {
       paw.mode = 'groom';
@@ -4086,23 +2345,23 @@ export class KuroCatEngine extends PetRuntimeHost {
     } else if (
       this.scene2d.gamepadActive &&
       this.catBreed !== 'dafeiyu' &&
-      !this.privacyMode &&
-      !this.asleep
+      !this.brain.privacyMode &&
+      !this.brain.asleep
     ) {
       paw.mode = 'gamepad';
       const limbs = this.scene2d.computeGamepad2DLimbs();
       paw.target = paw.side === 'left' ? limbs.left : limbs.right;
-    } else if (this.stretchAmount > 0.10 && !heldKey && paw.mode !== 'mouse') {
+    } else if (this.brain.stretchAmount > 0.10 && !heldKey && paw.mode !== 'mouse') {
       paw.mode = 'stretch';
       const kbTopY = this.scene2d.kbCenterY - this.scene2d.kbHeight * 0.28;
-      const reach = this.stretchAmount;
+      const reach = this.brain.stretchAmount;
       paw.target = {
         x: this.scene2d.catCenterX + sideSign * (24 + reach * 34),
         y: this.scene2d.catBaseY + reach * (kbTopY - this.scene2d.catBaseY + 12),
       };
-    } else if (this.kneadAmount > 0.10 && !heldKey && paw.mode !== 'mouse') {
+    } else if (this.brain.kneadAmount > 0.10 && !heldKey && paw.mode !== 'mouse') {
       paw.mode = 'knead';
-      const phase = this.kneadPhase + (paw.side === 'left' ? 0 : Math.PI);
+      const phase = this.brain.kneadPhase + (paw.side === 'left' ? 0 : Math.PI);
       const lift = Math.max(0, Math.sin(phase));
       const press = Math.max(0, -Math.sin(phase));
       const rimY = this.scene2d.kbCenterY - this.scene2d.kbHeight * 0.36;
@@ -4145,11 +2404,11 @@ export class KuroCatEngine extends PetRuntimeHost {
             };
       }
       const stillHolding =
-        this.mouseLeftDown ||
-        this.mouseRightDown ||
-        this.mouseMiddleDown ||
+        this.brain.mouseLeftDown ||
+        this.brain.mouseRightDown ||
+        this.brain.mouseMiddleDown ||
         (this.scene2d.pad.enabled && this.scene2d.pad.points.length > 0) ||
-        now - this.lastMouseMoveAt < 2200;
+        now - this.brain.lastMouseMoveAt < 2200;
       if (!stillHolding) {
         paw.mode = heldKey ? 'poke' : 'idle';
       }
@@ -4172,16 +2431,16 @@ export class KuroCatEngine extends PetRuntimeHost {
       } else if (paw.mode === 'poke') {
         paw.pokeTime += dt;
         if (paw.pokeTime > 0.13) {
-          if (paw.side === 'left' && (this.mouseLeftDown || this.mouseRightDown || now - this.lastMouseMoveAt < 450)) {
+          if (paw.side === 'left' && (this.brain.mouseLeftDown || this.brain.mouseRightDown || now - this.brain.lastMouseMoveAt < 450)) {
             paw.mode = 'mouse';
-          } else if (now - this.lastAnyKeyAt < 650 || this.heldKeys.size > 0) {
+          } else if (now - this.brain.lastAnyKeyAt < 650 || this.brain.heldKeys.size > 0) {
             paw.mode = 'curled';
           } else {
             paw.mode = 'idle';
           }
         }
       } else if (paw.mode === 'curled') {
-        if (now - this.lastAnyKeyAt > 680 && this.heldKeys.size === 0) {
+        if (now - this.brain.lastAnyKeyAt > 680 && this.brain.heldKeys.size === 0) {
           paw.mode = 'idle';
         }
       }
@@ -4275,13 +2534,13 @@ export class KuroCatEngine extends PetRuntimeHost {
     ctx.translate(offsetX, offsetY);
     ctx.scale(uniformScale, uniformScale);
 
-    const breath = Math.sin(this.breathPhase) * (1.0 + this.sleepAmount * 0.65);
-    const purrShift = this.squintAmount > 0.4 ? Math.sin(this.elapsed * 22) * 0.45 * this.squintAmount : 0;
+    const breath = Math.sin(this.breathPhase) * (1.0 + this.brain.sleepAmount * 0.65);
+    const purrShift = this.brain.squintAmount > 0.4 ? Math.sin(this.elapsed * 22) * 0.45 * this.brain.squintAmount : 0;
 
     if (this.catBreed === 'dafeiyu') {
       const now = this.clock.now();
       const layout = this.buildDaFeiYuLayout();
-      const peekP = Math.max(0, Math.min(1, this.peekAmount));
+      const peekP = Math.max(0, Math.min(1, this.brain.peekAmount));
 
       // Layer 1: BigFish sprite & Live2D eyes (rotated out cleanly from the screen border while peeking)
       ctx.save();
@@ -4326,13 +2585,13 @@ export class KuroCatEngine extends PetRuntimeHost {
         const topEdge = -offsetY / s;
         const bottomEdge = (ch - offsetY) / s;
         const midY = (topEdge + bottomEdge) * 0.5;
-        const isLeft = this.peekVisualEdge === 'left';
+        const isLeft = this.brain.peekVisualEdge === 'left';
         const edgeX = isLeft ? leftEdge : rightEdge;
         this.dafeiyu.renderEdgePeekHands(ctx, edgeX, midY, isLeft, peekP, now);
       }
 
       // Layer 5: Keycap bubbles & mouse click badges (hidden while peeking)
-      if (this.showKeyBubbles && !this.privacyMode && peekP < 0.4) {
+      if (this.showKeyBubbles && !this.brain.privacyMode && peekP < 0.4) {
         this.scene2d.renderLayer('overlay', ctx);
       }
       ctx.restore();
@@ -4341,7 +2600,7 @@ export class KuroCatEngine extends PetRuntimeHost {
 
     // Layer 1: Desk peripherals (Plan A flat-on-desk 2D Gamepad OR Mini mouse / drawing tablet & mechanical keyboard!)
     // Drawn in Layer 1 BEFORE drawTail (Layer 2) & drawPaw (Layer 4) so BOTH paws and the 3rd-hand tail render cleanly ON TOP!
-    const peekP = Math.max(0, Math.min(1, this.peekAmount));
+    const peekP = Math.max(0, Math.min(1, this.brain.peekAmount));
     if (peekP < 0.78) {
       this.scene2d.renderLayer('behindAvatar', ctx, peekP, 'cat');
     }
@@ -4372,12 +2631,12 @@ export class KuroCatEngine extends PetRuntimeHost {
     const drawCollarNameTag = () => {
       if (!this.nameTag2d.isCollarActive()) return;
       const neckPt = this.spinePoint(0.38, breath);
-      this.nameTag2d.step(this.lastDt, neckPt.x + purrShift, this.scruffSwing, this.scruffAmount);
+      this.nameTag2d.step(this.lastDt, neckPt.x + purrShift, this.brain.scruffSwing, this.brain.scruffAmount);
       const chub = this.customSkin?.contour.bodyChubbiness ?? 1.0;
       this.nameTag2d.drawCollarTag(ctx, neckPt.x + purrShift, neckPt.y, 52 * chub, this.headTilt);
     };
     const pawsCoverCollar =
-      this.privacyMode ||
+      this.brain.privacyMode ||
       this.leftPaw.mode === 'privacy' ||
       this.rightPaw.mode === 'privacy' ||
       this.leftPaw.mode === 'groom' ||
@@ -4412,7 +2671,7 @@ export class KuroCatEngine extends PetRuntimeHost {
     }
 
     // Layer 5: Organic bouncing 3D keycap bubbles & crisp mouse click badges (hidden while peeking or holding gamepad)
-    if (this.showKeyBubbles && !this.privacyMode && !this.scene2d.gamepadActive && peekP < 0.4) {
+    if (this.showKeyBubbles && !this.brain.privacyMode && !this.scene2d.gamepadActive && peekP < 0.4) {
       this.scene2d.renderLayer('overlay', ctx);
     }
 
@@ -4454,15 +2713,15 @@ export class KuroCatEngine extends PetRuntimeHost {
 
   private drawCatAliveFx(ctx: CanvasRenderingContext2D, now: number, breath: number): void {
     // 1) Pulsing comic anger vein (💢) beside upper head when grumpy/cross
-    if (this.crossAmount > 0.12 && !this.privacyMode) {
+    if (this.brain.crossAmount > 0.12 && !this.brain.privacyMode) {
       const headPt = this.spinePoint(0.18, breath);
       const slamPulse = 1 + 0.24 * Math.max(0, 1 - (now - this.lastSlamAt) / 250);
-      const sc = this.crossAmount * slamPulse;
+      const sc = this.brain.crossAmount * slamPulse;
       ctx.save();
       ctx.translate(headPt.x - 57 + this.faceTurnX * 0.4, headPt.y - 34);
       ctx.rotate(-0.14);
       ctx.scale(sc, sc);
-      ctx.globalAlpha = Math.min(1, this.crossAmount * 1.1);
+      ctx.globalAlpha = Math.min(1, this.brain.crossAmount * 1.1);
       ctx.lineCap = 'round';
       const drawVein = (color: string, width: number) => {
         ctx.strokeStyle = color;
@@ -4488,11 +2747,11 @@ export class KuroCatEngine extends PetRuntimeHost {
     }
 
     // 1b) Orbiting golden dizzy stars halo above the head when shaken dizzy!
-    if (this.dizzyAmount > 0.08 && !this.privacyMode && this.catBreed !== 'dafeiyu') {
+    if (this.brain.dizzyAmount > 0.08 && !this.brain.privacyMode && this.catBreed !== 'dafeiyu') {
       const headPt = this.spinePoint(0.14, breath);
       const cx = headPt.x + this.faceTurnX * 0.35;
       const cy = headPt.y - 30;
-      const fade = Math.min(1, this.dizzyAmount * 1.15);
+      const fade = Math.min(1, this.brain.dizzyAmount * 1.15);
       ctx.save();
       ctx.globalAlpha = fade * 0.42;
       ctx.strokeStyle = '#ffe566';
@@ -4648,19 +2907,19 @@ export class KuroCatEngine extends PetRuntimeHost {
     //  3) cozy tucked sleeping curl (sleepAmount), and
     //  4) subtle curious tip twitch / idle fidget flick!
     const now = this.clock.now();
-    const act = this.idleAct;
+    const act = this.brain.idleAct;
     const actU = act ? Math.max(0, Math.min(1, (now - act.t0) / act.dur)) : 0;
     const tailFlick = act && act.kind === 'tail' ? Math.sin(actU * Math.PI * 2) * 7.5 : 0;
     const curiousTwitch =
-      this.curiousAmount > 0.05
-        ? Math.sin(this.elapsed * 14.5) * 4.2 * Math.min(1, this.curiousAmount)
+      this.brain.curiousAmount > 0.05
+        ? Math.sin(this.elapsed * 14.5) * 4.2 * Math.min(1, this.brain.curiousAmount)
         : 0;
-    const swayAmp = (1.4 + this.typingEnergy * 2.2) * (1 - this.sleepAmount * 0.85);
+    const swayAmp = (1.4 + this.brain.typingEnergy * 2.2) * (1 - this.brain.sleepAmount * 0.85);
     const gentleDrift = Math.sin(this.tailDriftPhase) * swayAmp;
     const hipRight = this.spinePoint(0.84, 0);
 
     const startX = hipRight.x + 56;
-    const startY = hipRight.y - 2 + this.sleepAmount * 14;
+    const startY = hipRight.y - 2 + this.brain.sleepAmount * 14;
     let restCp1X = startX + 34;
     let restCp1Y = startY + 4 + gentleDrift * 0.25;
     let restCp2X = startX + 38;
@@ -4669,8 +2928,8 @@ export class KuroCatEngine extends PetRuntimeHost {
     let restEndY = startY - 35 + gentleDrift + tailFlick + curiousTwitch;
 
     // Sleepy cozy curl: tucks low and forward beside the cat's hip
-    if (this.sleepAmount > 0.01) {
-      const sl = this.sleepAmount;
+    if (this.brain.sleepAmount > 0.01) {
+      const sl = this.brain.sleepAmount;
       const slCp1X = startX + 42;
       const slCp1Y = startY + 14;
       const slCp2X = startX + 54;
@@ -4686,8 +2945,8 @@ export class KuroCatEngine extends PetRuntimeHost {
     }
 
     // Happy high question-mark tail during big stretch!
-    if (this.stretchAmount > 0.01) {
-      const st = this.stretchAmount;
+    if (this.brain.stretchAmount > 0.01) {
+      const st = this.brain.stretchAmount;
       const quiver = Math.sin(this.elapsed * 20) * 3.2 * st;
       restCp1X += (startX + 24 - restCp1X) * st;
       restCp1Y += (startY - 26 - restCp1Y) * st;
@@ -4698,9 +2957,9 @@ export class KuroCatEngine extends PetRuntimeHost {
     }
 
     // Scruffed dangle: limp lower tail swaying with drag inertia!
-    if (this.scruffAmount > 0.01) {
-      const sc = Math.min(1, this.scruffAmount);
-      const sw = this.scruffSwing * 36;
+    if (this.brain.scruffAmount > 0.01) {
+      const sc = Math.min(1, this.brain.scruffAmount);
+      const sw = this.brain.scruffSwing * 36;
       restCp1X += (startX + 22 + sw * 0.4 - restCp1X) * sc;
       restCp1Y += (startY + 20 - restCp1Y) * sc;
       restCp2X += (startX + 28 + sw * 0.8 - restCp2X) * sc;
@@ -4723,7 +2982,7 @@ export class KuroCatEngine extends PetRuntimeHost {
     // Grumpy 3-beat desk-thump pose when cross (lifts up smoothly, slams down onto desk!)
     const r = Math.max(0, Math.min(1, this.catTail.reach));
     const smoothR = r * r * (3 - 2 * r);
-    const thumpBlend = this.crossAmount * (1 - smoothR);
+    const thumpBlend = this.brain.crossAmount * (1 - smoothR);
     if (thumpBlend > 0.01) {
       const lift = this.thumpLift;
       const lash = this.thumpLash;
@@ -4999,8 +3258,8 @@ export class KuroCatEngine extends PetRuntimeHost {
     // Evaluate measured left & right silhouette points deformed by flexible cat spine + unified head tilt!
     const leftPts: Vec2[] = [];
     const rightPts: Vec2[] = [];
-    const scruffSlim = Math.min(1, this.scruffAmount) * 0.14;
-    const bellySwell = 1 + this.typingHunch * 0.04 + this.sleepAmount * 0.085 - scruffSlim;
+    const scruffSlim = Math.min(1, this.brain.scruffAmount) * 0.14;
+    const bellySwell = 1 + this.typingHunch * 0.04 + this.brain.sleepAmount * 0.085 - scruffSlim;
     const headCenter = this.spinePoint(0.24, breath);
     const hcx = headCenter.x + purrShift;
     const hcy = headCenter.y;
@@ -5050,11 +3309,11 @@ export class KuroCatEngine extends PetRuntimeHost {
     ctx.fillStyle = isRagdoll ? '#f7f5f0' : catBlack;
     ctx.strokeStyle = inkOutline;
     ctx.lineWidth = 1.9;
-    const scruffFootDrop = Math.min(1, this.scruffAmount) * 12.0;
-    const scruffFootSway = Math.min(1, this.scruffAmount) * this.scruffSwing * 14;
-    const scruffFootRot = Math.min(1, this.scruffAmount) * this.scruffSwing * 0.24;
-    const scruffFootScaleX = 1 - Math.min(1, this.scruffAmount) * 0.14;
-    const scruffFootScaleY = 1 + Math.min(1, this.scruffAmount) * 0.24;
+    const scruffFootDrop = Math.min(1, this.brain.scruffAmount) * 12.0;
+    const scruffFootSway = Math.min(1, this.brain.scruffAmount) * this.brain.scruffSwing * 14;
+    const scruffFootRot = Math.min(1, this.brain.scruffAmount) * this.brain.scruffSwing * 0.24;
+    const scruffFootScaleX = 1 - Math.min(1, this.brain.scruffAmount) * 0.14;
+    const scruffFootScaleY = 1 + Math.min(1, this.brain.scruffAmount) * 0.24;
     for (const [fx, fy, rx, ry] of [
       [basePt.x - 42 + scruffFootSway, basePt.y - 3 + scruffFootDrop, 14.5 * scruffFootScaleX, 11.5 * scruffFootScaleY],
       [basePt.x + 32 + scruffFootSway, basePt.y - 1 + scruffFootDrop, 15.0 * scruffFootScaleX, 11.5 * scruffFootScaleY],
@@ -5227,12 +3486,12 @@ export class KuroCatEngine extends PetRuntimeHost {
     ctx.rotate(this.headTilt);
 
     const nowEar = this.clock.now();
-    const earAct = this.idleAct;
+    const earAct = this.brain.idleAct;
     const earActU = earAct && earAct.kind === 'ear' ? Math.max(0, Math.min(1, (nowEar - earAct.t0) / earAct.dur)) : 0;
     const lFlick = earAct && earAct.kind === 'ear' && earAct.side === -1 ? Math.sin(earActU * Math.PI * 3) * 0.24 * (1 - earActU) : 0;
     const rFlick = earAct && earAct.kind === 'ear' && earAct.side === 1 ? Math.sin(earActU * Math.PI * 3) * 0.24 * (1 - earActU) : 0;
-    const lTwitch = Math.sin(this.earTwitchLeft * Math.PI) * 0.12 + lFlick + this.groomEarPressLeft * 0.44;
-    const rTwitch = Math.sin(this.earTwitchRight * Math.PI) * 0.12 + rFlick + this.groomEarPressRight * 0.44;
+    const lTwitch = Math.sin(this.earTwitchLeft * Math.PI) * 0.12 + lFlick + this.brain.groomEarPressLeft * 0.44;
+    const rTwitch = Math.sin(this.earTwitchRight * Math.PI) * 0.12 + rFlick + this.brain.groomEarPressRight * 0.44;
     const earPerk = this.earPerkSpring.x; // +0.16 curious/perky, -0.58 airplane ears!
     const airplaneDrop = Math.max(0, -earPerk) * 11;
     const airplaneSpread = Math.max(0, -earPerk) * 6;
@@ -5311,7 +3570,7 @@ export class KuroCatEngine extends PetRuntimeHost {
     const wShift = this.faceTurnX * 0.72;
 
     // 4) Ragdoll rosy petting/chin/treat blush + adorable tiny pink nose & gentle kitten smile (morphs smoothly for yawn & groom lick!)
-    const blushBoost = Math.max(this.squintAmount, this.chinAmount * 1.15, this.kneadAmount * 0.85, this.treatBlissAmt * 1.25);
+    const blushBoost = Math.max(this.brain.squintAmount, this.brain.chinAmount * 1.15, this.brain.kneadAmount * 0.85, this.treatBlissAmt * 1.25);
     if (isRagdoll) {
       if (blushBoost > 0.12) {
         ctx.fillStyle = `rgba(244, 146, 166, ${(0.44 * Math.min(1.25, blushBoost)).toFixed(3)})`;
@@ -5322,14 +3581,14 @@ export class KuroCatEngine extends PetRuntimeHost {
       }
 
       // Cute rosy-pink Ragdoll nose centered neatly inside the snow-white inverted-V blaze (scrunches up gently on Boop, Yawn, Yowl & Treat sniff!)
-      const mouthOpen = Math.max(this.yawnAmount, this.tailYowlAmount);
+      const mouthOpen = Math.max(this.brain.yawnAmount, this.brain.tailYowlAmount);
       const treatSniffY =
-        this.treatPhase === 'approach'
+        this.brain.treatPhase === 'approach'
           ? Math.sin(this.treatSniffPhase) * 1.1
-          : this.treatPhase === 'licking'
+          : this.brain.treatPhase === 'licking'
             ? Math.sin(this.treatLickPhase) * 0.8
             : 0;
-      const noseWiggleY = -1.4 * this.boopCrossEye - 1.3 * Math.max(this.yawnAmount, this.tailYowlAmount * 0.85) + treatSniffY;
+      const noseWiggleY = -1.4 * this.brain.boopCrossEye - 1.3 * Math.max(this.brain.yawnAmount, this.brain.tailYowlAmount * 0.85) + treatSniffY;
       ctx.fillStyle = '#ee8e9e';
       ctx.beginPath();
       ctx.moveTo(wShift - 4.1, 9.6 + noseWiggleY);
@@ -5353,10 +3612,10 @@ export class KuroCatEngine extends PetRuntimeHost {
         ctx.stroke();
         ctx.restore();
       }
-    } else if (this.chinAmount > 0.2 || this.privacyClose > 0.22 || this.treatBlissAmt > 0.16) {
+    } else if (this.brain.chinAmount > 0.2 || this.brain.privacyClose > 0.22 || this.treatBlissAmt > 0.16) {
       // Subtle cozy/shy warm cheek glow on Black Cat during chin scratch, treat bliss, or privacy paw-cover!
-      const blushAmt = Math.max(this.chinAmount, this.privacyClose * 0.95, this.treatBlissAmt * 1.25);
-      const blushY = this.privacyClose > 0.22 ? 17.5 : 14;
+      const blushAmt = Math.max(this.brain.chinAmount, this.brain.privacyClose * 0.95, this.treatBlissAmt * 1.25);
+      const blushY = this.brain.privacyClose > 0.22 ? 17.5 : 14;
       ctx.fillStyle = `rgba(255, 168, 186, ${(0.34 * blushAmt).toFixed(3)})`;
       ctx.beginPath();
       ctx.ellipse(wShift - 30, blushY, 7.8, 4.2, -0.08, 0, Math.PI * 2);
@@ -5395,8 +3654,8 @@ export class KuroCatEngine extends PetRuntimeHost {
   }
 
   private getHeadphoneLedColors(): { ring: string; glow: string; mic: string } {
-    const rgbMix = 0.5 + 0.5 * Math.sin(this.elapsed * 2.3 + this.typingEnergy * 2.0);
-    const pulse = 0.88 + 0.12 * Math.sin(this.elapsed * 5.2) + this.typingEnergy * 0.14;
+    const rgbMix = 0.5 + 0.5 * Math.sin(this.elapsed * 2.3 + this.brain.typingEnergy * 2.0);
+    const pulse = 0.88 + 0.12 * Math.sin(this.elapsed * 5.2) + this.brain.typingEnergy * 0.14;
     const t = rgbMix * 0.58;
     const r = Math.min(255, Math.round((212 * (1 - t) + 61 * t) * pulse));
     const g = Math.min(255, Math.round((245 * (1 - t) + 242 * t) * pulse));
@@ -5585,15 +3844,15 @@ export class KuroCatEngine extends PetRuntimeHost {
 
   /** Expressive kitten yawn or angry "老吴~" feline "ω"-lipped yowl mouth (both with soft pink tongue & proper cat muzzle!). */
   private drawYawnOrLickMouth(ctx: CanvasRenderingContext2D, cx: number, rimColor: string): void {
-    const mouthOpen = Math.max(this.yawnAmount, this.tailYowlAmount);
+    const mouthOpen = Math.max(this.brain.yawnAmount, this.brain.tailYowlAmount);
     if (mouthOpen > 0.04) {
       const y = Math.min(1, mouthOpen);
-      const isYowl = this.tailYowlAmount > this.yawnAmount;
+      const isYowl = this.brain.tailYowlAmount > this.brain.yawnAmount;
       ctx.save();
       if (isYowl) {
         // Expressive feline "ω" upper lip + tapered rounded lower jaw: wide open for "老", pursing into cute "O" for "吴~"
         const topY = 16.8;
-        const w = (4.4 + y * 5.0) * this.tailYowlWidth;
+        const w = (4.4 + y * 5.0) * this.brain.tailYowlWidth;
         const h = 2.0 + y * 10.6;
         ctx.beginPath();
         ctx.moveTo(cx, topY + 1.3);
@@ -5664,14 +3923,14 @@ export class KuroCatEngine extends PetRuntimeHost {
       return;
     }
 
-    const treatTongueLick = this.treatPhase === 'licking' ? 0.50 + 0.50 * Math.sin(this.treatLickPhase) : 0;
+    const treatTongueLick = this.brain.treatPhase === 'licking' ? 0.50 + 0.50 * Math.sin(this.treatLickPhase) : 0;
     const treatLipSweep =
-      this.treatPhase === 'afterglow' ? Math.max(0, Math.sin(this.treatLickPhase)) * 0.72 : 0;
+      this.brain.treatPhase === 'afterglow' ? Math.max(0, Math.sin(this.treatLickPhase)) * 0.72 : 0;
     const treatTongueAmt = Math.max(treatTongueLick * this.treatLickAmt, treatLipSweep);
-    if (this.groomLickAmount > 0.08 || treatTongueAmt > 0.08) {
-      const useTreat = treatTongueAmt >= this.groomLickAmount;
-      const l = Math.min(1, useTreat ? treatTongueAmt : this.groomLickAmount);
-      const sweepX = useTreat && this.treatPhase === 'afterglow' ? Math.sin(this.treatLickPhase * 0.5) * 4.2 : 0;
+    if (this.brain.groomLickAmount > 0.08 || treatTongueAmt > 0.08) {
+      const useTreat = treatTongueAmt >= this.brain.groomLickAmount;
+      const l = Math.min(1, useTreat ? treatTongueAmt : this.brain.groomLickAmount);
+      const sweepX = useTreat && this.brain.treatPhase === 'afterglow' ? Math.sin(this.treatLickPhase * 0.5) * 4.2 : 0;
       ctx.save();
       ctx.fillStyle = '#ff9bb3';
       ctx.strokeStyle = '#6c2a3a';
@@ -5737,26 +3996,26 @@ export class KuroCatEngine extends PetRuntimeHost {
     const isRagdoll = this.catBreed === 'ragdoll';
     const nowEye = this.clock.now();
     const slowBlinkVal =
-      this.idleAct && this.idleAct.kind === 'slowBlink'
-        ? 0.92 * Math.sin(Math.max(0, Math.min(1, (nowEye - this.idleAct.t0) / this.idleAct.dur)) * Math.PI)
+      this.brain.idleAct && this.brain.idleAct.kind === 'slowBlink'
+        ? 0.92 * Math.sin(Math.max(0, Math.min(1, (nowEye - this.brain.idleAct.t0) / this.brain.idleAct.dur)) * Math.PI)
         : 0;
     const blinkVal = Math.max(this.isBlinking ? 1 - Math.abs(this.blinkProgress - 1) : 0, slowBlinkVal);
-    const yawnClose = Math.min(1, this.yawnAmount * 1.45);
-    const stretchClose = Math.min(1, this.stretchAmount * 1.25);
-    const groomClose = Math.min(0.85, this.groomAmount * 0.95);
+    const yawnClose = Math.min(1, this.brain.yawnAmount * 1.45);
+    const stretchClose = Math.min(1, this.brain.stretchAmount * 1.25);
+    const groomClose = Math.min(0.85, this.brain.groomAmount * 0.95);
     const closedness = Math.max(
       blinkVal,
-      this.squintAmount * 0.85,
-      this.privacyClose,
-      this.sleepAmount,
-      this.dozeLidClose,
+      this.brain.squintAmount * 0.85,
+      this.brain.privacyClose,
+      this.brain.sleepAmount,
+      this.brain.dozeLidClose,
       yawnClose,
       stretchClose,
       groomClose,
     );
-    const curious = Math.min(1, this.curiousAmount);
-    const scruff = Math.min(1, this.scruffAmount);
-    const cross = this.crossAmount;
+    const curious = Math.min(1, this.brain.curiousAmount);
+    const scruff = Math.min(1, this.brain.scruffAmount);
+    const cross = this.brain.crossAmount;
 
     // Exact measured eye spacing & size from original 0.3s & 10.6s!
     const eyeXs = [cx - 23.0, cx + 23.0];
@@ -5768,7 +4027,7 @@ export class KuroCatEngine extends PetRuntimeHost {
       ctx.save();
       ctx.translate(ex, eyeY);
 
-      if (this.privacyClose > 0.45 || this.sleepAmount > 0.52) {
+      if (this.brain.privacyClose > 0.45 || this.brain.sleepAmount > 0.52) {
         ctx.strokeStyle = isRagdoll ? '#212533' : '#d4f044';
         ctx.lineWidth = 2.9;
         ctx.lineCap = 'round';
@@ -5781,7 +4040,7 @@ export class KuroCatEngine extends PetRuntimeHost {
       }
 
       // Cozy squeezed-shut happy arcs during big yawn or satisfying stretch!
-      const forceOpen = this.boopCrossEye > 0.05 || this.dizzyAmount > 0.05;
+      const forceOpen = this.brain.boopCrossEye > 0.05 || this.brain.dizzyAmount > 0.05;
       if (!forceOpen && (yawnClose > 0.48 || stretchClose > 0.52)) {
         ctx.strokeStyle = isRagdoll ? '#212533' : '#d4f044';
         ctx.lineWidth = 3.0;
@@ -5795,7 +4054,7 @@ export class KuroCatEngine extends PetRuntimeHost {
       }
 
       // Extra blissful upturned happy smile arcs when getting chin scratches or enjoying a Churu treat!
-      if (!forceOpen && (this.treatBlissAmt > 0.36 || (this.chinAmount > 0.36 && blinkVal < 0.3))) {
+      if (!forceOpen && (this.treatBlissAmt > 0.36 || (this.brain.chinAmount > 0.36 && blinkVal < 0.3))) {
         ctx.strokeStyle = isRagdoll ? '#212533' : '#d4f044';
         ctx.lineWidth = 2.9;
         ctx.lineCap = 'round';
@@ -5807,7 +4066,7 @@ export class KuroCatEngine extends PetRuntimeHost {
         continue;
       }
 
-      if (!forceOpen && (this.squintAmount > 0.38 || groomClose > 0.48) && blinkVal < 0.3) {
+      if (!forceOpen && (this.brain.squintAmount > 0.38 || groomClose > 0.48) && blinkVal < 0.3) {
         if (isRagdoll) {
           // Sleek lazy drooping slits with a subtle crystal-blue underside shimmer!
           ctx.strokeStyle = 'rgba(174, 224, 255, 0.72)';
@@ -5838,13 +4097,13 @@ export class KuroCatEngine extends PetRuntimeHost {
         continue;
       }
 
-      const closednessEff = this.dizzyAmount > 0.05 ? 0 : closedness;
+      const closednessEff = this.brain.dizzyAmount > 0.05 ? 0 : closedness;
       const openRy = Math.max(1.2, ry * (1 - closednessEff));
       const curiousTilt = (idx === 0 ? -0.1 : 0.1) * (0.25 + this.typingHunch * 0.75) * (1 - scruff * 0.8);
       ctx.rotate(curiousTilt);
 
-      const suspLid = Math.max(this.tailGlanceAmount * 0.45, this.treatImpatientAmt * 0.62);
-      const hasGrumpyLid = this.dizzyAmount < 0.2 && (cross > 0.04 || suspLid > 0.04);
+      const suspLid = Math.max(this.brain.tailGlanceAmount * 0.45, this.treatImpatientAmt * 0.62);
+      const hasGrumpyLid = this.brain.dizzyAmount < 0.2 && (cross > 0.04 || suspLid > 0.04);
       const lidEff = Math.max(cross, suspLid);
       const innerDrop = -openRy + openRy * 0.90 * lidEff;
       const outerDrop = -openRy + openRy * 0.56 * lidEff;
@@ -5882,15 +4141,15 @@ export class KuroCatEngine extends PetRuntimeHost {
       ctx.clip();
 
       if (openRy > 3.2) {
-        const normalAlpha = 1 - this.dizzyAmount;
+        const normalAlpha = 1 - this.brain.dizzyAmount;
         if (normalAlpha > 0.02) {
           ctx.save();
           if (normalAlpha < 0.99) ctx.globalAlpha *= normalAlpha;
           // Dilated huge round pupils when Curious/Scruffed, slightly tightened on Boop surprise, narrow slits when Cross!
-          const boopShrink = 1 - this.boopCrossEye * 0.26;
+          const boopShrink = 1 - this.brain.boopCrossEye * 0.26;
           const pupilRx = Math.min(
             rx - 2.4,
-            (6.2 + curious * 4.2 + scruff * 3.4 + this.typingEnergy * 0.8) * (1 - cross * 0.34) * boopShrink,
+            (6.2 + curious * 4.2 + scruff * 3.4 + this.brain.typingEnergy * 0.8) * (1 - cross * 0.34) * boopShrink,
           );
           const pupilRy = Math.min(
             openRy - 1.4,
@@ -5901,9 +4160,9 @@ export class KuroCatEngine extends PetRuntimeHost {
           const maxTravelY = Math.max(2.2, openRy - pupilRy - 0.6);
           const crossEyeDir = idx === 0 ? 1 : -1;
           const gazeXEff =
-            this.eyeLookX * (1 - this.boopCrossEye) + crossEyeDir * 1.0 * this.boopCrossEye;
+            this.eyeLookX * (1 - this.brain.boopCrossEye) + crossEyeDir * 1.0 * this.brain.boopCrossEye;
           const gazeYEff =
-            this.eyeLookY * (1 - this.boopCrossEye) + 0.48 * this.boopCrossEye;
+            this.eyeLookY * (1 - this.brain.boopCrossEye) + 0.48 * this.brain.boopCrossEye;
           const px = Math.max(-maxTravelX, Math.min(maxTravelX, gazeXEff * maxTravelX));
           const py = Math.max(-maxTravelY, Math.min(maxTravelY, gazeYEff * maxTravelY));
 
@@ -5912,7 +4171,7 @@ export class KuroCatEngine extends PetRuntimeHost {
           ctx.ellipse(px, py, pupilRx, pupilRy, 0, 0, Math.PI * 2);
           ctx.fill();
 
-          const sparkleBoost = Math.max(curious, scruff * 0.75, this.boopCrossEye * 0.65);
+          const sparkleBoost = Math.max(curious, scruff * 0.75, this.brain.boopCrossEye * 0.65);
           if (isRagdoll || sparkleBoost > 0.25) {
             // Crisp glossy starlight catchlights (always on Ragdoll, plus sparkles on Black Cat when curious/scruffed/booped!)
             const ca = isRagdoll ? 0.94 : Math.min(0.92, sparkleBoost * 0.95);
@@ -5928,8 +4187,8 @@ export class KuroCatEngine extends PetRuntimeHost {
           }
           ctx.restore();
         }
-        if (this.dizzyAmount > 0.02) {
-          this.drawDizzySpiralEye(ctx, rx, openRy, idx === 0 ? -1 : 1, isRagdoll ? '#101624' : '#0e0e10', this.dizzyAmount);
+        if (this.brain.dizzyAmount > 0.02) {
+          this.drawDizzySpiralEye(ctx, rx, openRy, idx === 0 ? -1 : 1, isRagdoll ? '#101624' : '#0e0e10', this.brain.dizzyAmount);
         }
       }
 
@@ -6533,7 +4792,7 @@ export class KuroCatEngine extends PetRuntimeHost {
     const bottomEdge = (this.canvas.height - offsetY) / s;
     const midY = (topEdge + bottomEdge) * 0.5;
 
-    const isLeft = this.peekVisualEdge === 'left';
+    const isLeft = this.brain.peekVisualEdge === 'left';
     const dir = isLeft ? 1 : -1;
     const edgeX = isLeft ? leftEdge : rightEdge;
     const alpha = Math.max(0, Math.min(1, (peekP - 0.22) / 0.38));
@@ -6609,8 +4868,8 @@ export class KuroCatEngine extends PetRuntimeHost {
   ): void {
     const leftPts: Vec2[] = [];
     const rightPts: Vec2[] = [];
-    const scruffSlim = Math.min(1, this.scruffAmount) * 0.14;
-    const bellySwell = 1 + this.typingHunch * 0.04 + this.sleepAmount * 0.085 - scruffSlim;
+    const scruffSlim = Math.min(1, this.brain.scruffAmount) * 0.14;
+    const bellySwell = 1 + this.typingHunch * 0.04 + this.brain.sleepAmount * 0.085 - scruffSlim;
     const headCenter = this.spinePoint(0.24, breath);
     const hcx = headCenter.x + purrShift;
     const hcy = headCenter.y;
@@ -6677,11 +4936,11 @@ export class KuroCatEngine extends PetRuntimeHost {
     ctx.fillStyle = s.pawColor;
     ctx.strokeStyle = s.pawOutlineColor || s.outlineColor || 'transparent';
     ctx.lineWidth = 1.85;
-    const scruffFootDrop = Math.min(1, this.scruffAmount) * 12.0;
-    const scruffFootSway = Math.min(1, this.scruffAmount) * this.scruffSwing * 14;
-    const scruffFootRot = Math.min(1, this.scruffAmount) * this.scruffSwing * 0.24;
-    const scruffFootScaleX = 1 - Math.min(1, this.scruffAmount) * 0.14;
-    const scruffFootScaleY = 1 + Math.min(1, this.scruffAmount) * 0.24;
+    const scruffFootDrop = Math.min(1, this.brain.scruffAmount) * 12.0;
+    const scruffFootSway = Math.min(1, this.brain.scruffAmount) * this.brain.scruffSwing * 14;
+    const scruffFootRot = Math.min(1, this.brain.scruffAmount) * this.brain.scruffSwing * 0.24;
+    const scruffFootScaleX = 1 - Math.min(1, this.brain.scruffAmount) * 0.14;
+    const scruffFootScaleY = 1 + Math.min(1, this.brain.scruffAmount) * 0.24;
     for (const [fx, fy, rx, ry] of [
       [basePt.x - 42 + scruffFootSway, basePt.y - 3 + scruffFootDrop, 14.5 * scruffFootScaleX, 11.5 * scruffFootScaleY],
       [basePt.x + 32 + scruffFootSway, basePt.y - 1 + scruffFootDrop, 15.0 * scruffFootScaleX, 11.5 * scruffFootScaleY],
@@ -6978,12 +5237,12 @@ export class KuroCatEngine extends PetRuntimeHost {
     ctx.rotate(this.headTilt);
 
     const nowEar = this.clock.now();
-    const earAct = this.idleAct;
+    const earAct = this.brain.idleAct;
     const earActU = earAct && earAct.kind === 'ear' ? Math.max(0, Math.min(1, (nowEar - earAct.t0) / earAct.dur)) : 0;
     const lFlick = earAct && earAct.kind === 'ear' && earAct.side === -1 ? Math.sin(earActU * Math.PI * 3) * 0.24 * (1 - earActU) : 0;
     const rFlick = earAct && earAct.kind === 'ear' && earAct.side === 1 ? Math.sin(earActU * Math.PI * 3) * 0.24 * (1 - earActU) : 0;
-    const lTwitch = Math.sin(this.earTwitchLeft * Math.PI) * 0.12 + lFlick + this.groomEarPressLeft * 0.44;
-    const rTwitch = Math.sin(this.earTwitchRight * Math.PI) * 0.12 + rFlick + this.groomEarPressRight * 0.44;
+    const lTwitch = Math.sin(this.earTwitchLeft * Math.PI) * 0.12 + lFlick + this.brain.groomEarPressLeft * 0.44;
+    const rTwitch = Math.sin(this.earTwitchRight * Math.PI) * 0.12 + rFlick + this.brain.groomEarPressRight * 0.44;
     const earPerk = this.earPerkSpring.x;
     const airplaneDrop = Math.max(0, -earPerk) * 11;
     const airplaneSpread = Math.max(0, -earPerk) * 6;
@@ -7142,9 +5401,9 @@ export class KuroCatEngine extends PetRuntimeHost {
     const blushFloor = contour.blushAlways ? 0.62 : 0;
     const customBlushAmt = Math.max(
       blushFloor,
-      this.squintAmount,
-      this.chinAmount * 1.15,
-      this.kneadAmount * 0.85,
+      this.brain.squintAmount,
+      this.brain.chinAmount * 1.15,
+      this.brain.kneadAmount * 0.85,
       this.treatBlissAmt * 1.25,
     );
     const blushX = 30 * (0.55 + 0.45 * contour.eyeSpacing);
@@ -7159,9 +5418,9 @@ export class KuroCatEngine extends PetRuntimeHost {
       ctx.ellipse(wShift + blushX, blushY, 8.5 * bScale, 4.6 * bScale, 0.08, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
-    } else if (this.chinAmount > 0.2 || this.treatBlissAmt > 0.16 || contour.blushAlways) {
+    } else if (this.brain.chinAmount > 0.2 || this.treatBlissAmt > 0.16 || contour.blushAlways) {
       ctx.save();
-      ctx.globalAlpha = Math.max(contour.blushAlways ? 0.28 : 0, 0.24 * this.chinAmount, 0.34 * this.treatBlissAmt);
+      ctx.globalAlpha = Math.max(contour.blushAlways ? 0.28 : 0, 0.24 * this.brain.chinAmount, 0.34 * this.treatBlissAmt);
       ctx.fillStyle = '#ffa8ba';
       ctx.beginPath();
       ctx.ellipse(wShift - blushX, blushY + 1, 7.5 * bScale, 4.0 * bScale, -0.08, 0, Math.PI * 2);
@@ -7171,8 +5430,8 @@ export class KuroCatEngine extends PetRuntimeHost {
     }
 
     // Nose (supports cat / round / wide / small / none + noseScale + noseOffsetY)
-    const customMouthOpen = Math.max(this.yawnAmount, this.tailYowlAmount);
-    const customNoseWiggleY = -1.4 * this.boopCrossEye - 1.3 * Math.max(this.yawnAmount, this.tailYowlAmount * 0.85);
+    const customMouthOpen = Math.max(this.brain.yawnAmount, this.brain.tailYowlAmount);
+    const customNoseWiggleY = -1.4 * this.brain.boopCrossEye - 1.3 * Math.max(this.brain.yawnAmount, this.brain.tailYowlAmount * 0.85);
     const noseBaseY = 11.4 + contour.noseOffsetY * 7.0 + customNoseWiggleY;
     const nScale = contour.noseScale;
     if (s.noseColor && contour.noseShape !== 'none') {
@@ -7293,26 +5552,26 @@ export class KuroCatEngine extends PetRuntimeHost {
   private drawCustomEyes(ctx: CanvasRenderingContext2D, s: ResolvedSkin, cx: number, eyeY: number): void {
     const nowEye = this.clock.now();
     const slowBlinkVal =
-      this.idleAct && this.idleAct.kind === 'slowBlink'
-        ? 0.92 * Math.sin(Math.max(0, Math.min(1, (nowEye - this.idleAct.t0) / this.idleAct.dur)) * Math.PI)
+      this.brain.idleAct && this.brain.idleAct.kind === 'slowBlink'
+        ? 0.92 * Math.sin(Math.max(0, Math.min(1, (nowEye - this.brain.idleAct.t0) / this.brain.idleAct.dur)) * Math.PI)
         : 0;
     const blinkVal = Math.max(this.isBlinking ? 1 - Math.abs(this.blinkProgress - 1) : 0, slowBlinkVal);
-    const yawnClose = Math.min(1, this.yawnAmount * 1.45);
-    const stretchClose = Math.min(1, this.stretchAmount * 1.25);
-    const groomClose = Math.min(0.85, this.groomAmount * 0.95);
+    const yawnClose = Math.min(1, this.brain.yawnAmount * 1.45);
+    const stretchClose = Math.min(1, this.brain.stretchAmount * 1.25);
+    const groomClose = Math.min(0.85, this.brain.groomAmount * 0.95);
     const closedness = Math.max(
       blinkVal,
-      this.squintAmount * 0.85,
-      this.privacyClose,
-      this.sleepAmount,
-      this.dozeLidClose,
+      this.brain.squintAmount * 0.85,
+      this.brain.privacyClose,
+      this.brain.sleepAmount,
+      this.brain.dozeLidClose,
       yawnClose,
       stretchClose,
       groomClose,
     );
-    const curious = Math.min(1, this.curiousAmount);
-    const scruff = Math.min(1, this.scruffAmount);
-    const cross = this.crossAmount;
+    const curious = Math.min(1, this.brain.curiousAmount);
+    const scruff = Math.min(1, this.brain.scruffAmount);
+    const cross = this.brain.crossAmount;
     const contour = s.contour;
     const eScale = contour.eyeScale;
     const eAspect = contour.eyeAspect;
@@ -7325,7 +5584,7 @@ export class KuroCatEngine extends PetRuntimeHost {
       ctx.save();
       ctx.translate(eyeXs[idx], eyeY);
 
-      if (this.privacyClose > 0.45 || this.sleepAmount > 0.52) {
+      if (this.brain.privacyClose > 0.45 || this.brain.sleepAmount > 0.52) {
         ctx.strokeStyle = s.squintColor;
         ctx.lineWidth = 2.9;
         ctx.lineCap = 'round';
@@ -7337,8 +5596,8 @@ export class KuroCatEngine extends PetRuntimeHost {
         continue;
       }
 
-      const forceOpen = this.boopCrossEye > 0.05 || this.dizzyAmount > 0.05;
-      if (!forceOpen && (yawnClose > 0.48 || stretchClose > 0.52 || this.treatBlissAmt > 0.36 || (this.chinAmount > 0.36 && blinkVal < 0.3))) {
+      const forceOpen = this.brain.boopCrossEye > 0.05 || this.brain.dizzyAmount > 0.05;
+      if (!forceOpen && (yawnClose > 0.48 || stretchClose > 0.52 || this.treatBlissAmt > 0.36 || (this.brain.chinAmount > 0.36 && blinkVal < 0.3))) {
         ctx.strokeStyle = s.squintColor;
         ctx.lineWidth = 2.9;
         ctx.lineCap = 'round';
@@ -7350,7 +5609,7 @@ export class KuroCatEngine extends PetRuntimeHost {
         continue;
       }
 
-      if (!forceOpen && (this.squintAmount > 0.38 || groomClose > 0.48) && blinkVal < 0.3) {
+      if (!forceOpen && (this.brain.squintAmount > 0.38 || groomClose > 0.48) && blinkVal < 0.3) {
         if (s.squintGlowColor) {
           ctx.strokeStyle = s.squintGlowColor;
           ctx.lineWidth = 4.4;
@@ -7371,13 +5630,13 @@ export class KuroCatEngine extends PetRuntimeHost {
         continue;
       }
 
-      const closednessEff = this.dizzyAmount > 0.05 ? 0 : closedness;
+      const closednessEff = this.brain.dizzyAmount > 0.05 ? 0 : closedness;
       const openRy = Math.max(1.2, ry * (1 - closednessEff));
       const curiousTilt = (idx === 0 ? -0.1 : 0.1) * (0.25 + this.typingHunch * 0.75) * (1 - scruff * 0.8);
       ctx.rotate(curiousTilt - side * contour.eyeTilt);
 
-      const restSquint = this.dizzyAmount > 0.2 ? 0 : contour.eyeSquint;
-      const lidEff = this.dizzyAmount > 0.2 ? 0 : Math.max(cross, this.tailGlanceAmount * 0.45, this.treatImpatientAmt * 0.62);
+      const restSquint = this.brain.dizzyAmount > 0.2 ? 0 : contour.eyeSquint;
+      const lidEff = this.brain.dizzyAmount > 0.2 ? 0 : Math.max(cross, this.brain.tailGlanceAmount * 0.45, this.treatImpatientAmt * 0.62);
       const hasLid = lidEff > 0.04 || restSquint > 0.02;
       const restDrop = -openRy + openRy * 1.12 * restSquint;
       const innerDrop = Math.max(restDrop, -openRy + openRy * 0.90 * lidEff);
@@ -7410,23 +5669,23 @@ export class KuroCatEngine extends PetRuntimeHost {
       ctx.save();
       ctx.clip();
       if (openRy > 3.2) {
-        const normalAlpha = 1 - this.dizzyAmount;
+        const normalAlpha = 1 - this.brain.dizzyAmount;
         if (normalAlpha > 0.02) {
           ctx.save();
           if (normalAlpha < 0.99) ctx.globalAlpha *= normalAlpha;
-          const boopShrink = 1 - this.boopCrossEye * 0.26;
+          const boopShrink = 1 - this.brain.boopCrossEye * 0.26;
           const pMul = contour.pupilScale * eScale;
           const pShape = contour.pupilShape;
           let pupilRx: number;
           let pupilRy: number;
           if (pShape === 'round') {
-            const rP = (7.4 + curious * 3.4 + scruff * 2.8 + this.typingEnergy * 0.6) * pMul * (1 - cross * 0.24) * boopShrink;
+            const rP = (7.4 + curious * 3.4 + scruff * 2.8 + this.brain.typingEnergy * 0.6) * pMul * (1 - cross * 0.24) * boopShrink;
             pupilRx = Math.min(rx - 2.2, rP);
             pupilRy = Math.min(openRy - 1.4, rP);
           } else if (pShape === 'slit') {
             pupilRx = Math.min(
               rx - 2.4,
-              (2.8 + curious * 4.6 + scruff * 3.8 + this.typingEnergy * 0.4) * pMul * (1 - cross * 0.35) * boopShrink,
+              (2.8 + curious * 4.6 + scruff * 3.8 + this.brain.typingEnergy * 0.4) * pMul * (1 - cross * 0.35) * boopShrink,
             );
             pupilRy = Math.min(
               openRy - 1.0,
@@ -7439,7 +5698,7 @@ export class KuroCatEngine extends PetRuntimeHost {
           } else {
             pupilRx = Math.min(
               rx - 2.4,
-              (6.2 + curious * 4.2 + scruff * 3.4 + this.typingEnergy * 0.8) * pMul * (1 - cross * 0.34) * boopShrink,
+              (6.2 + curious * 4.2 + scruff * 3.4 + this.brain.typingEnergy * 0.8) * pMul * (1 - cross * 0.34) * boopShrink,
             );
             pupilRy = Math.min(
               openRy - 1.4,
@@ -7450,9 +5709,9 @@ export class KuroCatEngine extends PetRuntimeHost {
           const maxTravelY = Math.max(1.8, openRy - pupilRy - 0.6);
           const crossEyeDir = idx === 0 ? 1 : -1;
           const gazeXEff =
-            this.eyeLookX * (1 - this.boopCrossEye) + crossEyeDir * 1.0 * this.boopCrossEye;
+            this.eyeLookX * (1 - this.brain.boopCrossEye) + crossEyeDir * 1.0 * this.brain.boopCrossEye;
           const gazeYEff =
-            this.eyeLookY * (1 - this.boopCrossEye) + 0.48 * this.boopCrossEye;
+            this.eyeLookY * (1 - this.brain.boopCrossEye) + 0.48 * this.brain.boopCrossEye;
           const px = Math.max(-maxTravelX, Math.min(maxTravelX, gazeXEff * maxTravelX));
           const py = Math.max(-maxTravelY, Math.min(maxTravelY, gazeYEff * maxTravelY));
           ctx.fillStyle = s.pupilColor;
@@ -7483,7 +5742,7 @@ export class KuroCatEngine extends PetRuntimeHost {
             ctx.fill();
           }
 
-          const sparkleBoost = Math.max(curious, scruff * 0.75, this.boopCrossEye * 0.65);
+          const sparkleBoost = Math.max(curious, scruff * 0.75, this.brain.boopCrossEye * 0.65);
           if (s.eyeCatchlight || sparkleBoost > 0.25) {
             const ca = s.eyeCatchlight ? 0.94 : Math.min(0.92, sparkleBoost * 0.95);
             ctx.fillStyle = `rgba(255, 255, 255, ${ca.toFixed(2)})`;
@@ -7503,8 +5762,8 @@ export class KuroCatEngine extends PetRuntimeHost {
           }
           ctx.restore();
         }
-        if (this.dizzyAmount > 0.02) {
-          this.drawDizzySpiralEye(ctx, rx, openRy, side, s.pupilColor, this.dizzyAmount);
+        if (this.brain.dizzyAmount > 0.02) {
+          this.drawDizzySpiralEye(ctx, rx, openRy, side, s.pupilColor, this.brain.dizzyAmount);
         }
       }
       ctx.restore();
@@ -7957,5 +6216,127 @@ export class KuroCatEngine extends PetRuntimeHost {
     ctx.lineTo(-topHalfW - 1, topY + r);
     ctx.quadraticCurveTo(-topHalfW, topY, -topHalfW + r, topY);
     ctx.closePath();
+  }
+
+  // ───────────── P1/B4a: Brain API kept on the engine (delegates to this.brain) ─────────────
+  public setPrivacyMode(...a: Parameters<Brain2D['setPrivacyMode']>): ReturnType<Brain2D['setPrivacyMode']> {
+    return this.brain.setPrivacyMode(...a);
+  }
+  public onPrivacyTyping(...a: Parameters<Brain2D['onPrivacyTyping']>): ReturnType<Brain2D['onPrivacyTyping']> {
+    return this.brain.onPrivacyTyping(...a);
+  }
+  public startTreatMode(...a: Parameters<Brain2D['startTreatMode']>): ReturnType<Brain2D['startTreatMode']> {
+    return this.brain.startTreatMode(...a);
+  }
+  public stopTreatMode(...a: Parameters<Brain2D['stopTreatMode']>): ReturnType<Brain2D['stopTreatMode']> {
+    return this.brain.stopTreatMode(...a);
+  }
+  public setTreatFlavor(...a: Parameters<Brain2D['setTreatFlavor']>): ReturnType<Brain2D['setTreatFlavor']> {
+    return this.brain.setTreatFlavor(...a);
+  }
+  public setTreatPointer(...a: Parameters<Brain2D['setTreatPointer']>): ReturnType<Brain2D['setTreatPointer']> {
+    return this.brain.setTreatPointer(...a);
+  }
+  public setTreatAutoDemo(...a: Parameters<Brain2D['setTreatAutoDemo']>): ReturnType<Brain2D['setTreatAutoDemo']> {
+    return this.brain.setTreatAutoDemo(...a);
+  }
+  public getTreatStatus(...a: Parameters<Brain2D['getTreatStatus']>): ReturnType<Brain2D['getTreatStatus']> {
+    return this.brain.getTreatStatus(...a);
+  }
+  public setTailKeyConfig(...a: Parameters<Brain2D['setTailKeyConfig']>): ReturnType<Brain2D['setTailKeyConfig']> {
+    return this.brain.setTailKeyConfig(...a);
+  }
+  public setPeekEdge(...a: Parameters<Brain2D['setPeekEdge']>): ReturnType<Brain2D['setPeekEdge']> {
+    return this.brain.setPeekEdge(...a);
+  }
+  public setPeekPreview(...a: Parameters<Brain2D['setPeekPreview']>): ReturnType<Brain2D['setPeekPreview']> {
+    return this.brain.setPeekPreview(...a);
+  }
+  public getPeekEdge(...a: Parameters<Brain2D['getPeekEdge']>): ReturnType<Brain2D['getPeekEdge']> {
+    return this.brain.getPeekEdge(...a);
+  }
+  public callCatByName(...a: Parameters<Brain2D['callCatByName']>): ReturnType<Brain2D['callCatByName']> {
+    return this.brain.callCatByName(...a);
+  }
+  public applyRemoteTap(...a: Parameters<Brain2D['applyRemoteTap']>): ReturnType<Brain2D['applyRemoteTap']> {
+    return this.brain.applyRemoteTap(...a);
+  }
+  public applyRemotePet(...a: Parameters<Brain2D['applyRemotePet']>): ReturnType<Brain2D['applyRemotePet']> {
+    return this.brain.applyRemotePet(...a);
+  }
+  public setDragging(...a: Parameters<Brain2D['setDragging']>): ReturnType<Brain2D['setDragging']> {
+    return this.brain.setDragging(...a);
+  }
+  public updateDragVelocity(...a: Parameters<Brain2D['updateDragVelocity']>): ReturnType<Brain2D['updateDragVelocity']> {
+    return this.brain.updateDragVelocity(...a);
+  }
+  public getStateSummary(...a: Parameters<Brain2D['getStateSummary']>): ReturnType<Brain2D['getStateSummary']> {
+    return this.brain.getStateSummary(...a);
+  }
+  public setEyeGazeMode(...a: Parameters<Brain2D['setEyeGazeMode']>): ReturnType<Brain2D['setEyeGazeMode']> {
+    return this.brain.setEyeGazeMode(...a);
+  }
+  public onPointerSpeedSample(...a: Parameters<Brain2D['onPointerSpeedSample']>): ReturnType<Brain2D['onPointerSpeedSample']> {
+    return this.brain.onPointerSpeedSample(...a);
+  }
+  public triggerCuriousDemo(...a: Parameters<Brain2D['triggerCuriousDemo']>): ReturnType<Brain2D['triggerCuriousDemo']> {
+    return this.brain.triggerCuriousDemo(...a);
+  }
+  public triggerCrossDemo(...a: Parameters<Brain2D['triggerCrossDemo']>): ReturnType<Brain2D['triggerCrossDemo']> {
+    return this.brain.triggerCrossDemo(...a);
+  }
+  public triggerSleepDemo(...a: Parameters<Brain2D['triggerSleepDemo']>): ReturnType<Brain2D['triggerSleepDemo']> {
+    return this.brain.triggerSleepDemo(...a);
+  }
+  public triggerHappyDemo(...a: Parameters<Brain2D['triggerHappyDemo']>): ReturnType<Brain2D['triggerHappyDemo']> {
+    return this.brain.triggerHappyDemo(...a);
+  }
+  public triggerWakeDemo(...a: Parameters<Brain2D['triggerWakeDemo']>): ReturnType<Brain2D['triggerWakeDemo']> {
+    return this.brain.triggerWakeDemo(...a);
+  }
+  public triggerDozeDemo(...a: Parameters<Brain2D['triggerDozeDemo']>): ReturnType<Brain2D['triggerDozeDemo']> {
+    return this.brain.triggerDozeDemo(...a);
+  }
+  public triggerYawnDemo(...a: Parameters<Brain2D['triggerYawnDemo']>): ReturnType<Brain2D['triggerYawnDemo']> {
+    return this.brain.triggerYawnDemo(...a);
+  }
+  public triggerStretchDemo(...a: Parameters<Brain2D['triggerStretchDemo']>): ReturnType<Brain2D['triggerStretchDemo']> {
+    return this.brain.triggerStretchDemo(...a);
+  }
+  public triggerGroomDemo(...a: Parameters<Brain2D['triggerGroomDemo']>): ReturnType<Brain2D['triggerGroomDemo']> {
+    return this.brain.triggerGroomDemo(...a);
+  }
+  public triggerKneadDemo(...a: Parameters<Brain2D['triggerKneadDemo']>): ReturnType<Brain2D['triggerKneadDemo']> {
+    return this.brain.triggerKneadDemo(...a);
+  }
+  public triggerScruffDemo(...a: Parameters<Brain2D['triggerScruffDemo']>): ReturnType<Brain2D['triggerScruffDemo']> {
+    return this.brain.triggerScruffDemo(...a);
+  }
+  public triggerDizzyDemo(...a: Parameters<Brain2D['triggerDizzyDemo']>): ReturnType<Brain2D['triggerDizzyDemo']> {
+    return this.brain.triggerDizzyDemo(...a);
+  }
+  public triggerBoopDemo(...a: Parameters<Brain2D['triggerBoopDemo']>): ReturnType<Brain2D['triggerBoopDemo']> {
+    return this.brain.triggerBoopDemo(...a);
+  }
+  public triggerChinScratchDemo(...a: Parameters<Brain2D['triggerChinScratchDemo']>): ReturnType<Brain2D['triggerChinScratchDemo']> {
+    return this.brain.triggerChinScratchDemo(...a);
+  }
+  public triggerTailPokeDemo(...a: Parameters<Brain2D['triggerTailPokeDemo']>): ReturnType<Brain2D['triggerTailPokeDemo']> {
+    return this.brain.triggerTailPokeDemo(...a);
+  }
+  public onWindowCursor(...a: Parameters<Brain2D['onWindowCursor']>): ReturnType<Brain2D['onWindowCursor']> {
+    return this.brain.onWindowCursor(...a);
+  }
+  public get privacyMode(): Brain2D['privacyMode'] {
+    return this.brain.privacyMode;
+  }
+  public set privacyMode(v: Brain2D['privacyMode']) {
+    this.brain.privacyMode = v;
+  }
+  public get tailKeyMode(): Brain2D['tailKeyMode'] {
+    return this.brain.tailKeyMode;
+  }
+  public set tailKeyMode(v: Brain2D['tailKeyMode']) {
+    this.brain.tailKeyMode = v;
   }
 }

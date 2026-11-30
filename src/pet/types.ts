@@ -136,56 +136,118 @@ export interface LimbCommand {
   since: Ms;                  // 进入该模式的时刻（Avatar 算过渡用）
 }
 
+/**
+ * BrainFrame —— Brain 每帧的输出（P1/B4a 定稿）。
+ *
+ * 由 `Brain2D.step(dt, now)` 在每帧 update 里创建，Avatar/Scene 只读，不回写。
+ *  - `gates` / `vignette`：本帧判定结果。原来是 catEngine.update() 里的局部变量，B4a 原样搬进 Brain，
+ *    引擎 update 的后半段（姿态、尾巴、眨眼、视线、爪子）改为从这里取。
+ *  - `params`：Brain 拥有的连续量快照，在本帧 update 结束时（`Brain2D.publish`）写入，
+ *    与 render 时读到的 Brain 状态一致。
+ *  - `state`：主行为状态（优先级同 getStateSummary）。
+ *  - `intents` / `limbs`：B4a 恒为空。离散边沿（音效、FX、弹簧冲量）仍在 Brain 里按原顺序直接调用宿主，
+ *    肢体分配仍在引擎的 onKeyDown/updatePaw 里；B4b 拆爪子逻辑时开始填 limbs，之后改发 intents。
+ * 时间单位：毫秒（Clock.now()）。
+ */
 export interface BrainFrame {
   t: Ms;
-  dt: Ms;
+  /** 帧间隔，秒（与引擎 update(dt) 同单位；2D 一直用秒积分） */
+  dt: number;
   state: BehaviorState;
-  /** 本帧新产生的离散事件 */
-  intents: Intent[];
-  limbs: Partial<Record<LimbId, LimbCommand>>;
+  gates: BrainGates;
+  vignette: VignetteFrame;
   params: ContinuousParams;
-  /** 0 = 可以降到 idle/sleep 帧率；1 = 需要 60fps（上游 computePacingTier 2292 的 Brain 部分） */
-  activity: 'action' | 'ambient' | 'idle' | 'sleep';
+  /** 输入状态快照（Scene 画鼠标按键、Avatar 判定“正在用鼠标”用） */
+  input: BrainInputState;
+  /** 本帧新产生的离散事件（B4a 恒为 []） */
+  intents: Intent[];
+  /** 肢体指令（B4a 恒为 {}，B4b 起由 Brain 填） */
+  limbs: Partial<Record<LimbId, LimbCommand>>;
 }
 
-/** 语义包络（0..1 为主）。物理弹簧（squash、lean、耳朵、头倾合成）归 Avatar，不在这里。 */
+/** 本帧“哪些状态在生效”（原 update() 局部变量，名字不变）。 */
+export interface BrainGates {
+  /** 完整猫行为（大肥鱼 = false；B6 换成 capability 判定） */
+  isCatMode: boolean;
+  /** 650ms 内按过键，或仍有键 / 尾巴键按住 */
+  isTypingRecently: boolean;
+  /** 拖到屏幕边、松手前的偷看预览 */
+  previewWanted: boolean;
+  /** 被拎后颈（拖拽中或 scruff demo 计时内） */
+  scruffWanted: boolean;
+  /** 贴边偷看（含预览） */
+  peekWanted: boolean;
+  dizzyActive: boolean;
+  boopActive: boolean;
+  chinActive: boolean;
+  curiousNow: boolean;
+  /** 距上次输入（ms） */
+  idleMs: Ms;
+  /** 入睡阈值：桌面 28000 / 嵌入 20000 */
+  sleepAfterMs: Ms;
+  peekClamped: number;
+  scruffClamped: number;
+  curiousClamped: number;
+}
+
+/** 空闲小动作进度（Brain 计时）+ 小动作曲线直接给出的头部姿态提示（Avatar 消费）。 */
+export interface VignetteFrame {
+  /** 当前小动作（与 Brain 内部 idleAct 同一对象，只读） */
+  act: { kind: IdleVignetteKind; t0: Ms; dur: Ms; side: -1 | 1 } | null;
+  /** 0..1 进度 */
+  actU: number;
+  /** 进出包络 smoothstep(0,.25,u)·(1−smoothstep(.7,1,u)) */
+  actEnv: number;
+  groomHeadBob: number;
+  groomHeadTilt: number;
+  dozeTilt: number;
+}
+
+/** 输入状态快照。 */
+export interface BrainInputState {
+  mouse: { left: boolean; right: boolean; middle: boolean; lastMoveAt: Ms; lastClickAt: Ms };
+  cursor: { relX: number; relY: number; overPet: boolean; hasPointer: boolean };
+  screenCursor: { nx: number; ny: number; known: boolean };
+  lastAnyKeyAt: Ms;
+  lastInputAt: Ms;
+  heldKeyCount: number;
+}
+
+/**
+ * Brain 拥有的连续量（0..1 为主），帧末快照。
+ * 物理弹簧与姿态（squash、lean、耳朵、头倾合成、呼吸/尾摆相位、转脸、wakeShake、打字偏向）归 Avatar，不在这里。
+ */
 export interface ContinuousParams {
-  /** 视线目标，-1..1（tanh 压缩后的方向），mode 对应设置 eyeGazeMode（catEngine.ts:4163-4184） */
-  gaze: { x: number; y: number; mode: 'screen' | 'window'; source: 'cursor' | 'key' | 'treat' | 'look' | 'glance' | 'none' };
-  /** 转脸目标（像素级，2D 约 ±7.5；Avatar 自行缩放） */
-  faceTurn: number;
-  breath: { phase: number; rate: number };      // 2.1Hz，睡着降到 ~1.15Hz（3864）
-  tailDrift: { phase: number; rate: number };   // 0.9 + typingEnergy*1.4（3866）
-  sleepAmount: number;                          // 0..1
-  wakeShake: number;                            // 被吵醒 0.55s 摇头（4185-4189），-0.18..0.18
-  typingEnergy: number;                         // 近 0.95s 键数/7
-  typingBias: number;                           // 最近一键在键盘左右的位置 -1..1（3067）
-  excite: number;                               // 3D 的 strokes/7.5（catEngine3d.ts:5288）
+  /** 视线基准（-1..1，tanh 压缩）：窗口内光标方向，桌面模式下与屏幕中心基准混合。
+   *  look/doze/tailGlance/cross/treat 的覆盖仍在引擎 update §3，B4b 随 Avatar 拆分时并入。 */
+  gaze: { x: number; y: number; mode: 'screen' | 'window' };
+  sleepAmount: number;
+  asleep: boolean;
+  /** 近 0.95s 键数/7 的平滑值 */
+  typingEnergy: number;
   curious: number;
-  cross: number;                                // 生气包络（飞机耳）
+  cross: number;
+  isCross: boolean;
   crossHuffDir: -1 | 1;
-  petBliss: number;                             // squint（摸头眯眼）
+  annoy: number;
+  /** 摸头眯眼（squintAmount） */
+  petBliss: number;
   petEnergy: number;
   chin: number;
   boop: number;
   boopCrossEye: number;
-  dizzy: { amount: number; phase: number };
-  scruff: { amount: number; swing: number; dragVelX: number };
-  peek: { edge: PeekEdge; amount: number; hover: number };
-  privacyClose: number;                         // 捂眼包络
+  dizzy: number;
+  scruff: { amount: number; swing: number; dragVelX: number; dragging: boolean };
+  peek: { edge: PeekEdge; previewEdge: PeekEdge; visualEdge: 'left' | 'right'; amount: number; hover: number };
+  privacy: { active: boolean; close: number; typingAt: Ms };
   tailGlance: number;
-  tailYowl: { open: number; width: number };    // 由音频包络采样（sampleTailYowlMouth）
+  tailYowl: { open: number; width: number };
   vignette: {
-    kind: IdleVignetteKind | null; u: number; env: number; side: -1 | 1;
     dozeLid: number; dozeNod: number; yawn: number; stretch: number;
     groom: number; groomLick: number; groomEarPress: [number, number];
     knead: number; kneadPhase: number;
   };
-  treat: { phase: TreatPhase; amount: number; lick: number; bliss: number; impatient: number; popScale: number; swatSide: -1 | 0 | 1 };
-  agent: { status: AgentStatus; sessions: number };
-  accessories: { headphones: boolean };
-  /** 声音意图（Brain 决定何时，Avatar 的 voice pack 决定用什么声音） */
-  voice: { purr: { intensity: number; kind: 'normal' | 'chin' | 'knead' } };
+  treat: { active: boolean; phase: TreatPhase; amount: number; fedCount: number; flavor: TreatFlavor; autoDemo: boolean; swatSide: -1 | 1; swatUntil: Ms };
 }
 
 // ───────────────────────────── 4. Capability ─────────────────────────────

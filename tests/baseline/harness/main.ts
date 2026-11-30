@@ -261,8 +261,15 @@ async function runUnit(unit: string): Promise<UnitResult> {
   const cps = sc.checkpoints.slice().sort((a, b) => a - b);
   let cpIdx = 0;
   const sampleFields = is3d ? SAMPLE_3D : SAMPLE_2D;
-  // P1/B3+: 2D state split into engine + Scene2D; hash the original engine field layout.
-  const legacyView: LegacyView | undefined = is3d ? undefined : { keys: LEGACY_KEYS_2D, parts: [engine.scene2d] };
+  // P1/B3+: 2D state split into engine + Scene2D (B3) + Brain2D (B4a); hash the original engine field layout.
+  const legacyView: LegacyView | undefined = is3d ? undefined : { keys: LEGACY_KEYS_2D, parts: [engine.scene2d, engine.brain] };
+  // Sample columns use legacy paths too ('asleep', 'idleAct.kind' …): resolve the root object the same way.
+  const sampleRoot = (p: string): any => {
+    if (!legacyView) return engine;
+    const k = p.split('.')[0];
+    if (Object.prototype.hasOwnProperty.call(engine, k)) return engine;
+    return legacyView.parts.find((o) => o != null && Object.prototype.hasOwnProperty.call(o, k)) ?? engine;
+  };
 
   const hashes: string[] = [];
   const samples: any[] = [];
@@ -430,7 +437,7 @@ async function runUnit(unit: string): Promise<UnitResult> {
       // rounded to 1e-6 (bit-exactness is enforced by the full-precision hash chain instead).
       const full: Record<string, any> = {};
       for (const p of sampleFields) {
-        const v = readPath(engine, p);
+        const v = readPath(sampleRoot(p), p);
         if (v !== undefined) full[p] = round6(v);
       }
       full.mood = summary.mood;
