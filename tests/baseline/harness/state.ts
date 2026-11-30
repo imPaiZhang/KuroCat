@@ -88,13 +88,42 @@ function capture(v: any, depth: number): any {
   return out;
 }
 
+/**
+ * Legacy view (P1/B3+): the engine's original own-field order, plus the sub-objects that now
+ * own some of those fields (Scene2D …). See legacyKeys.ts.
+ */
+export interface LegacyView {
+  keys: readonly string[];
+  parts: readonly any[];
+}
+
+const hasOwn = (o: any, k: string) => o != null && Object.prototype.hasOwnProperty.call(o, k);
+
 /** Snapshot every scalar / plain-nested own field of an engine instance (depth ≤ 4). */
-export function captureState(engine: any, extra?: Record<string, any>): Record<string, any> {
+export function captureState(engine: any, extra?: Record<string, any>, view?: LegacyView): Record<string, any> {
   const out: Record<string, any> = {};
-  for (const k of Object.keys(engine)) {
-    if (SKIP_KEYS.has(k)) continue;
-    const c = capture(engine[k], 4);
-    if (c !== undefined) out[k] = c;
+  if (view) {
+    // Same keys, same order, same values as the pre-split engine: read each legacy key from
+    // whichever object owns it now; then any field that is new on the engine itself.
+    const legacy = new Set(view.keys);
+    for (const k of view.keys) {
+      if (SKIP_KEYS.has(k)) continue;
+      const src = hasOwn(engine, k) ? engine : view.parts.find((p) => hasOwn(p, k));
+      if (src === undefined) throw new Error(`legacy state key "${k}" is owned by neither the engine nor its parts`);
+      const c = capture(src[k], 4);
+      if (c !== undefined) out[k] = c;
+    }
+    for (const k of Object.keys(engine)) {
+      if (legacy.has(k) || SKIP_KEYS.has(k)) continue;
+      const c = capture(engine[k], 4);
+      if (c !== undefined) out[k] = c;
+    }
+  } else {
+    for (const k of Object.keys(engine)) {
+      if (SKIP_KEYS.has(k)) continue;
+      const c = capture(engine[k], 4);
+      if (c !== undefined) out[k] = c;
+    }
   }
   if (extra) {
     for (const [k, v] of Object.entries(extra)) {

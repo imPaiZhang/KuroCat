@@ -37,6 +37,7 @@ import {
 } from './keyboard3d';
 import type { CatNameTagConfig } from './catNameTag';
 import { CatNameTag3D } from './catNameTag3d';
+import { Scene3D } from './scene/scene3d';
 
 export type CollarColorId = 'none' | 'red' | 'blue' | 'pink' | 'green';
 
@@ -926,7 +927,12 @@ export class KuroCatEngine3D extends PetRuntimeHost {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera: THREE.PerspectiveCamera;
-  private readonly desk: KeyboardAndMouse3D;
+  /** P1/B3: the desk scene (keyboard, mouse, trackpad, tablet, gamepad) behind a Scene3D adapter. */
+  private readonly scene3d: Scene3D;
+  /** Same object as before B3 (`this.desk.*` call sites unchanged); owned by scene3d. */
+  private get desk(): KeyboardAndMouse3D {
+    return this.scene3d.desk;
+  }
   private readonly furSystem = new FurShaderSystem();
 
   private readonly catRoot = new THREE.Group();
@@ -1440,7 +1446,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     this.camera = new THREE.PerspectiveCamera(22, 1.35, 0.1, 100);
-    this.desk = new KeyboardAndMouse3D(this.scene);
+    this.scene3d = new Scene3D(this.scene, this.clock, this.homePos);
     this.desk.setGamepadHome(this.homePos.x, this.homePos.z + 0.98);
     this.pawMat = this.furSystem.createMaterial('PAW');
 
@@ -2818,7 +2824,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
     this.canvas.removeEventListener('webglcontextrestored', this.handleContextRestored);
     this.stop();
     this.nameTag3d.dispose();
-    this.desk.dispose();
+    this.scene3d.dispose();
     this.scene.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
       if (mesh.geometry) mesh.geometry.dispose();
@@ -3388,7 +3394,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
   public setTabletActive(active: boolean): void {
     const next = Boolean(active);
     if (next !== this.desk.isTabletActive()) {
-      this.desk.setTabletActive(next);
+      this.scene3d.setTabletActive(next);
       this.lastCamKey = '';
       this.wakeRendering();
     }
@@ -3397,7 +3403,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
   public setGamepadActive(active: boolean): void {
     const next = Boolean(active);
     if (next !== this.desk.isGamepadActive()) {
-      this.desk.setGamepadActive(next);
+      this.scene3d.setGamepadActive(next);
       if (!next) {
         this.gpInputLive = false;
         this.gpLastButtons = 0;
@@ -3417,7 +3423,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
   }
 
   public onGamepadState(state: GamepadInputState): void {
-    this.desk.setGamepadState(state);
+    this.scene3d.onGamepadState(state);
     const buttons = (Number(state.buttons) || 0) & 0xffff;
     const lx = clamp(Number(state.lx) || 0, -1, 1);
     const ly = clamp(Number(state.ly) || 0, -1, 1);
@@ -3455,7 +3461,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
   }
 
   public setKeyboardConfig(layout: KeyboardLayoutId, orient: KeyboardOrientation, white = false): void {
-    this.desk.rebuildBoard(layout, orient, white);
+    this.scene3d.setKeyboardConfig(layout, orient, white);
     this.syncDeskFloorShadows();
     this.paws.L.keyId = null;
     this.paws.R.keyId = null;
@@ -3463,14 +3469,14 @@ export class KuroCatEngine3D extends PetRuntimeHost {
   }
 
   public setTrackpad(enabled: boolean): void {
-    this.desk.setTrackpad(enabled);
+    this.scene3d.setTrackpad(enabled);
     this.lastCamKey = '';
     this.wakeRendering();
   }
 
   public onTrackpad(points: readonly PadPoint[]): void {
     if (!this.desk.pad.enabled) return;
-    this.desk.setContacts(points);
+    this.scene3d.onTrackpad(points);
     if (points.length) {
       this.wake('abrupt');
       this.lastMouse = this.elapsed;
@@ -4085,7 +4091,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
     const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
     const ny = -(((clientY - rect.top) / rect.height) * 2 - 1);
     this.raycaster.setFromCamera(this.tmpVec2.set(nx, ny), this.camera);
-    return this.desk.hitTestKey(this.raycaster);
+    return this.scene3d.hitTestKey(this.raycaster);
   }
 
   public hitTestCatZoneAtClientPoint(clientX: number, clientY: number): CatHitZone {
@@ -5274,7 +5280,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
           this.setSeatedCatVisible(false);
           film.player.mesh.visible = true;
         }
-        this.desk.update(dt, this.leftMouseDown, this.rightMouseDown, this.sDeskHop.step(0, dt), 0, false);
+        this.scene3d.update(dt, this.leftMouseDown, this.rightMouseDown, this.sDeskHop.step(0, dt), 0, false);
         this.catShadow.visible = false;
         this.updateTransientFx(dt, t);
         catAudio.setPurrIntensity(0);
@@ -5618,7 +5624,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
     // 3) Keyboard & cordless mouse / drawing tablet update (smoothly slides away & hides in Edge Peek Mode!)
     const mousing = this.isMousing();
     const deskHopY = this.sDeskHop.step(0, dt);
-    this.desk.update(dt, this.leftMouseDown, this.rightMouseDown, deskHopY, this.privacyClose, mousing);
+    this.scene3d.update(dt, this.leftMouseDown, this.rightMouseDown, deskHopY, this.privacyClose, mousing);
     this.desk.deskGroup.position.y = -peek * 1.65;
     this.desk.deskGroup.visible = peek < 0.85;
     this.catShadow.visible = this.chromaKeyBg === null && peek < 0.35;

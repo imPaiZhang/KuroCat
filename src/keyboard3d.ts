@@ -19,6 +19,7 @@ import {
 import type { KeyboardOrientation } from './tailKeyTypes';
 export { GAMEPAD_BTN, type GamepadInputState } from './gamepadTypes';
 import { GAMEPAD_BTN, type GamepadInputState } from './gamepadTypes';
+import { GLOBAL_CLOCK, type Clock } from './pet/runtime';
 
 export class Spring1D {
   public x: number;
@@ -784,7 +785,8 @@ export class KeyboardAndMouse3D {
   private orientation: KeyboardOrientation = 'cat';
   private whiteKeyboard = false;
   private readonly macSideColor = new THREE.Color();
-  public readonly pad = new Trackpad();
+  /** Assigned first thing in the constructor with the injected clock (P1/B3; was `new Trackpad()` → global clock). */
+  public readonly pad: Trackpad;
   private readonly padGroup = new THREE.Group();
   private readonly padWidth = 0.75;
   private readonly padDepth = this.padWidth * PAD_DEPTH_RATIO;
@@ -926,7 +928,8 @@ export class KeyboardAndMouse3D {
   private privacyPlate: THREE.Mesh | null = null;
   private privacyMat: THREE.MeshBasicMaterial;
 
-  constructor(scene: THREE.Scene) {
+  constructor(scene: THREE.Scene, clock: Clock = GLOBAL_CLOCK) {
+    this.pad = new Trackpad(clock);
     // Open-ended 4-sided beveled keycap frustum (no invisible underside!)
     this.capSideGeo = new THREE.CylinderGeometry(Math.SQRT1_2 * 0.80, Math.SQRT1_2, 1, 4, 1, true);
     this.capSideGeo.rotateY(Math.PI / 4);
@@ -2237,6 +2240,30 @@ export class KeyboardAndMouse3D {
     return out
       .set(k.x, this.boardH + 0.008 + this.capH - k.depth, k.z)
       .applyMatrix4(this.boardGroup.matrixWorld);
+  }
+
+  /** P1/B3 Scene3D anchors: keyboard deck centre / drawing-tablet centre in world space (read-only). */
+  public boardCenterWorld(out = new THREE.Vector3()): THREE.Vector3 {
+    return this.boardGroup.getWorldPosition(out);
+  }
+  public boardTiltRad(): number {
+    return this.boardGroup.rotation.x;
+  }
+  public tabletSurfaceWorld(out = new THREE.Vector3()): THREE.Vector3 {
+    return this.tabletGroup.getWorldPosition(out);
+  }
+  public isTrackpadEnabled(): boolean {
+    return this.pad.enabled;
+  }
+  public trackpadContactsWorld(): THREE.Vector3[] {
+    this.padGroup.updateWorldMatrix(true, false);
+    return this.pad.points.map((pt) => {
+      const p = padPosition(pt, false, this.padWidth * PAD_USABLE, this.padDepth * PAD_USABLE);
+      return new THREE.Vector3(p.x, 0.044, p.y).applyMatrix4(this.padGroup.matrixWorld);
+    });
+  }
+  public isTabletDrawing(): boolean {
+    return this.tabletWasDrawing;
   }
 
   public isRightEdgeTailKey(id: string): boolean {
