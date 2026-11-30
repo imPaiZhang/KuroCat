@@ -5544,13 +5544,7 @@ export class KuroCatEngine3D extends PetRuntimeHost {
 
     this.privacyClose += ((this.privacyMode ? 1 : 0) - this.privacyClose) * approach(14, dt);
 
-    // 拍板 9 (P1/B5): 2D pet energy (decay as Brain2D.stepComfort) replaces the petting/petUntil timer.
-    this.petRub.decayPet(dt, this.cursorOverCat);
-    this.petRub.markHeartyEnd(t * 1000);
-    const petActive = this.petRub.petSquint && !this.privacyMode && !this.isCross && !scruffWanted && !boopActive && !dizzyActive;
-
     // Curious trigger from swift cursor sweep — shared mood core (B5b-2: 2D gates, no "not dizzy")
-    mood.petBlocks = this.petRub.petBlocksSleep; // 3D decays pet energy between sleep and curious (B5b-12)
     const curiousNow = stepCurious(moodState, mood);
     const curious = clamp(this.sCurious.step(curiousNow ? 1 : 0, dt), 0, 1);
 
@@ -5558,9 +5552,17 @@ export class KuroCatEngine3D extends PetRuntimeHost {
     stepCross(moodState, mood);
     const cross = clamp(this.sCross.step(this.isCross ? 1 : 0, dt), 0, 1);
 
+    // Hearty petting faded → mark its end (feeds the knead reward); same spot as Brain2D.step (B5b-12).
+    this.petRub.markHeartyEnd(t * 1000);
+
     // Calm idle fidgets & feline life vignettes (doze, yawn, stretch, groom, knead!) — shared mood core
     // (B5b-1: gap 3.2 + rng·4.4 s like 2D; B5b-10: no "not dizzy" gate; B5b-11: vignette start wakes rendering)
     stepIdleScheduler(moodState, mood, curiousNow);
+
+    // 拍板 9 (P1/B5) + B5b-12: pet energy decays after the mood step, like Brain2D.stepComfort (3D decayed it
+    // between sleep and curious, so sleep and idle fidgets saw different energies in one frame).
+    this.petRub.decayPet(dt, this.cursorOverCat);
+    const petActive = this.petRub.petSquint && !this.privacyMode && !this.isCross && !scruffWanted && !boopActive && !dizzyActive;
     const act = this.idleAct;
     const actU = act ? clamp((t - act.t0) / act.dur, 0, 1) : 0;
     const actEnv = act ? smoothstep(0, 0.25, actU) * (1 - smoothstep(0.7, 1, actU)) : 0;
